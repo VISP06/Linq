@@ -25,12 +25,12 @@ class ItemRepositoryTest {
     private var zone = "UTC"
     private val files = FakeFileStore()
     private lateinit var db: LinqDatabase
-    private lateinit var repo: ItemRepository
+    private lateinit var repo: RoomItemRepository
 
     @BeforeTest
     fun setUp() {
         db = buildLinqDatabase(Room.inMemoryDatabaseBuilder<LinqDatabase>())
-        repo = ItemRepository(db.itemDao(), files, Clock { now }, zoneId = { zone })
+        repo = RoomItemRepository(db.itemDao(), files, Clock { now }, zoneId = { zone })
     }
 
     @AfterTest
@@ -133,6 +133,29 @@ class ItemRepositoryTest {
     }
 
     @Test
+    fun removeRowKeepsFileUntilPurged() = runTest {
+        val stored = item("f", now, ItemType.FILE, path = "f/doc.pdf")
+        repo.insert(stored)
+        assertEquals(stored, repo.removeRow("f"))
+        assertNull(repo.get("f"))
+        assertEquals(emptyList(), files.deleted)
+        assertNull(repo.removeRow("f"))
+        assertTrue(repo.insert(stored))
+        repo.purgeFile(stored)
+        assertEquals(listOf("f/doc.pdf"), files.deleted)
+    }
+
+    @Test
+    fun deleteAllRemovesRowsAndFiles() = runTest {
+        repo.insert(item("a", 1L))
+        repo.insert(item("b", 2L, ItemType.FILE, path = "b/x.bin"))
+        assertEquals(2, repo.deleteAll())
+        assertEquals(emptyList(), repo.observeAll().first())
+        assertEquals(listOf("b/x.bin"), files.deleted)
+        assertEquals(0, repo.deleteAll())
+    }
+
+    @Test
     fun pendingListAndStatusChanges() = runTest {
         repo.insert(item("b", 2L))
         repo.insert(item("a", 1L))
@@ -167,3 +190,4 @@ class ItemRepositoryTest {
         assertEquals(listOf("old-file/a.pdf"), files.deleted)
     }
 }
+

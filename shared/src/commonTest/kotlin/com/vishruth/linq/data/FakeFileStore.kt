@@ -1,0 +1,38 @@
+﻿package com.vishruth.linq.data
+
+import com.vishruth.linq.core.AppError
+import com.vishruth.linq.core.AppResult
+import kotlinx.io.Buffer
+import kotlinx.io.Source
+import kotlinx.io.readByteArray
+
+/** In-memory [FileStore] for tests. Set [failSaves] to make every save fail. */
+class FakeFileStore : FileStore {
+    val files = mutableMapOf<String, ByteArray>()
+    val deleted = mutableListOf<String>()
+    var failSaves = false
+
+    override suspend fun save(id: String, fileName: String, mimeType: String?, source: Source): AppResult<StoredFile> {
+        if (failSaves) return AppResult.Failure(AppError("save failed"))
+        val bytes = source.readByteArray()
+        val path = "$id/$fileName"
+        files[path] = bytes
+        return AppResult.Success(StoredFile(path, bytes.size.toLong()))
+    }
+
+    override suspend fun open(path: String): AppResult<Source> {
+        val bytes = files[path] ?: return AppResult.Failure(AppError("missing"))
+        return AppResult.Success(Buffer().apply { write(bytes) })
+    }
+
+    override suspend fun delete(path: String): AppResult<Boolean> {
+        deleted += path
+        return AppResult.Success(files.remove(path) != null)
+    }
+
+    override suspend fun sizeOf(path: String): Long? = files[path]?.size?.toLong()
+
+    override suspend fun totalSize(): Long = files.values.sumOf { it.size.toLong() }
+
+    override suspend fun thumbnailFor(path: String, maxPx: Int): ByteArray? = null
+}

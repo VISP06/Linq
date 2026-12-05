@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -17,6 +17,12 @@ interface ItemDao {
 
     @Query("SELECT * FROM items ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<ItemEntity>>
+
+    @Query("SELECT * FROM items")
+    suspend fun getAll(): List<ItemEntity>
+
+    @Query("DELETE FROM items")
+    suspend fun deleteAll(): Int
 
     @Query("SELECT * FROM items WHERE id = :id")
     suspend fun get(id: String): ItemEntity?

@@ -26,3 +26,8 @@ compose.desktop {
         }
     }
 }
+
+// Debug tools (sample-data menu) are on for local runs only. Packaged builds never set this property.
+tasks.withType<JavaExec>().configureEach {
+    systemProperty("linq.debug", "true")
+}
