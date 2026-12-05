@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.today
+package com.vishruth.linq.ui.today
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +28,7 @@ import com.vishruth.linq.ui.today.cards.ItemCard
 fun FeedList(
     items: List<Item>,
     isLoaded: Boolean,
+    showSyncStatus: Boolean,
     nowMillis: Long,
     thumbnailLoader: ThumbnailLoader,
     onEvent: (TodayEvent) -> Unit,
@@ -50,9 +51,11 @@ fun FeedList(
                 item = item,
                 nowMillis = nowMillis,
                 thumbnailLoader = thumbnailLoader,
+                showSyncStatus = showSyncStatus,
                 onCopy = { onEvent(TodayEvent.CopyText(item)) },
                 onOpen = { onEvent(TodayEvent.OpenLink(item)) },
                 onDelete = { onEvent(TodayEvent.Delete(item)) },
+                onRetry = { onEvent(TodayEvent.Retry(item)) },
             )
         }
     }

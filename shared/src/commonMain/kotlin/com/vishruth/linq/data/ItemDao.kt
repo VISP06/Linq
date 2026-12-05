@@ -79,6 +79,13 @@ interface ItemDao {
     @Query("UPDATE items SET syncStatus = :status WHERE id = :id")
     suspend fun updateSyncStatus(id: String, status: String): Int
 
+    /** Stores the server's sequence for our item. A live item becomes SYNCED; a tombstone keeps its status. */
+    @Query(
+        "UPDATE items SET syncSeq = :syncSeq, " +
+            "syncStatus = CASE WHEN deletedAt IS NULL THEN :syncedStatus ELSE syncStatus END WHERE id = :id",
+    )
+    suspend fun acknowledge(id: String, syncSeq: Long, syncedStatus: String): Int
+
     @Query("UPDATE items SET syncSeq = :syncSeq, syncStatus = :status WHERE id = :id")
     suspend fun updateSeqAndStatus(id: String, syncSeq: Long, status: String): Int
 

@@ -56,9 +56,10 @@ class FakeItemRepository : ItemRepository {
 
     override fun observePending(): Flow<List<Item>> = items.map { list -> list.filter { it.syncStatus == SyncStatus.PENDING } }
 
-    override suspend fun purge(id: String): Boolean {
+    override suspend fun acknowledge(id: String, syncSeq: Long): Boolean {
         val found = get(id) ?: return false
-        items.update { list -> list - found }
+        val status = if (found.isDeleted) found.syncStatus else SyncStatus.SYNCED
+        items.update { list -> list.map { if (it.id == id) it.copy(syncSeq = syncSeq, syncStatus = status) else it } }
         return true
     }
 

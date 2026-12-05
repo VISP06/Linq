@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.net.client
+package com.vishruth.linq.net.client
 
 import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.net.ApiJson
@@ -6,9 +6,12 @@ import com.vishruth.linq.net.ApiPaths
 import com.vishruth.linq.net.ErrorCodes
 import com.vishruth.linq.net.ErrorResponse
 import com.vishruth.linq.net.HealthResponse
+import com.vishruth.linq.net.ItemsPage
 import com.vishruth.linq.net.MeResponse
 import com.vishruth.linq.net.PairRequest
 import com.vishruth.linq.net.PairResponse
+import com.vishruth.linq.net.PostItemRequest
+import com.vishruth.linq.net.PostItemResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
@@ -16,7 +19,9 @@ import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -63,6 +68,48 @@ class LinqApiClient(
     override suspend fun unpair(): AppResult<Unit> = call {
         val response = httpClient.delete(url(ApiPaths.PAIR)) { authorize() }
         if (response.status.isSuccess()) AppResult.Success(Unit) else failure(errorOf(response))
+    }
+
+    override suspend fun items(afterSeq: Long, limit: Int): AppResult<ItemsPage> = call {
+        val response = httpClient.get(url(ApiPaths.ITEMS)) {
+            authorize()
+            parameter(ApiPaths.PARAM_AFTER_SEQ, afterSeq)
+            parameter(ApiPaths.PARAM_LIMIT, limit)
+        }
+        parse(response, ItemsPage.serializer())
+    }
+
+    override suspend fun postItem(request: PostItemRequest): AppResult<PostItemResponse> = call {
+        val response = httpClient.post(url(ApiPaths.ITEMS)) {
+            authorize()
+            contentType(ContentType.Application.Json)
+            setBody(ApiJson.json.encodeToString(PostItemRequest.serializer(), request))
+        }
+        parse(response, PostItemResponse.serializer())
+    }
+
+    override suspend fun deleteItem(id: String): AppResult<PostItemResponse> = call {
+        parse(httpClient.delete(url(ApiPaths.item(id))) { authorize() }, PostItemResponse.serializer())
+    }
+
+    /**
+     * Opens `WS /ws`. A refused upgrade does not tell why, so the client then asks `/me`: a 401 there becomes
+     * [ApiError.Unauthorized], anything else [ApiError.Unreachable] or the `/me` error.
+     */
+    override suspend fun openEvents(deviceName: String?): AppResult<EventStream> {
+        val token = tokenProvider?.invoke()
+        val opened = call {
+            val session = httpClient.webSocketSession(address.baseUrl.replaceFirst("http://", "ws://") + ApiPaths.WS) {
+                token?.let { header(HttpHeaders.Authorization, "Bearer $it") }
+                deviceName?.let { header(ApiPaths.HEADER_DEVICE_NAME, it) }
+            }
+            AppResult.Success(WebSocketEventStream(session))
+        }
+        if (opened is AppResult.Success) return opened
+        return when (val check = me()) {
+            is AppResult.Success -> AppResult.Failure(ApiError.Unreachable)
+            is AppResult.Failure -> check
+        }
     }
 
     private fun url(path: String) = address.baseUrl + path

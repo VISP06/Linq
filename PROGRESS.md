@@ -6,7 +6,7 @@
 - [x] M2 Feed UI with local data (2026-12-05)
 - [x] M3 Desktop server + pairing backend (2026-12-05)
 - [x] M4 Android pairing + connection (2026-12-05)
-- [ ] M5 Text/link sync E2E
+- [x] M5 Text/link sync E2E (2026-12-05)
 - [ ] M6 Share menu + background service
 - [ ] M7 Desktop clipboard + tray
 - [ ] M8 Images/screenshots
@@ -24,7 +24,7 @@
 .\gradlew.bat :desktopApp:build
 .\gradlew.bat :androidApp:assembleDebug
 ```
-All four pass at the end of M0 to M4 with no compiler warnings. At the end of M4: 217 JVM tests and 109 Android host tests pass.
+All four pass at the end of M0 to M5 with no compiler warnings. At the end of M5: 272 JVM tests and 124 Android host tests pass.
 
 Merged Android manifest (checked after `:androidApp:assembleDebug`): `androidApp\build\intermediates\merged_manifest\debug\processDebugMainManifest\AndroidManifest.xml`.
 
@@ -105,6 +105,22 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
 - M4: `AppRole { PHONE, LAPTOP }` replaces `AppContainer.localSource` as the constructor input (`localSource` is now derived from the role). `AppViewModel(role, pairingState)` gates the phone: `Starting` (blank, until the pairing state is read) then `Pairing` when unpaired; the laptop never sees `Pairing`. Successful pairing goes to Today with a one-time `notice` snackbar "Paired with <laptop>".
 - M4: Pairing screen: the emulator chip shows when `debugTools` (debuggable build) or `AndroidEmulatorDetector` says emulator (`Build.FINGERPRINT`/`PRODUCT`/`HARDWARE` checks). The PIN field stores digits only and shows them as `123 456` with a `VisualTransformation`. Last host and port are saved (`SettingsStore.lastServerInput`) when Test connection or Pair is pressed, never the PIN.
 - M4: Phone Settings: paired laptop name, address, live connection chip, "Unpair this phone" (confirmation dialog), device name (non-blank, max 40, saved with a Save button). The name is sent to the laptop the next time the phone pairs (there is no rename endpoint).
+- M5: The PRD and `docs/PROTOCOL.md` describe the sync design given by the human: the phone cursor only moves on received data (pull pages, events), never on its own POST ack; connect order is WS open, pull pages, push pending, live events.
+- M5: Room schema v3 adds `localOnly` (`@ColumnInfo(defaultValue = "0")`, `AutoMigration(2, 3)`). Local-only rows are excluded from sequence numbering, backfill, `itemsAfterSeq`, the pending list and therefore the event stream. Debug samples set it (instead of only `SYNCED`). `MigrationTest` now migrates v1 through v3.
+- M5: Routes: `POST /items` validates type (TEXT/LINK, else `unsupported_type`), UUID id, non-blank text <= 1 MB (`payload_too_large`), `createdAt >= 0` (more than 1 day in the future is clamped to now). The server re-detects links and forces `source = PHONE` (only phones POST). Body limit for this route is 2 MB + 64 KB (`Constants.MAX_ITEM_JSON_BYTES`) so a full 1 MB text fits after JSON escaping. Ids are stored lowercased. `DELETE` and `POST` both answer `PostItemResponse {id, syncSeq}`.
+- M5: WS: Ktor server WebSockets (ping 15 s, timeout 30 s, max frame 2 MB). Each session sends from a per-session coroutine driven by `observeLatestSeq()` (Room flow, conflated), paging `itemsAfterSeq` in order. A send that takes over 10 s closes the session (slow client). `WsEvent`/`WsClientMessage` are sealed `@Serializable` types tagged by `"type"`.
+- M5: Unpairing (desktop "Unpair" or the phone's `DELETE /pair`) also closes that phone's open sockets through `ConnectedPhones.revoke`, so a revoked phone notices at once (reconnect, then `401`).
+- M5: `X-Linq-Device-Name` on the upgrade renames the paired device (1 to 40 characters, no control characters). This closes the M4 follow-up.
+- M5: `SyncEngine` (commonMain `net.client`) replaces `ConnectionMonitor` (deleted with its tests). It implements `ConnectionStatus` (now with `kick()`) and `AppService`, and watches the pairing state itself, so it runs only while paired and stops on unpair. It takes a `SyncSettings` interface (implemented by `SettingsStore`) for the cursor and device name. No clock is needed: all timing is coroutine `delay`, tested with virtual time.
+- M5: The engine pulls before it reads live events; events that arrive during the pull wait in the socket. This keeps the persisted cursor gap-free (an event cannot push the cursor past items that are still being pulled).
+- M5: Deviation from the brief, on purpose: a pending tombstone without a `syncSeq` is **not purged**. It is marked SYNCED and kept as a tombstone, so if the server turns out to have the item after all (POST reached the server but the answer was lost), a later echo cannot resurrect it. Instead `applyRemote` gives that tombstone the server's sequence and marks it PENDING, so the DELETE is sent. It is still never sent while the server does not know the item (test: "created and deleted offline is never sent"). The 7-day cleanup purges it.
+- M5: `ItemRepository.acknowledge(id, syncSeq)` stores the POST ack: a live item becomes SYNCED; if it was deleted locally in the meantime the tombstone stays PENDING, so the DELETE still goes out. `markPending` backs the Retry action. `observePending`/`observeLatestSeq` are new Room flows.
+- M5: The phone applies only TEXT and LINK items (and all tombstones) from the laptop for now; other types are ignored until M8/M9. The laptop cannot create images or files yet, so nothing is lost.
+- M5: Desktop quick input stores items as SYNCED (the laptop is the authority; they reach phones through the event stream). Sync markers (clock = pending, error + Retry = failed) are shown only on the phone.
+- M5: Desktop chip: Connected when at least one phone has the event socket open, "Waiting for phone" (the `SEARCHING` state with a laptop string) while the server runs without phones, Offline if the server is down. Phone chip strings: Connected, Connecting, Offline, Queued. Settings lists "Online now" for connected phones.
+- M5: Android: `AndroidAppContainer` builds the `SyncEngine` and an `AndroidNetworkWatcher` (`registerDefaultNetworkCallback`, calls `kick()` on network available; uses `ACCESS_NETWORK_STATE`). Activity resume calls `setForeground(true)`, which kicks. The engine keeps syncing while the process is alive, including in the background (the foreground service is M6).
+- M5: Client WebSockets: `ktor-client-websockets` with a 15 s ping (`pingIntervalMillis`) and 2 MB frames in `linqHttpClient`. A refused upgrade is classified with a `/me` call (401 = revoked).
+- M5: Scenario 10 (backoff sequence and reset) is tested in `SyncEngineTest` with the fake API and virtual time (exact delays 1, 2, 4, 8, 16, 30, 30 s and reset to 1 s after a successful connect), not in the end-to-end test, which uses real time with a 20 ms to 200 ms backoff.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -160,6 +176,18 @@ M4 (desktop + Android emulator). Before you start: if Linq was installed on the 
 8. Rotate the emulator while on the pairing screen with values typed, and again with the keyboard open: the address, port and PIN stay, and the form scrolls so the buttons can be reached above the keyboard.
 9. Other errors: type `10.0.2.3` and Test connection: after about 4 to 8 s "Cannot reach the laptop..." or "did not answer in time". Type `https://10.0.2.2`: "Use the plain address, without https://". Wait 2 minutes after Start pairing, then Pair: "The PIN has expired. Tap Start pairing again on the laptop."
 10. Settings on the emulator: change "Device name", Save shows "Name saved". Blank or over 40 characters shows an error and Save is disabled.
+M5 smoke run result (done by the agent): the desktop app started (its real `%APPDATA%\Linq` database migrated from schema v2 to v3 without errors), `/health` returned `{"app":"linq","version":"0.1.0","deviceName":"LAPTOP-0K77NHP5"}`, `GET /items` without a token returned `401 {"error":"unauthorized"}`. The process was killed, nothing was left running and port 48721 closed.
+
+M5 (desktop + emulator). Install the new Android build over the old one (the database migrates).
+1. Run `.\gradlew.bat :desktopApp:run` and the emulator app; pair if needed (M4 steps). Desktop chip: "Connected" (it said "Waiting for phone" before the emulator connected). Emulator chip: "Connected". Desktop Settings lists the emulator as "Online now".
+2. Type a text on the emulator and send: it appears on the desktop within about 1 s with a Phone badge; on the emulator the small clock icon disappears. Type on the desktop (Enter): it appears on the emulator with a Laptop badge.
+3. Paste `https://example.com` on each side: the other side shows a link card with Open.
+4. Delete a card on each side (wait the 5 s undo window): it disappears on the other side.
+5. Quit the desktop app. Within about 30 s the emulator chip shows "Offline". Type 3 notes on the emulator: the chip shows "Queued" and each card has a clock icon. Start the desktop app: within a few seconds (backoff is at most 30 s; switching to the app also retries) all 3 appear on the desktop in the order typed and the clock icons clear.
+6. Turn on airplane mode on the emulator (the chip goes Offline/Connecting). Type 2 notes on the desktop. Turn airplane mode off: the notes arrive on the emulator.
+7. Restart both apps: no duplicates, deleted items stay deleted.
+8. On the emulator, Settings, change "Device name" and Save. Then force a reconnect (quit and restart the desktop app, or toggle airplane mode): the desktop Settings shows the new name.
+9. Optional: debug "Add sample items" on the desktop: the samples stay on the desktop only.
 ## Known issues
 - M0: `desktopApp` `targetFormats` still lists Dmg/Msi/Deb from the template. Trim to Windows formats in M14.
 - M1: Android createThumbnail and AndroidData are not covered by automated tests (no instrumented tests yet). First real use is in M2/M8.
@@ -178,6 +206,11 @@ M4 (desktop + Android emulator). Before you start: if Linq was installed on the 
 - M3: Address detection uses name/description hints to skip VPN/VM adapters. An unusual adapter name could slip through or a real adapter could be hidden. The emulator hint is always shown.
 - M4: I could not run the Android app. Everything Android-specific (OkHttp engine, cleartext config, emulator detection, IME/rotation behaviour, `LifecycleResumeEffect` wiring) is only compile-checked and must be confirmed with the manual checks above.
 - M4: The revoked notice is kept in memory: if the app process dies between the 401 and the pairing screen, the phone still shows the pairing screen but without the banner.
-- M4: The connection check only runs while the app is in the foreground. Background connectivity arrives with the foreground service in M6 (and the WebSocket in M5).
-- M4: A new device name only reaches the laptop on the next pairing (no rename endpoint). Revisit in M12 (settings) if wanted.
+- M4 (updated in M5): the sync engine runs while the app process lives (also in the background), but Android may kill the process; the foreground service is M6.
+- M4 (resolved in M5): a new device name now reaches the laptop on the next WebSocket connect (`X-Linq-Device-Name`).
 - M4: `Queued` is never shown yet. It needs the M5 offline queue.
+- M5: A FAILED item is not retried automatically (only by the Retry button), by design: 400/413 do not go away by themselves.
+- M5: Image and file items created on the phone (M6 share menu) will stay PENDING (clock icon) until M8/M9 adds their transfer.
+- M5: The reconnect backoff keeps growing up to 30 s while the laptop is off; the first retry after the laptop comes back can take up to 30 s unless the app is resumed or the network changes (both retry at once).
+- M5: The desktop clock is used to clamp `createdAt`; phone and laptop clocks are not otherwise compared. Items keep the creating device's `createdAt` for display and ordering in the feed.
+- M5: Android end-to-end behaviour (OkHttp WebSocket, network callback) is only compile-checked by the agent; please run the manual checks above.

@@ -52,8 +52,11 @@ interface ItemRepository {
     /** Live view of [getPending]. */
     fun observePending(): Flow<List<Item>>
 
-    /** Hard-deletes the row and its file, with no tombstone. For items the other device never saw. */
-    suspend fun purge(id: String): Boolean
+    /**
+     * The server stored our item under [syncSeq]. A live item becomes SYNCED. If it was deleted locally in the
+     * meantime, the tombstone keeps PENDING, so the deletion is still sent.
+     */
+    suspend fun acknowledge(id: String, syncSeq: Long): Boolean
 
     /** The next free sequence number (`max(syncSeq) + 1`). Insert and delete assign it atomically themselves. */
     suspend fun nextSeq(): Long
@@ -69,7 +72,9 @@ interface ItemRepository {
 
     /**
      * Idempotent upsert of an item that came from the other device. A tombstone always wins over a live item.
-     * Remote items are stored as [com.vishruth.linq.model.SyncStatus.SYNCED].
+     * Remote items are stored as [com.vishruth.linq.model.SyncStatus.SYNCED]. On the phone, a live copy of an item
+     * that is a local tombstone the server has not numbered yet gives the tombstone that sequence and marks it
+     * PENDING, so the deletion reaches the server.
      */
     suspend fun applyRemote(item: Item): ApplyResult
 

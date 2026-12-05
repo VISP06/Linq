@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.today.cards
+package com.vishruth.linq.ui.today.cards
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,6 +34,8 @@ fun TextCard(
     onOpen: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    marker: SyncMarker? = null,
+    onRetry: () -> Unit = {},
 ) {
     var expanded by remember(item.id) { mutableStateOf(false) }
     var overflows by remember(item.id) { mutableStateOf(false) }
@@ -47,7 +49,7 @@ fun TextCard(
             modifier = Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            CardHeader(item.source, item.createdAt, nowMillis, onDelete)
+            CardHeader(item.source, item.createdAt, nowMillis, onDelete, marker = marker, onRetry = onRetry)
             Text(
                 text = item.text.orEmpty(),
                 style = MaterialTheme.typography.bodyLarge,

@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.settings
+package com.vishruth.linq.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,9 +56,13 @@ fun PairedDevicesSection(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = Strings.lastSeen(formatRelativeTime(device.lastSeenAt, nowMillis)),
+                            text = if (device.online) {
+                                Strings.ONLINE
+                            } else {
+                                Strings.lastSeen(formatRelativeTime(device.lastSeenAt, nowMillis))
+                            },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (device.online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     TextButton(onClick = { onUnpair(device) }) { Text(Strings.UNPAIR) }

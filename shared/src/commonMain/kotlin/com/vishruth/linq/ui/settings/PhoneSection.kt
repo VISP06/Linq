@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.settings
+package com.vishruth.linq.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.icons.LinqIcons
@@ -57,7 +58,7 @@ fun PhoneSection(state: PhoneSettingsState, onEvent: (SettingsEvent) -> Unit, mo
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    ConnectionChip(state.connection)
+                    ConnectionChip(state.connection, AppRole.PHONE)
                 }
             }
             OutlinedButton(onClick = { onEvent(SettingsEvent.RequestUnpairPhone) }) { Text(Strings.UNPAIR_THIS_PHONE) }

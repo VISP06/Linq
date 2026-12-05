@@ -46,6 +46,7 @@ fun App(container: AppContainer) {
                 sampleData = container.sampleData,
                 purgeScope = container.scope,
                 connection = container.connection.state,
+                requestSync = container.connection::kick,
             )
         }
         val settingsViewModel = viewModel {
@@ -104,6 +105,7 @@ fun App(container: AppContainer) {
                     thumbnailLoader = thumbnailLoader,
                     clock = container.clock,
                     sendOnEnter = container.sendOnEnter,
+                    role = container.role,
                     onOpenHistory = { appViewModel.openScreen(Screen.History) },
                     onOpenSettings = { appViewModel.openScreen(Screen.Settings) },
                     notice = notice,

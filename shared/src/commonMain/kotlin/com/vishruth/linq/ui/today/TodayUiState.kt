@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.today
+package com.vishruth.linq.ui.today
 
 import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.model.FeedFilter
@@ -17,4 +17,5 @@ data class TodayUiState(
     val connection: ConnectionState = ConnectionState.OFFLINE,
     val message: UiMessage? = null,
     val debugToolsEnabled: Boolean = false,
+    val showSyncStatus: Boolean = false,
 )

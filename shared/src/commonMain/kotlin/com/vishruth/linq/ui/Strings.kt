@@ -1,5 +1,6 @@
 package com.vishruth.linq.ui
 
+import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.core.Constants
 import com.vishruth.linq.model.ConnectionState
 
@@ -15,7 +16,12 @@ object Strings {
     const val SETTINGS_MORE_LATER = "More settings are coming in M12."
 
     const val CONNECTED = "Connected"
-    const val SEARCHING = "Searching"
+    const val SEARCHING = "Connecting"
+    const val WAITING_FOR_PHONE = "Waiting for phone"
+    const val ONLINE = "Online now"
+    const val WAITING_TO_SEND = "Waiting to send"
+    const val NOT_SENT = "Not sent"
+    const val RETRY = "Retry"
     const val OFFLINE = "Offline"
     const val QUEUED = "Queued"
 
@@ -132,9 +138,10 @@ object Strings {
 
     fun deviceNameTooLong(max: Int) = "Use at most $max characters"
 
-    fun connectionLabel(state: ConnectionState) = when (state) {
+    /** The chip text. On the laptop, "searching" means the server runs but no phone is connected. */
+    fun connectionLabel(state: ConnectionState, role: AppRole) = when (state) {
         ConnectionState.CONNECTED -> CONNECTED
-        ConnectionState.SEARCHING -> SEARCHING
+        ConnectionState.SEARCHING -> if (role == AppRole.LAPTOP) WAITING_FOR_PHONE else SEARCHING
         ConnectionState.OFFLINE -> OFFLINE
         ConnectionState.QUEUED -> QUEUED
     }

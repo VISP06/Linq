@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.net.server
+package com.vishruth.linq.net.server
 
 import com.vishruth.linq.core.AppDispatchers
 import com.vishruth.linq.data.PairedDeviceRepository
@@ -21,6 +21,7 @@ class DesktopPairingController(
     private val server: ServerController,
     private val pairing: PairingManager,
     private val devices: PairedDeviceRepository,
+    private val connectedPhones: ConnectedPhones,
     private val scope: CoroutineScope,
     private val dispatchers: AppDispatchers,
     private val findAddresses: () -> List<String> = LocalAddresses::find,
@@ -33,6 +34,7 @@ class DesktopPairingController(
     override val pairedDevices: Flow<List<PairedDeviceInfo>> =
         devices.observeAll().map { list -> list.map { PairedDeviceInfo(it.deviceId, it.deviceName, it.pairedAt, it.lastSeenAt) } }
     override val events: Flow<PairingEvent> get() = pairing.events
+    override val onlineDeviceIds: StateFlow<Set<String>> get() = connectedPhones.ids
 
     override fun startPairing() {
         pairing.startPairing()
@@ -44,6 +46,9 @@ class DesktopPairingController(
     }
 
     override fun unpair(deviceId: String) {
-        scope.launch { devices.remove(deviceId) }
+        scope.launch {
+            devices.remove(deviceId)
+            connectedPhones.revoke(deviceId)
+        }
     }
 }

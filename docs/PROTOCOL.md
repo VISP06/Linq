@@ -25,9 +25,40 @@ loopback or private: `127.0.0.0/8`, `::1`, `10.0.0.0/8`, `172.16.0.0/12`, `192.1
 | GET | `/me` | yes | | `200 {"serverDeviceName":"MY-PC","deviceId":"<id>"}` |
 | DELETE | `/pair` | yes | | `204`, the calling device is unpaired |
 
-Planned (M5+), see "Sync":
-`GET /items?afterSeq=N&limit=L`, `POST /items`, `DELETE /items/{id}`, `PUT|GET /items/{id}/file`, `WS /ws`.
+| POST | `/items` | yes | `{"id":"<uuid>","createdAt":<ms>,"type":"TEXT","text":"hi"}` | `201 {"id":"<uuid>","syncSeq":7}` new, `200` same body if the id exists |
+| GET | `/items?afterSeq=N&limit=L` | yes | | `200 {"items":[ItemDto...],"latestSeq":M,"hasMore":false}` |
+| DELETE | `/items/{id}` | yes | | `200 {"id":"<uuid>","syncSeq":8}` (also when already deleted), `404 not_found` if unknown |
+| WS | `/ws` | yes (Bearer on the upgrade) | optional header `X-Linq-Device-Name` | event stream, see "Events" |
 
+`PUT|GET /items/{id}/file` follow in M8/M9.
+
+### `ItemDto`
+`{"id","createdAt","source":"PHONE|LAPTOP","type":"TEXT|LINK|IMAGE|FILE","text"?,"deletedAt"?,"syncSeq"?}`.
+A tombstone has `deletedAt` and no `text`. File fields arrive in M8/M9.
+
+### `POST /items` rules
+- `type` must be `TEXT` or `LINK`, else `400 unsupported_type` (images and files in M8/M9).
+- `id` must be a UUID, `text` non-blank and at most 1 MB (UTF-8) else `413 payload_too_large`, `createdAt` >= 0.
+  A `createdAt` more than 1 day in the future is replaced by the server's time. Body limit: 2 MB + 64 KB.
+- The server ignores the client's TEXT/LINK choice and detects links itself. The source is always `PHONE`.
+- Idempotent by `id`: a repeated POST (including for an item that was deleted since) changes nothing and returns
+  the stored `syncSeq` with `200`.
+
+### `GET /items` rules
+`afterSeq` defaults to 0, `limit` defaults to 200 and is clamped to 1..500. Items and tombstones are ordered by
+`syncSeq`. `hasMore` is true while the last returned `syncSeq` is below `latestSeq`. Non-numeric or negative
+parameters give `400 bad_request`.
+
+### Events (`WS /ws`)
+- A missing or bad token is refused with `401` before the upgrade. Ping every 15 s, timeout 30 s, max frame 2 MB.
+- The session cursor starts at the server's `latestSeq` when the socket opens. Every later change is sent in
+  `syncSeq` order as JSON tagged by `"type"`:
+  - `{"type":"item_created","item":ItemDto}`
+  - `{"type":"item_deleted","id":"<uuid>","syncSeq":9,"deletedAt":<ms>}`
+  - `{"type":"pong"}` in answer to the client's `{"type":"ping"}`.
+- A phone that does not take an event within 10 s is disconnected. Unpairing a phone (on either side) closes its
+  sockets.
+- `X-Linq-Device-Name` (1 to 40 characters after trimming) renames the paired phone on the laptop.
 ### `POST /pair` rules
 - `pin`: exactly 6 digits. `deviceId`: 1 to 64 of `A-Z a-z 0-9 . _ -`. `deviceName`: 1 to 64 characters after
   trimming, no control characters. Otherwise `400 bad_request`.
@@ -55,14 +86,25 @@ exception messages.
 | `internal_error` | 500 | Unexpected server error (details are only in the desktop log) |
 
 ## Sync (sequence and tombstones)
-- The desktop numbers every change it stores (create or delete, including changes that came from the phone) with
-  `syncSeq = max(syncSeq) + 1`, assigned in the same SQL statement as the write. The phone's cursor
-  (`lastSyncCursor`) is the highest `syncSeq` it has received. `createdAt` is display-only.
-- Items carry `syncSeq` (null on the phone until acknowledged) and `deletedAt` (tombstone).
-- Deleting is a soft delete: `deletedAt` is set, content and file are removed, the row stays until the 7-day cleanup.
-  A tombstone always wins over a live copy of the same `id`.
-- `GET /items?afterSeq=N&limit=L` returns `{"items":[...],"latestSeq":M}`: items and tombstones with
-  `syncSeq > N` in `syncSeq` order. The client repeats with the last returned `syncSeq` until it reaches `latestSeq`.
-- Creating or deleting returns the assigned `syncSeq`. The phone stores it and marks the item `SYNCED`.
-- WebSocket events `item_created` and `item_deleted` carry the item (or tombstone) including `syncSeq`.
-  A client that sees a gap reloads with `GET /items?afterSeq=<cursor>`.
+- The desktop is the authority. It numbers every change it stores (create or delete, including changes that came
+  from the phone) with `syncSeq = max(syncSeq) + 1`, assigned in the same SQL statement as the write.
+  `createdAt` is display-only. Debug sample items are `localOnly`: never numbered, listed or sent.
+- Deleting is a soft delete: `deletedAt` is set, content and file are removed, the row stays until the 7-day
+  cleanup. A tombstone always wins over a live copy of the same `id`, in either arrival order.
+- **Phone cursor** (`lastSyncCursor`) = the highest `syncSeq` the phone has *received* (pull page or event).
+  It never moves on the ack of the phone's own POST, because lower numbers may not have arrived yet.
+- **Connect order** on the phone:
+  1. Open `WS /ws` (the session cursor starts at the server's `latestSeq` at that moment).
+  2. Pull `GET /items?afterSeq=<cursor>&limit=200` page by page until `hasMore` is false, applying each item
+     idempotently and saving the cursor after each page. Events that arrive meanwhile wait in the socket.
+     If `latestSeq` is below the cursor (the laptop's data was reset), the phone pulls again from 0.
+  3. Push pending items one at a time in `createdAt` order: `POST /items` for new TEXT/LINK items, then store
+     the returned `syncSeq` and mark the item SYNCED. `DELETE /items/{id}` for tombstones that have a `syncSeq`
+     (`404` counts as done). A tombstone without a `syncSeq` (created and deleted before it was ever sent) is
+     not sent. `400`/`413` mark the item FAILED; network errors keep it PENDING for the next connection.
+  4. Apply live events and advance the cursor.
+- Items can arrive twice (pull and event, or the server echoing the phone's own item): applying is idempotent,
+  and an echo only fills in the phone item's `syncSeq`.
+- Reconnect: exponential backoff 1 s, 2 s, 4 s ... capped at 30 s, +-20 % jitter, reset after a successful
+  connect. App resume, network available and new local items retry at once. A `401` anywhere clears the
+  phone's pairing.

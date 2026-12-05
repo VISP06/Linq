@@ -76,11 +76,8 @@ class RoomItemRepository(
     override fun observePending(): Flow<List<Item>> =
         dao.observeByStatus(SyncStatus.PENDING.name).map { list -> list.map { it.toDomain() } }
 
-    override suspend fun purge(id: String): Boolean = writeMutex.withLock {
-        val entity = dao.get(id) ?: return false
-        dao.delete(id)
-        entity.localPath?.let { fileStore.delete(it) }
-        true
+    override suspend fun acknowledge(id: String, syncSeq: Long): Boolean = writeMutex.withLock {
+        dao.acknowledge(id, syncSeq, SyncStatus.SYNCED.name) > 0
     }
 
     override suspend fun nextSeq(): Long = dao.nextSeq()
@@ -155,10 +152,18 @@ class RoomItemRepository(
         existing.localPath?.let { fileStore.delete(it) }
     }
 
-    /** A tombstone already exists. A server tombstone with a sequence confirms it on the phone. */
+    /**
+     * A tombstone already exists. On the phone, a server tombstone confirms it, and a server live copy of a
+     * tombstone that was never numbered means the server has the item, so the deletion must still be sent.
+     */
     private suspend fun confirmTombstone(existing: ItemEntity, incoming: Item): ApplyResult {
         val seq = incoming.syncSeq ?: return ApplyResult.UNCHANGED
-        if (assignsSeq || !incoming.isDeleted) return ApplyResult.UNCHANGED
+        if (assignsSeq) return ApplyResult.UNCHANGED
+        if (!incoming.isDeleted) {
+            if (existing.syncSeq != null) return ApplyResult.UNCHANGED
+            dao.updateSeqAndStatus(existing.id, seq, SyncStatus.PENDING.name)
+            return ApplyResult.APPLIED
+        }
         if (existing.syncSeq == seq && existing.syncStatus == SyncStatus.SYNCED.name) return ApplyResult.UNCHANGED
         dao.updateSeqAndStatus(existing.id, seq, SyncStatus.SYNCED.name)
         return ApplyResult.APPLIED

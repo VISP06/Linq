@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.net.server
+package com.vishruth.linq.net.server
 
 import com.vishruth.linq.core.ConsoleLogger
 import com.vishruth.linq.core.TestDispatchers
@@ -22,7 +22,7 @@ class DesktopPairingControllerTest {
         val scope = CoroutineScope(SupervisorJob())
         try {
             val server = ServerController(MutableStateFlow(null), {}, fixture.dependencies, ConsoleLogger)
-            val controller = DesktopPairingController(server, fixture.pairing, fixture.devices, scope, TestDispatchers) {
+            val controller = DesktopPairingController(server, fixture.pairing, fixture.devices, fixture.connectedPhones, scope, TestDispatchers) {
                 listOf("192.168.1.20")
             }
             val token = client.pairWith(fixture.pairing.startPairing().pin, deviceId = "phone-1").body<PairResponse>().token

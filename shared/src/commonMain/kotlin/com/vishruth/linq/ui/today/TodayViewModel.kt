@@ -48,10 +48,13 @@ class TodayViewModel(
     private val sampleData: SampleData?,
     private val purgeScope: CoroutineScope,
     private val connection: StateFlow<ConnectionState>,
+    private val requestSync: () -> Unit,
     private val undoWindowMillis: Long = UNDO_WINDOW_MILLIS,
     private val newId: () -> String = { Uuid.random().toString() },
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(TodayUiState(debugToolsEnabled = sampleData != null))
+    private val mutableState = MutableStateFlow(
+        TodayUiState(debugToolsEnabled = sampleData != null, showSyncStatus = localSource == DeviceSource.PHONE),
+    )
     val uiState: StateFlow<TodayUiState> = mutableState.asStateFlow()
 
     private val hiddenIds = MutableStateFlow<Set<String>>(emptySet())
@@ -82,6 +85,7 @@ class TodayViewModel(
             is TodayEvent.OpenLink -> open(event.item)
             is TodayEvent.Delete -> delete(event.item)
             is TodayEvent.UndoDelete -> undoDelete(event.itemId)
+            is TodayEvent.Retry -> retry(event.item)
             is TodayEvent.MessageShown -> mutableState.update {
                 if (it.message?.key == event.key) it.copy(message = null) else it
             }
@@ -115,11 +119,14 @@ class TodayViewModel(
             source = localSource,
             type = LinkDetector.typeOf(text),
             text = text,
-            syncStatus = SyncStatus.PENDING,
+            syncStatus = if (localSource == DeviceSource.PHONE) SyncStatus.PENDING else SyncStatus.SYNCED,
         )
         viewModelScope.launch {
             when (appResultOf { repository.insert(item) }) {
-                is AppResult.Success -> mutableState.update { it.copy(inputText = "") }
+                is AppResult.Success -> {
+                    mutableState.update { it.copy(inputText = "") }
+                    requestSync()
+                }
                 is AppResult.Failure -> post(MessageType.ERROR)
             }
         }
@@ -143,9 +150,15 @@ class TodayViewModel(
             val result = appResultOf { repository.delete(item.id) }
             pendingDeletes.remove(item.id)
             hiddenIds.update { it - item.id }
-            if (result is AppResult.Failure) post(MessageType.ERROR)
+            if (result is AppResult.Failure) post(MessageType.ERROR) else requestSync()
         }
         post(MessageType.DELETED, item.id)
+    }
+
+    private fun retry(item: Item) {
+        viewModelScope.launch {
+            if (appResultOf { repository.markPending(item.id) } is AppResult.Failure) post(MessageType.ERROR) else requestSync()
+        }
     }
 
     private fun undoDelete(itemId: String) {

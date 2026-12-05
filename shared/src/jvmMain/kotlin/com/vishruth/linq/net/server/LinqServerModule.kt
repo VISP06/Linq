@@ -75,6 +75,7 @@ fun Application.linqModule(deps: ServerDependencies) {
             delete(ApiPaths.PAIR) {
                 val principal = call.principal<DevicePrincipal>() ?: throw unauthorized()
                 deps.devices.remove(principal.deviceId)
+                deps.connectedPhones.revoke(principal.deviceId)
                 call.respond(HttpStatusCode.NoContent)
             }
             itemRoutes(deps)

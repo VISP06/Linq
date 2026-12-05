@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -140,7 +141,9 @@ class SettingsViewModel(
             }
         }
         viewModelScope.launch {
-            controller.pairedDevices.collect { devices -> mutableState.update { it.copy(devices = devices) } }
+            combine(controller.pairedDevices, controller.onlineDeviceIds) { devices, online ->
+                devices.map { it.copy(online = it.deviceId in online) }
+            }.collect { devices -> mutableState.update { it.copy(devices = devices) } }
         }
         viewModelScope.launch {
             controller.events.collect { event ->

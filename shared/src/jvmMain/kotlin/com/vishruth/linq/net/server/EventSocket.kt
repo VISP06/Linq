@@ -19,6 +19,7 @@ import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.SerializationException
@@ -44,8 +45,13 @@ fun Route.eventSocket(deps: ServerDependencies) {
         deps.logger.info(TAG, "Phone connected id=${principal.deviceId}")
         try {
             val sender = launch { sendChanges(deps, startSeq = deps.items.latestSeq()) }
+            val revocation = launch {
+                deps.connectedPhones.revoked.first { it == principal.deviceId }
+                close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, ErrorCodes.UNAUTHORIZED))
+            }
             receiveMessages()
             sender.cancel()
+            revocation.cancel()
         } finally {
             deps.connectedPhones.closed(principal.deviceId)
             deps.logger.info(TAG, "Phone disconnected id=${principal.deviceId}")

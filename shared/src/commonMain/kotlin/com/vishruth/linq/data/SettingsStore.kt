@@ -10,7 +10,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
 
@@ -19,7 +21,7 @@ class SettingsStore(
     private val dataStore: DataStore<Preferences>,
     private val defaultDeviceName: String,
     private val newId: () -> String = { Uuid.random().toString() },
-) {
+) : SyncSettings {
     /** Stable id of this device. Generated on first use and never changes afterwards. */
     val deviceId: Flow<String> = dataStore.data
         .onStart { ensureDeviceId() }
@@ -100,7 +102,11 @@ class SettingsStore(
         dataStore.edit { it[SERVER_PORT] = port }
     }
 
-    suspend fun setLastSyncCursor(cursor: Long) {
+    override suspend fun loadSyncCursor(): Long = lastSyncCursor.first()
+
+    override suspend fun loadDeviceName(): String = deviceName.first()
+
+    override suspend fun setLastSyncCursor(cursor: Long) {
         dataStore.edit { it[LAST_SYNC_CURSOR] = cursor }
     }
 

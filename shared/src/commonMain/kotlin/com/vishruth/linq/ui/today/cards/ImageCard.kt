@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.today.cards
+package com.vishruth.linq.ui.today.cards
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,6 +38,8 @@ fun ImageCard(
     thumbnailLoader: ThumbnailLoader,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    marker: SyncMarker? = null,
+    onRetry: () -> Unit = {},
 ) {
     val thumbnail by produceState<ImageBitmap?>(initialValue = null, item.localPath) {
         value = item.localPath?.let { thumbnailLoader.load(it) }
@@ -50,7 +52,7 @@ fun ImageCard(
             modifier = Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            CardHeader(item.source, item.createdAt, nowMillis, onDelete)
+            CardHeader(item.source, item.createdAt, nowMillis, onDelete, marker = marker, onRetry = onRetry)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

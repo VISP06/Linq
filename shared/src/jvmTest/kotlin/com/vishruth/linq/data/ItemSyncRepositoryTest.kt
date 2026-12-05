@@ -247,4 +247,50 @@ class ItemSyncRepositoryTest {
         assertEquals(2, desktop.deleteOlderThan(7))
         assertNull(desktop.get("oldRecentlyDeleted"))
     }
+
+    @Test
+    fun acknowledgeMarksALiveItemSyncedAndKeepsATombstonePending() = runTest {
+        phone.insert(item("live"))
+        assertTrue(phone.acknowledge("live", 12))
+        assertEquals(12, phone.get("live")?.syncSeq)
+        assertEquals(SyncStatus.SYNCED, phone.get("live")?.syncStatus)
+
+        phone.insert(item("gone"))
+        phone.delete("gone")
+        assertTrue(phone.acknowledge("gone", 13))
+        assertEquals(13, phone.get("gone")?.syncSeq)
+        assertEquals(SyncStatus.PENDING, phone.get("gone")?.syncStatus)
+        assertEquals(listOf("gone"), phone.getPending().map { it.id })
+    }
+
+    @Test
+    fun aServerCopyOfAnUnnumberedLocalTombstoneMakesTheDeletionPending() = runTest {
+        phone.insert(item("x"))
+        phone.delete("x")
+        phone.markSynced("x")
+        assertEquals(ApplyResult.APPLIED, phone.applyRemote(item("x", seq = 8)))
+        val stored = assertNotNull(phone.get("x"))
+        assertTrue(stored.isDeleted)
+        assertEquals(8, stored.syncSeq)
+        assertEquals(SyncStatus.PENDING, stored.syncStatus)
+        assertEquals(ApplyResult.UNCHANGED, phone.applyRemote(item("x", seq = 8)))
+    }
+
+    @Test
+    fun observePendingFollowsChanges() = runTest {
+        phone.insert(item("a"))
+        assertEquals(listOf("a"), phone.observePending().first().map { it.id })
+        phone.markFailed("a")
+        assertEquals(emptyList(), phone.observePending().first())
+        phone.markPending("a")
+        assertEquals(listOf("a"), phone.observePending().first().map { it.id })
+    }
+
+    @Test
+    fun observeLatestSeqFollowsTheDesktopNumbering() = runTest {
+        assertEquals(0, desktop.observeLatestSeq().first())
+        desktop.insert(item("a"))
+        desktop.insert(item("b"))
+        assertEquals(2, desktop.observeLatestSeq().first())
+    }
 }

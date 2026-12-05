@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.today.cards
+package com.vishruth.linq.ui.today.cards
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +12,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +22,10 @@ import com.vishruth.linq.ui.format.formatRelativeTime
 import com.vishruth.linq.ui.icons.LinqIcons
 import com.vishruth.linq.ui.theme.Spacing
 
-/** Top row of every card: source badge, relative time and the delete button. */
+/** Whether a card shows "waiting to send" or "not sent". Null means no marker. */
+enum class SyncMarker { PENDING, FAILED }
+
+/** Top row of every card: source badge, relative time, sync marker and the delete button. */
 @Composable
 fun CardHeader(
     source: DeviceSource,
@@ -29,6 +33,8 @@ fun CardHeader(
     nowMillis: Long,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    marker: SyncMarker? = null,
+    onRetry: () -> Unit = {},
 ) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SourceBadge(source)
@@ -39,6 +45,24 @@ fun CardHeader(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
+        when (marker) {
+            SyncMarker.PENDING -> Icon(
+                imageVector = LinqIcons.Schedule,
+                contentDescription = Strings.WAITING_TO_SEND,
+                modifier = Modifier.size(Spacing.badgeIcon),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SyncMarker.FAILED -> {
+                Icon(
+                    imageVector = LinqIcons.Error,
+                    contentDescription = Strings.NOT_SENT,
+                    modifier = Modifier.size(Spacing.badgeIcon),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+                TextButton(onClick = onRetry) { Text(Strings.RETRY) }
+            }
+            null -> Unit
+        }
         IconButton(onClick = onDelete) {
             Icon(LinqIcons.Delete, contentDescription = Strings.DELETE)
         }

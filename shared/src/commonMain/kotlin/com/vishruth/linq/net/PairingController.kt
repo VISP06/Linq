@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.net
+package com.vishruth.linq.net
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -8,7 +8,13 @@ data class PairingSession(val pin: String, val expiresAtMillis: Long) {
     override fun toString(): String = "PairingSession(expiresAtMillis=$expiresAtMillis)"
 }
 
-data class PairedDeviceInfo(val deviceId: String, val deviceName: String, val pairedAt: Long, val lastSeenAt: Long)
+data class PairedDeviceInfo(
+    val deviceId: String,
+    val deviceName: String,
+    val pairedAt: Long,
+    val lastSeenAt: Long,
+    val online: Boolean = false,
+)
 
 sealed interface PairingEvent {
     data class Paired(val deviceName: String) : PairingEvent
@@ -25,6 +31,9 @@ interface PairingController {
     val addresses: StateFlow<List<String>>
 
     val pairedDevices: Flow<List<PairedDeviceInfo>>
+
+    /** Ids of paired phones that have the event connection open right now. */
+    val onlineDeviceIds: StateFlow<Set<String>>
 
     val events: Flow<PairingEvent>
 

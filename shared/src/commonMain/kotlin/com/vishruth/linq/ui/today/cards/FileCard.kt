@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.today.cards
+package com.vishruth.linq.ui.today.cards
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +31,8 @@ fun FileCard(
     nowMillis: Long,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    marker: SyncMarker? = null,
+    onRetry: () -> Unit = {},
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -40,7 +42,7 @@ fun FileCard(
             modifier = Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            CardHeader(item.source, item.createdAt, nowMillis, onDelete)
+            CardHeader(item.source, item.createdAt, nowMillis, onDelete, marker = marker, onRetry = onRetry)
             Row(
                 modifier = Modifier.padding(end = Spacing.md),
                 verticalAlignment = Alignment.CenterVertically,

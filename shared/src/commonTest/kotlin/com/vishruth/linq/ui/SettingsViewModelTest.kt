@@ -42,6 +42,7 @@ private class FakePairingController(private val clock: () -> Long) : PairingCont
     override val addresses = MutableStateFlow(listOf("192.168.1.20", "10.0.0.5"))
     override val pairedDevices = MutableStateFlow<List<PairedDeviceInfo>>(emptyList())
     override val events = MutableSharedFlow<PairingEvent>(extraBufferCapacity = 4)
+    override val onlineDeviceIds = MutableStateFlow<Set<String>>(emptySet())
     val unpaired = mutableListOf<String>()
 
     override fun startPairing() {

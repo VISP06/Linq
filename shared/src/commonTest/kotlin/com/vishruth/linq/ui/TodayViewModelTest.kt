@@ -16,6 +16,8 @@ import com.vishruth.linq.platform.UriOpener
 import com.vishruth.linq.ui.today.MessageType
 import com.vishruth.linq.ui.today.TodayEvent
 import com.vishruth.linq.ui.today.TodayViewModel
+import com.vishruth.linq.ui.today.cards.SyncMarker
+import com.vishruth.linq.ui.today.cards.syncMarker
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -61,6 +63,7 @@ class TodayViewModelTest {
     private val opener = FakeUriOpener()
     private var ids = 0
     private val connection = MutableStateFlow(ConnectionState.OFFLINE)
+    private var syncRequests = 0
 
     @BeforeTest
     fun setUp() {
@@ -72,15 +75,16 @@ class TodayViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel(sampleData: SampleData? = null) = TodayViewModel(
+    private fun TestScope.viewModel(sampleData: SampleData? = null, source: DeviceSource = DeviceSource.LAPTOP) = TodayViewModel(
         repository = repository,
         clipboard = clipboard,
         uriOpener = opener,
         clock = Clock { now },
-        localSource = DeviceSource.LAPTOP,
+        localSource = source,
         sampleData = sampleData,
         purgeScope = backgroundScope,
         connection = connection,
+        requestSync = { syncRequests++ },
         newId = { "id-${ids++}" },
     )
 
@@ -146,7 +150,7 @@ class TodayViewModelTest {
         assertEquals("hello world", created.text)
         assertEquals(ItemType.TEXT, created.type)
         assertEquals(DeviceSource.LAPTOP, created.source)
-        assertEquals(SyncStatus.PENDING, created.syncStatus)
+        assertEquals(SyncStatus.SYNCED, created.syncStatus)
         assertEquals(now, created.createdAt)
         assertEquals("id-0", created.id)
         assertEquals("", vm.uiState.value.inputText)
@@ -373,5 +377,52 @@ class TodayViewModelTest {
         vm.onEvent(TodayEvent.AddSampleItems)
         assertEquals(MessageType.ERROR, vm.uiState.value.message?.type)
         assertTrue(repository.live.isEmpty())
+    }
+
+    @Test
+    fun phoneItemsStartPendingAndRequestASync() = runTest {
+        val vm = viewModel(source = DeviceSource.PHONE)
+        assertTrue(vm.uiState.value.showSyncStatus)
+        vm.onEvent(TodayEvent.InputChanged("hi"))
+        vm.onEvent(TodayEvent.Send)
+        assertEquals(SyncStatus.PENDING, repository.live.single().syncStatus)
+        assertEquals(DeviceSource.PHONE, repository.live.single().source)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun theLaptopShowsNoSyncMarkers() = runTest {
+        assertFalse(viewModel(source = DeviceSource.LAPTOP).uiState.value.showSyncStatus)
+    }
+
+    @Test
+    fun aFinishedDeleteRequestsASync() = runTest {
+        val text = item("t", DeviceSource.PHONE, 1)
+        repository.insert(text)
+        val vm = viewModel(source = DeviceSource.PHONE)
+        vm.onEvent(TodayEvent.Delete(text))
+        assertEquals(0, syncRequests)
+        advanceTimeBy(TodayViewModel.UNDO_WINDOW_MILLIS + 1)
+        runCurrent()
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun retrySetsAFailedItemBackToPendingAndRequestsASync() = runTest {
+        val failed = item("f", DeviceSource.PHONE, 1).copy(syncStatus = SyncStatus.FAILED)
+        repository.insert(failed)
+        val vm = viewModel(source = DeviceSource.PHONE)
+        assertEquals(SyncMarker.FAILED, vm.uiState.value.items.single().syncMarker())
+        vm.onEvent(TodayEvent.Retry(failed))
+        assertEquals(SyncStatus.PENDING, repository.get("f")?.syncStatus)
+        assertEquals(SyncMarker.PENDING, vm.uiState.value.items.single().syncMarker())
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun syncMarkersFollowTheStatus() {
+        assertEquals(SyncMarker.PENDING, item("a", DeviceSource.PHONE, 1).copy(syncStatus = SyncStatus.PENDING).syncMarker())
+        assertEquals(SyncMarker.FAILED, item("a", DeviceSource.PHONE, 1).copy(syncStatus = SyncStatus.FAILED).syncMarker())
+        assertNull(item("a", DeviceSource.PHONE, 1).syncMarker())
     }
 }

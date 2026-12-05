@@ -61,8 +61,8 @@ object DesktopAppContainer {
             role = AppRole.LAPTOP,
             debugTools = debugTools,
             sendOnEnter = true,
-            connection = ServerConnectionStatus(server.state, scope),
-            pairing = DesktopPairingController(server, pairingManager, devices, scope, dispatchers),
+            connection = ServerConnectionStatus(server.state, connectedPhones.ids, scope),
+            pairing = DesktopPairingController(server, pairingManager, devices, connectedPhones, scope, dispatchers),
             services = listOf(SeqBackfillService(repository), server),
         )
     }

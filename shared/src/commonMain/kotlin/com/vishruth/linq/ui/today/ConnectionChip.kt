@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.today
+package com.vishruth.linq.ui.today
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -15,19 +15,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.theme.Spacing
 
 @Composable
-fun ConnectionChip(state: ConnectionState, modifier: Modifier = Modifier) {
+fun ConnectionChip(state: ConnectionState, role: AppRole, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val (label, container, content) = when (state) {
-        ConnectionState.CONNECTED -> Triple(Strings.CONNECTED, colors.primaryContainer, colors.onPrimaryContainer)
-        ConnectionState.SEARCHING -> Triple(Strings.SEARCHING, colors.tertiaryContainer, colors.onTertiaryContainer)
-        ConnectionState.QUEUED -> Triple(Strings.QUEUED, colors.tertiaryContainer, colors.onTertiaryContainer)
-        ConnectionState.OFFLINE -> Triple(Strings.OFFLINE, colors.surfaceVariant, colors.onSurfaceVariant)
+    val label = Strings.connectionLabel(state, role)
+    val (container, content) = when (state) {
+        ConnectionState.CONNECTED -> colors.primaryContainer to colors.onPrimaryContainer
+        ConnectionState.SEARCHING, ConnectionState.QUEUED -> colors.tertiaryContainer to colors.onTertiaryContainer
+        ConnectionState.OFFLINE -> colors.surfaceVariant to colors.onSurfaceVariant
     }
     Surface(modifier = modifier, shape = CircleShape, color = container, contentColor = content) {
         Row(
@@ -44,5 +45,5 @@ fun ConnectionChip(state: ConnectionState, modifier: Modifier = Modifier) {
 @Preview
 @Composable
 private fun ConnectionChipPreview() {
-    LinqTheme { ConnectionChip(ConnectionState.OFFLINE) }
+    LinqTheme { ConnectionChip(ConnectionState.QUEUED, AppRole.PHONE) }
 }

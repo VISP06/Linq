@@ -22,6 +22,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.theme.Spacing
@@ -36,6 +37,7 @@ fun TodayScreen(
     thumbnailLoader: ThumbnailLoader,
     clock: Clock,
     sendOnEnter: Boolean,
+    role: AppRole,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     notice: String?,
@@ -78,6 +80,7 @@ fun TodayScreen(
         topBar = {
             TodayTopBar(
                 connection = state.connection,
+                role = role,
                 debugToolsEnabled = state.debugToolsEnabled,
                 onOpenHistory = onOpenHistory,
                 onOpenSettings = onOpenSettings,
@@ -106,6 +109,7 @@ fun TodayScreen(
                 FeedList(
                     items = state.items,
                     isLoaded = state.isLoaded,
+                    showSyncStatus = state.showSyncStatus,
                     nowMillis = nowMillis,
                     thumbnailLoader = thumbnailLoader,
                     onEvent = onEvent,

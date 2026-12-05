@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.today
+package com.vishruth.linq.ui.today
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.icons.LinqIcons
@@ -25,6 +26,7 @@ import com.vishruth.linq.ui.theme.Spacing
 @Composable
 fun TodayTopBar(
     connection: ConnectionState,
+    role: AppRole,
     debugToolsEnabled: Boolean,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -36,7 +38,7 @@ fun TodayTopBar(
         modifier = modifier,
         title = { Text(Strings.APP_NAME) },
         actions = {
-            ConnectionChip(connection)
+            ConnectionChip(connection, role)
             Spacer(Modifier.width(Spacing.xs))
             IconButton(onClick = onOpenHistory) {
                 Icon(LinqIcons.History, contentDescription = Strings.HISTORY)

@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.app
+package com.vishruth.linq.app
 
 import android.content.Context
 import com.vishruth.linq.core.ConsoleLogger
@@ -8,12 +8,13 @@ import com.vishruth.linq.data.AndroidData
 import com.vishruth.linq.data.DefaultPairingRepository
 import com.vishruth.linq.data.RoomItemRepository
 import com.vishruth.linq.data.SettingsStore
-import com.vishruth.linq.net.client.ConnectionMonitor
 import com.vishruth.linq.net.client.LinqApiClient
 import com.vishruth.linq.net.client.LinqApiFactory
+import com.vishruth.linq.net.client.SyncEngine
 import com.vishruth.linq.net.client.linqHttpClient
 import com.vishruth.linq.platform.AndroidClipboardManager
 import com.vishruth.linq.platform.AndroidEmulatorDetector
+import com.vishruth.linq.platform.AndroidNetworkWatcher
 import com.vishruth.linq.platform.AndroidUriOpener
 import com.vishruth.linq.platform.defaultDeviceName
 import kotlinx.coroutines.CoroutineScope
@@ -22,7 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 object AndroidAppContainer {
     /**
      * Builds the container. Call from `Application.onCreate` with the application context, then call
-     * [AppContainer.start] to start the connection monitor.
+     * [AppContainer.start] to start syncing (the engine itself waits until the phone is paired).
      */
     fun create(context: Context, debugTools: Boolean): AppContainer {
         val dispatchers = DefaultAppDispatchers
@@ -38,11 +39,12 @@ object AndroidAppContainer {
             LinqApiClient(address, httpClient, token?.let { value -> { value } })
         }
         val pairing = DefaultPairingRepository(settings, apiFactory, ConsoleLogger)
-        val monitor = ConnectionMonitor(pairing, apiFactory, scope)
+        val repository = RoomItemRepository(database.itemDao(), fileStore, clock)
+        val sync = SyncEngine(pairing, apiFactory, repository, settings, scope, ConsoleLogger)
         return AppContainer(
             database = database,
             fileStore = fileStore,
-            repository = RoomItemRepository(database.itemDao(), fileStore, clock),
+            repository = repository,
             settings = settings,
             clipboard = AndroidClipboardManager(appContext),
             uriOpener = AndroidUriOpener(appContext),
@@ -52,10 +54,10 @@ object AndroidAppContainer {
             role = AppRole.PHONE,
             debugTools = debugTools,
             sendOnEnter = false,
-            connection = monitor,
+            connection = sync,
             phonePairing = pairing,
             showEmulatorShortcut = debugTools || AndroidEmulatorDetector().isEmulator(),
-            services = listOf(monitor),
+            services = listOf(sync, AndroidNetworkWatcher(appContext, sync::kick)),
         )
     }
 }
