@@ -9,11 +9,26 @@ object Strings {
     const val APP_NAME = Constants.APP_NAME
 
     const val HISTORY = "History"
+    const val TODAY = "Today"
+    const val YESTERDAY = "Yesterday"
+    const val HISTORY_EMPTY = "Nothing older than today yet. Items are kept for 7 days."
+    val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    const val SHIFT_CLOCK = "Shift clock +1 day"
+    const val STORAGE = "Storage"
+    const val CLEAR_ALL_DATA = "Clear all items"
+    const val CLEAR_ALL_TITLE = "Clear all items?"
+    const val CLEAR_ALL_TEXT = "This removes every item and file from this device, including items not sent yet. Your other device keeps its copies."
+    const val CLEAR = "Clear"
+    const val CLEARED = "All items cleared"
+    const val STORAGE_HELP = "Items and files older than 7 days are removed automatically."
+    const val START_WITH_WINDOWS_TITLE = "Start with Windows"
+    const val START_WITH_WINDOWS_HELP = "Starts Linq in the tray when you sign in to Windows."
+    const val AUTOSTART_FAILED = "Could not change the startup shortcut"
+    const val AUTOSTART_NOT_INSTALLED = "Available in the installed app (not when Linq runs from Gradle or the IDE)."
+    const val AUTOSTART_NO_FOLDER = "The Windows Startup folder could not be found."
     const val SETTINGS = "Settings"
     const val BACK = "Back"
     const val MORE_OPTIONS = "More options"
-    const val HISTORY_PLACEHOLDER = "History is coming in M11."
-    const val SETTINGS_MORE_LATER = "More settings are coming in M12."
 
     const val CONNECTED = "Connected"
     const val SEARCHING = "Connecting"
@@ -115,7 +130,6 @@ object Strings {
     const val USE_EMULATOR_ADDRESS = "Use emulator address"
     const val TEST_CONNECTION = "Test connection"
     const val PAIR = "Pair"
-    const val SCAN_QR_LATER = "Scan QR code (coming later)"
     const val REVOKED_NOTICE = "This phone was unpaired from the laptop"
     const val ADDRESS_BLANK = "Enter the laptop address"
     const val ADDRESS_INVALID = "This does not look like an address. Use something like 192.168.1.5"
@@ -211,6 +225,10 @@ object Strings {
     fun advertiserFailed(reason: String) = "Could not announce this laptop: $reason"
 
     fun hostAndPort(host: String, port: Int) = "$host:$port"
+
+    fun dayHeader(month: String, day: Int, year: Int?) = if (year == null) "$month $day" else "$month $day, $year"
+
+    fun storageUsed(size: String) = "$size used on this device"
 
     fun savedTo(location: String) = "Saved to $location"
 

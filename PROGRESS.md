@@ -12,8 +12,8 @@
 - [x] M8 Images/screenshots (2026-12-05)
 - [x] M9 Files/PDFs (2026-12-05)
 - [x] M10 mDNS discovery + resilience (2026-12-05)
-- [ ] M11 History + rollover + cleanup
-- [ ] M12 Autostart, settings, QR
+- [x] M11 History + rollover + cleanup, with M12 autostart and settings merged in (2026-12-05)
+- [x] M12 Autostart, settings (merged into M11; QR pairing skipped at the user's request)
 - [ ] M13 Hardening
 - [ ] M14 Packaging/release
 
@@ -24,13 +24,13 @@
 .\gradlew.bat :desktopApp:build
 .\gradlew.bat :androidApp:assembleDebug
 ```
-All four pass at the end of M0 to M10 with no compiler warnings. At the end of M7: 321 JVM tests and 141 Android host tests pass. At the end of M8: 394 JVM tests and 165 Android host tests pass. At the end of M9: 441 JVM tests and 179 Android host tests pass. At the end of M10: 482 JVM tests (1 opt-in test skipped) and 202 Android host tests pass.
+All four pass at the end of M0 to M10 with no compiler warnings. At the end of M7: 321 JVM tests and 141 Android host tests pass. At the end of M8: 394 JVM tests and 165 Android host tests pass. At the end of M9: 441 JVM tests and 179 Android host tests pass. At the end of M10: 482 JVM tests (1 opt-in test skipped) and 202 Android host tests pass. At the end of M11: 515 JVM tests (1 opt-in test skipped) and 217 Android host tests pass.
 
 Opt-in real-multicast test (M10): `.\gradlew.bat :shared:jvmTest --tests *JmdnsLoopbackTest -Plinq.mdns.tests=true`.
 
 Desktop run with arguments: `.\gradlew.bat :desktopApp:run --args="--minimized"`.
 
-Android lint (run in M6, M8, M9 and M10): `.\gradlew.bat :androidApp:lintDebug`. No errors. Remaining warnings: `InsecureBaseConfiguration` (intentional cleartext, see M4), `DataExtractionRules` hint for pre-12 `fullBackupContent` (moot: `allowBackup="false"`), template launcher icon (`MonochromeLauncherIcon`, `ObsoleteSdkInt` for `drawable-v24`, M14) and newer-version notices.
+Android lint (run in M6, M8, M9, M10 and M11): `.\gradlew.bat :androidApp:lintDebug`. No errors. Remaining warnings: `InsecureBaseConfiguration` (intentional cleartext, see M4), `DataExtractionRules` hint for pre-12 `fullBackupContent` (moot: `allowBackup="false"`), template launcher icon (`MonochromeLauncherIcon`, `ObsoleteSdkInt` for `drawable-v24`, M14) and newer-version notices.
 
 Merged Android manifest (checked after `:androidApp:assembleDebug`): `androidApp\build\intermediates\merged_manifest\debug\processDebugMainManifest\AndroidManifest.xml`.
 
@@ -216,6 +216,15 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
 - M10 (part B): `NsdDiscoveryService` resolves through `registerServiceInfoCallback` (with `hostAddresses`) on Android 14+. Below that it uses the deprecated `resolveService`/`NsdServiceInfo.host`, one at a time, retrying `FAILURE_ALREADY_ACTIVE` up to 5 times with a 250 ms x n backoff. The legacy branch is a single function with the one allowed `@Suppress("DEPRECATION")` and a comment. Lost services are removed. The host is chosen with `chooseHost` against the active network's `LinkProperties` IPv4 addresses. Locks are held only for short map updates. It runs only while the pairing screen is resumed (`LifecycleResumeEffect` -> `ScreenVisible`) or during an engine discovery attempt, and is stopped afterwards.
 - M10 (part B): Permissions, checked against the current docs ([Local network permission](https://developer.android.com/privacy-and-security/local-network-permission)): `NEARBY_WIFI_DEVICES` is not needed for NSD. However, Android 17 (API 37) enforces local network protection for apps targeting 37, and this app targets 37 (the template's `targetSdk`). That blocks *all* LAN traffic, including TCP to the laptop and NsdManager, unless the runtime permission `ACCESS_LOCAL_NETWORK` (group "Nearby devices") is granted. M10 therefore declares it and asks for it once per app start on Android 17+ (`LocalNetworkPermissionRequest`). A refusal shows a toast, and discovery does not start without it. On Android 16 and older nothing changes. This also affects pairing and sync from M4 on, which until now would have been blocked on an Android 17 device.
 - M10 (part B): Pairing screen: a "Laptops on this network" list (name and address). A tap only fills in host and port; the PIN is still required. Without results it shows "No laptops found. On an emulator or a hotspot, enter the address manually." Phone Settings: the saved address, the last connection problem in plain words (while not connected), and "Find my laptop again". Desktop Settings: the discovery switch and the announcement status (from part A).
+- M11: Scope: the user merged M12 (autostart, settings) into M11 and dropped QR pairing entirely. The QR placeholder row on the pairing screen and the "coming later" texts in Settings and History are gone. The PRD M12 section carries a note.
+- M11: History reuses `TodayViewModel` with `Feed.HISTORY` (same cards, actions, undo and overlays; shared via `FeedOverlays.kt` and `itemCardActions`). History has no "Add files" and no sample data. A separate HistoryViewModel would have duplicated about 400 lines.
+- M11: History lists live, non-`localOnly` items created before today's local midnight, newest first (DAO `observeBefore`, same MISSING-visibility rule as Today), grouped by `groupByDay`: "Today", "Yesterday", "Dec 4", or "Dec 4, 2025" for another year. Month names live in `Strings.MONTHS`.
+- M11: Midnight rollover: `currentDay(clock, zoneId)` is a Flow that re-checks at the next local midnight or every 10 s, whichever comes first, and only emits changes. `observeToday`/`observeHistory` `flatMapLatest` over it, so no restart is needed and a debug clock shift or a time zone change shows within 10 s. Day ranges come from `Calendar`, so DST days are 23 or 25 hours.
+- M11: Debug builds use a `DebugClock(SystemClock)` as the app clock. "Shift clock +1 day" in the Today/History overflow menu adds 24 h in memory (a restart resets it). It is not in release builds. Each shift also runs the cleanup once (AppContainer.shiftDebugClock), because the cleanup otherwise only runs at start and every 24 h, and a restart resets the shift.
+- M11: `CleanupService` (common code, coroutine, no WorkManager) runs at app start and then every 24 h on both platforms; on Android `SyncService.onStartCommand` also calls `runIfDue()` (skips if the last run was less than 24 h ago). One run: rows older than 7 days and tombstones deleted more than 7 days ago with their files (`deleteOlderThan`); file rows still MISSING with no `syncSeq` older than 1 day (dead uploads/imports); folders in the file store that no row owns and that were last changed more than 1 day ago; `.tmp` files older than 1 day. Deletes are local only, never sent to the other device.
+- M11: A folder is "owned" while a row has a `localPath` in it or is a live MISSING file (bytes on the way). The 1-day age guard keeps a file that is being written right now safe from the sweep.
+- M11: "Start with Windows" is a `Linq.lnk` shortcut in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup` that runs the installed exe with `--minimized`, written by `WScript.Shell` through a hidden PowerShell (paths passed in environment variables, no string pasting). Chosen over an `HKCU\...\Run` value because it is visible to the user and removable from Explorer. The exe path comes from jpackage's `jpackage.app-path` system property; under Gradle/IDE there is none, so the switch is disabled with an explanation. The shortcut itself is the state (the unused `SettingsStore.startWithWindows` key from M0 stays unused). All of it is behind the `Autostart` interface and `ShortcutWriter`, and tests use a temp folder and a fake writer.
+- M11: Settings "Storage" (both platforms): database files (`linq.db*`) plus stored files, and "Clear all items" with a confirmation dialog. Clear all deletes every row (tombstones too) and every stored file on this device only; nothing is sent to the other device.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -349,10 +358,16 @@ M10 (emulator unless marked; the emulator cannot see mDNS, so it relies on the s
 6. (real phone, later) While paired, change the laptop's IP (reconnect Wi-Fi, or switch to another network that both can reach): the phone finds it again without re-pairing (after the saved address fails it waits about 10 s, then discovers), and Settings shows the new saved address.
 7. (real phone, later) In desktop Settings turn off "Let my phone find this laptop automatically": the status says "Not announced on the network", the laptop disappears from the phone's pairing list, but an already paired phone keeps working through its saved address.
 8. (real phone, later) Hotspot test: connect the laptop to the phone's hotspot, pair by entering the address shown in desktop Settings.
+### M11
+Use a debug build (`.\gradlew.bat :desktopApp:run` on the desktop, the debug APK on the emulator).
+1. History grouping: add a note "A". Open the overflow menu (three dots) and choose "Shift clock +1 day". Within about 10 s Today is empty and History shows "A" under "Yesterday". Add a note "B", then shift once more: History shows "B" under "Yesterday" and "A" under a date header such as "Dec 4". Cards in History have the same actions as Today (Copy, Open, Save, Delete with Undo). Restarting the app resets the shift.
+2. 7-day cleanup: each shift also runs the cleanup at once. Shift until "A" is more than 7 days old (8 shifts in total): "A" disappears from History, and for a file or image item its folder under `%APPDATA%\Linq\files\` (desktop) or `files/linq/` (emulator, Device Explorer) is gone. The other device keeps its copy.
+3. Start with Windows (desktop): under `.\gradlew.bat :desktopApp:run` the switch in Settings is disabled and says it is only available in the installed app. In an installed build (M14 packaging, or `.\gradlew.bat :desktopApp:runDistributable` then run `desktopApp\build\compose\binaries\main\app\Linq\Linq.exe`), turn it on: `Linq.lnk` appears in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup` (press Win+R, type `shell:startup`). Its target is `Linq.exe` with `--minimized`. Sign out and in: Linq starts in the tray. Turn it off: the shortcut is gone.
+4. Clear all (both platforms): Settings > Storage shows the space used. Tap "Clear all items", cancel once (nothing happens), then confirm: Today and History are empty, "All items cleared" shows, and the storage line drops to about the database size. The other device still has its items.
 ## Known issues
 - M0: `desktopApp` `targetFormats` still lists Dmg/Msi/Deb from the template. Trim to Windows formats in M14.
 - M1: Android createThumbnail and AndroidData are not covered by automated tests (no instrumented tests yet). First real use is in M2/M8.
-- M1: Stale files in <root>/.tmp after a crash are not cleaned at startup. Planned for M13 (crash-safe writes).
+- M1 (resolved in M11): Stale files in <root>/.tmp after a crash are now removed by the cleanup run once they are older than 1 day.
 - M1: Path validation is lexical (no symlink resolution). Symlinks cannot be created through the app, so this is accepted. Revisit in M13.
 - M2: I could not look at the UI. The only runtime check was a 60 s desktop start with no exception. Visual details (spacing, hand-drawn icon shapes, `TextOverflow.MiddleEllipsis`, IME insets on Android) need the manual checks above. Report anything that looks off.
 - M2 (updated in M3): If the process is killed inside the 5 s undo window, the item is simply not deleted (the delete only happens after the window). No orphan files are left by undo any more.
@@ -403,3 +418,9 @@ M10 (emulator unless marked; the emulator cannot see mDNS, so it relies on the s
 - M10: The port scan runs after every failed attempt on the saved host (up to 40 tokenless /health probes of 400 ms, 8 at a time). That is cheap on a LAN, but it repeats with the backoff while the laptop is off.
 - M10: Windows reports the current Wi-Fi as a Public network on this machine. If the firewall rule only allows java.exe on Private networks, a real phone cannot connect until the profile is changed (see README "Firewall and discovery"). The emulator is not affected (10.0.2.2 is loopback on the host).
 - M10: Sleep detection is a heuristic (a 5 s tick that arrives more than 30 s late). Very long GC pauses or a manual clock change forward also count as a resume; that only causes a re-announcement and a health check.
+- M11: The cleanup runs at start and every 24 h of process uptime. A desktop that is always on but sleeps a lot may run it later than 24 h after the last run (the timer does not count sleep); the next start catches up.
+- M11: The debug clock only moves the app's own clock. The other device still uses the real time, so after a shift new items from the other device land in "Yesterday" or older on the shifted side. That is expected in a debug check.
+- M11: "Start with Windows" needs the installed exe (jpackage). Packaging is M14, so the enabled path was only verified with a fake writer in tests; the PowerShell/WScript.Shell writer has not run on this machine. Please run M11 check 3 once a packaged build exists.
+- M11: Clear all is local only. Items cleared here can come back on the phone only if the laptop sends them again, which it does not for items it already sent (the phone's cursor is past them).
+- M11: Android cleanup, storage size and Clear all are only compile- and lint-checked on Android; the shared logic is unit tested on the JVM and the Android host.
+- M11: Once during verification the Gradle test worker dropped its connection (MessageIOException: Connection reset by peer) after 327 JVM tests, with no failing test and no JVM crash log. Two reruns (one with --rerun-tasks) passed fully. Rerun if it happens again.

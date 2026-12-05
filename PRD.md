@@ -246,6 +246,7 @@ Each milestone ends with: build green, tests listed pass, `PROGRESS.md` updated,
 - **DoD:** tests with a fake clock for rollover and purge; manual check using a debug action "Shift clock +1 day".
 
 ### M12: Desktop polish: autostart, settings, QR
+> Merged into M11 (2026-12-05). QR pairing was dropped at the user's request; PIN plus manual address and mDNS discovery remain the pairing paths.
 - **Start with Windows** toggle (create/remove a shortcut in the user's Startup folder or `HKCU\...\Run` value, no admin needed). Start minimized to tray.
 - Complete the Settings screens on both platforms (section 5).
 - QR pairing: desktop renders a QR (`linq://pair?host=..&port=..&pin=..`); Android scans using the Google code scanner and auto-fills + pairs. Keep PIN entry working.

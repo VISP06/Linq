@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 object DesktopData {
     private const val APP_DIR = "Linq"
     private const val FALLBACK_DIR = ".linq"
+    const val DATABASE_FILE_NAME = "linq.db"
 
     /** `%APPDATA%\Linq`, or `<user.home>\.linq` when `APPDATA` is missing or blank. */
     fun resolveDataDir(
@@ -21,7 +22,7 @@ object DesktopData {
 
     fun createDatabase(dataDir: File = resolveDataDir()): LinqDatabase {
         dataDir.mkdirs()
-        return buildLinqDatabase(Room.databaseBuilder<LinqDatabase>(File(dataDir, "linq.db").absolutePath))
+        return buildLinqDatabase(Room.databaseBuilder<LinqDatabase>(File(dataDir, DATABASE_FILE_NAME).absolutePath))
     }
 
     fun createFileStore(dispatchers: AppDispatchers, dataDir: File = resolveDataDir()): FileStore =

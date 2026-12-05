@@ -37,8 +37,14 @@ interface ItemRepository {
     /** Ids of items that were just deleted (locally or by the other device), so running transfers can stop. */
     val deletedIds: SharedFlow<String>
 
-    /** Live items created today (device-local midnight to midnight), newest first. */
+    /**
+     * Live items created today (device-local midnight to midnight), newest first. It switches to the new day at
+     * local midnight by itself (no restart needed).
+     */
     fun observeToday(): Flow<List<Item>>
+
+    /** History: live items created before today (it follows midnight too), newest first. `localOnly` samples are left out. */
+    fun observeHistory(): Flow<List<Item>>
 
     /** Live items created on the local day that contains [anyTimeOfDayMillis], newest first. */
     fun observeByDay(anyTimeOfDayMillis: Long): Flow<List<Item>>
@@ -106,4 +112,16 @@ interface ItemRepository {
      * including their files. Returns the number of purged rows.
      */
     suspend fun deleteOlderThan(days: Int): Int
+
+    /**
+     * Purges (not propagated) file items that never got their bytes and were never numbered (a dead upload or import),
+     * created before [cutoffMillis]. Returns the number of purged rows.
+     */
+    suspend fun purgeStaleMissing(cutoffMillis: Long): Int
+
+    /** Ids whose file-store folder is still needed: items with a stored file or bytes on the way. */
+    suspend fun fileOwnerIds(): Set<String>
+
+    /** Removes every row, tombstones included, without telling the other device. Files are the caller's job. */
+    suspend fun purgeAll(): Int
 }

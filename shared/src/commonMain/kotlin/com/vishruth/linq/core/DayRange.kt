@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.core
+package com.vishruth.linq.core
 
 /** A half-open time range `[startMillis, endMillis)` in epoch milliseconds. */
 data class DayRange(val startMillis: Long, val endMillis: Long) {
@@ -20,3 +20,6 @@ fun dayRangeContaining(epochMillis: Long, zoneId: String): DayRange =
         startMillis = startOfDayMillis(epochMillis, zoneId),
         endMillis = startOfDayMillis(epochMillis, zoneId, dayOffset = 1),
     )
+
+/** The calendar date in [zoneId] of [epochMillis]. */
+expect fun localDateOf(epochMillis: Long, zoneId: String): LocalDateParts

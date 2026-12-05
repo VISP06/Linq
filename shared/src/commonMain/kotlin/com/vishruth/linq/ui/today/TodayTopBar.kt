@@ -33,6 +33,7 @@ fun TodayTopBar(
     onAddSamples: () -> Unit,
     onClearAll: () -> Unit,
     modifier: Modifier = Modifier,
+    onShiftClock: (() -> Unit)? = null,
 ) {
     TopAppBar(
         modifier = modifier,
@@ -47,14 +48,14 @@ fun TodayTopBar(
                 Icon(LinqIcons.Settings, contentDescription = Strings.SETTINGS)
             }
             if (debugToolsEnabled) {
-                DebugMenu(onAddSamples = onAddSamples, onClearAll = onClearAll)
+                DebugMenu(onAddSamples = onAddSamples, onClearAll = onClearAll, onShiftClock = onShiftClock)
             }
         },
     )
 }
 
 @Composable
-private fun DebugMenu(onAddSamples: () -> Unit, onClearAll: () -> Unit) {
+private fun DebugMenu(onAddSamples: () -> Unit, onClearAll: () -> Unit, onShiftClock: (() -> Unit)?) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -75,6 +76,15 @@ private fun DebugMenu(onAddSamples: () -> Unit, onClearAll: () -> Unit) {
                     onClearAll()
                 },
             )
+            onShiftClock?.let { shift ->
+                DropdownMenuItem(
+                    text = { Text(Strings.SHIFT_CLOCK) },
+                    onClick = {
+                        expanded = false
+                        shift()
+                    },
+                )
+            }
         }
     }
 }

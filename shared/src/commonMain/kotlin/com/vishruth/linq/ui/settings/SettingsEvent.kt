@@ -38,6 +38,15 @@ sealed interface SettingsEvent {
     /** Phone: look for the laptop now (port scan and discovery). */
     data object FindLaptopAgain : SettingsEvent
 
+    data object RequestClearAll : SettingsEvent
+
+    data object ConfirmClearAll : SettingsEvent
+
+    data object DismissClearAll : SettingsEvent
+
+    /** Desktop: "Start with Windows". */
+    data class StartWithWindowsChanged(val enabled: Boolean) : SettingsEvent
+
     data class AutoCopyChanged(val enabled: Boolean) : SettingsEvent
 
     data object ResumeCapture : SettingsEvent

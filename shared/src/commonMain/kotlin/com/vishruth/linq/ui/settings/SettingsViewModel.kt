@@ -10,6 +10,7 @@ import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.PairingEvent
 import com.vishruth.linq.net.PhoneReconnect
 import com.vishruth.linq.net.ServerState
+import com.vishruth.linq.platform.Autostart
 import com.vishruth.linq.platform.CaptureState
 import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.platform.ClipboardManager
@@ -49,6 +50,12 @@ class ClipboardSettingsDependencies(
     val control: ClipboardCaptureControl,
 )
 
+/** Both platforms: how much the app stores and how to remove it all from this device (not propagated). */
+class StorageDependencies(
+    val usedBytes: suspend () -> Long,
+    val clearAll: suspend () -> Unit,
+)
+
 /** What the desktop's discovery switch and status line need. */
 class DiscoverySettingsDependencies(
     val enabled: Flow<Boolean>,
@@ -68,6 +75,8 @@ class SettingsViewModel(
     private val phone: PhoneSettingsDependencies? = null,
     private val clipboardDeps: ClipboardSettingsDependencies? = null,
     private val discoveryDeps: DiscoverySettingsDependencies? = null,
+    private val storage: StorageDependencies? = null,
+    private val autostart: Autostart? = null,
     private val tickMillis: Long = TICK_MILLIS,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(
@@ -76,6 +85,8 @@ class SettingsViewModel(
             phone = phone?.let { PhoneSettingsState() },
             clipboard = clipboardDeps?.let { ClipboardSettingsState() },
             discovery = discoveryDeps?.let { DiscoverySettingsState() },
+            storage = storage?.let { StorageSettingsState() },
+            autostart = autostart?.let { AutostartSettingsState(unavailableReason = it.unavailableReason) },
         ),
     )
     val uiState: StateFlow<SettingsUiState> = mutableState.asStateFlow()
@@ -86,6 +97,8 @@ class SettingsViewModel(
         if (phone != null) observePhone(phone)
         if (clipboardDeps != null) observeClipboard(clipboardDeps)
         if (discoveryDeps != null) observeDiscovery(discoveryDeps)
+        refreshStorage()
+        refreshAutostart()
     }
 
     fun onEvent(event: SettingsEvent) {
@@ -95,6 +108,11 @@ class SettingsViewModel(
         }
         phone?.let { if (onPhoneEvent(it, event)) return }
         clipboardDeps?.let { if (onClipboardEvent(it, event)) return }
+        if (onStorageEvent(event)) return
+        if (event is SettingsEvent.StartWithWindowsChanged) {
+            setAutostart(event.enabled)
+            return
+        }
         if (event is SettingsEvent.DiscoverableChanged) {
             discoveryDeps?.let { deps -> viewModelScope.launch { deps.saveEnabled(event.enabled) } }
             return
@@ -161,6 +179,60 @@ class SettingsViewModel(
             combine(deps.captureEnabled, deps.autoCopyEnabled, deps.control.state) { capture, autoCopy, state ->
                 ClipboardSettingsState(capture, autoCopy, paused = state == CaptureState.PAUSED)
             }.collect { clipboard -> mutableState.update { it.copy(clipboard = clipboard) } }
+        }
+    }
+
+    /** Storage events; Refresh also re-reads the usage. Returns true if [event] belonged only to this section. */
+    private fun onStorageEvent(event: SettingsEvent): Boolean {
+        val deps = storage ?: return false
+        when (event) {
+            SettingsEvent.Refresh -> {
+                refreshStorage()
+                return false
+            }
+            SettingsEvent.RequestClearAll -> updateStorage { it.copy(confirmClear = true) }
+            SettingsEvent.DismissClearAll -> updateStorage { it.copy(confirmClear = false) }
+            SettingsEvent.ConfirmClearAll -> {
+                updateStorage { it.copy(confirmClear = false, clearing = true) }
+                viewModelScope.launch {
+                    deps.clearAll()
+                    updateStorage { it.copy(clearing = false) }
+                    refreshStorage()
+                    post { SettingsMessage.Cleared(it) }
+                }
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun refreshStorage() {
+        val deps = storage ?: return
+        viewModelScope.launch {
+            val used = deps.usedBytes()
+            updateStorage { it.copy(usedBytes = used) }
+        }
+    }
+
+    private fun updateStorage(change: (StorageSettingsState) -> StorageSettingsState) {
+        mutableState.update { state -> state.storage?.let { state.copy(storage = change(it)) } ?: state }
+    }
+
+    private fun refreshAutostart() {
+        val control = autostart ?: return
+        viewModelScope.launch {
+            val enabled = control.isEnabled()
+            mutableState.update { it.copy(autostart = it.autostart?.copy(enabled = enabled, busy = false)) }
+        }
+    }
+
+    private fun setAutostart(enabled: Boolean) {
+        val control = autostart ?: return
+        if (control.unavailableReason != null) return
+        mutableState.update { it.copy(autostart = it.autostart?.copy(busy = true)) }
+        viewModelScope.launch {
+            if (!control.setEnabled(enabled)) post { SettingsMessage.AutostartFailed(it) }
+            refreshAutostart()
         }
     }
 

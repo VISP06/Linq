@@ -7,6 +7,9 @@ import kotlinx.io.Source
 /** Result of a successful [FileStore.save]. [relativePath] uses `/` separators and is relative to the store root. */
 data class StoredFile(val relativePath: String, val sizeBytes: Long)
 
+/** One item folder of the store. [lastModifiedMillis] is null when the platform cannot tell. */
+data class StoredFolder(val id: String, val lastModifiedMillis: Long?)
+
 /** Thrown (wrapped in [AppResult.Failure.error]) when a stream exceeds the size cap. */
 class FileTooLargeException(val limitBytes: Long) : IOException("File exceeds the limit of $limitBytes bytes")
 
@@ -68,6 +71,18 @@ interface FileStore {
      * starts. True when the free space cannot be determined.
      */
     suspend fun hasSpaceFor(sizeBytes: Long): Boolean
+
+    /** The item folders in the store (`<id>/`) with their last change time, for the orphan sweep. */
+    suspend fun storedIds(): List<StoredFolder>
+
+    /** Deletes the folder of [id] with everything in it. */
+    suspend fun deleteStored(id: String)
+
+    /** Deletes temp files (unfinished writes after a crash) last changed before [cutoffMillis]. Returns how many. */
+    suspend fun sweepTemp(cutoffMillis: Long): Int
+
+    /** Deletes every stored file and thumbnail. */
+    suspend fun clear()
 
     companion object {
         const val DEFAULT_THUMBNAIL_PX = 512

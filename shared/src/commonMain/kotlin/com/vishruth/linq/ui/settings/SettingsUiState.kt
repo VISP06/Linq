@@ -24,6 +24,10 @@ sealed interface SettingsMessage {
     data class PinExpired(override val key: Long) : SettingsMessage
 
     data class NameSaved(override val key: Long) : SettingsMessage
+
+    data class Cleared(override val key: Long) : SettingsMessage
+
+    data class AutostartFailed(override val key: Long) : SettingsMessage
 }
 
 enum class DeviceNameError { BLANK, TOO_LONG }
@@ -58,6 +62,20 @@ data class DiscoverySettingsState(
     val status: AdvertiserState = AdvertiserState.Off,
 )
 
+/** Both platforms: storage used on this device and the "Clear all items" confirmation. */
+data class StorageSettingsState(
+    val usedBytes: Long? = null,
+    val confirmClear: Boolean = false,
+    val clearing: Boolean = false,
+)
+
+/** Desktop only: "Start with Windows". [unavailableReason] disables the switch and says why. */
+data class AutostartSettingsState(
+    val enabled: Boolean = false,
+    val unavailableReason: String? = null,
+    val busy: Boolean = false,
+)
+
 /**
  * [pairingAvailable] is true on the laptop (it pairs phones). [phone] is set on the phone (it pairs with a laptop).
  */
@@ -71,4 +89,6 @@ data class SettingsUiState(
     val phone: PhoneSettingsState? = null,
     val clipboard: ClipboardSettingsState? = null,
     val discovery: DiscoverySettingsState? = null,
+    val storage: StorageSettingsState? = null,
+    val autostart: AutostartSettingsState? = null,
 )

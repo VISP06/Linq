@@ -142,6 +142,34 @@ class LocalFileStore(
         fileSystem.source(file).buffered().use { ImageHeader.read(it) }
     }
 
+    override suspend fun storedIds(): List<StoredFolder> = withContext(dispatchers.io) {
+        if (!fileSystem.exists(root)) return@withContext emptyList()
+        fileSystem.list(root)
+            .filter { it != tempDir && fileSystem.metadataOrNull(it)?.isDirectory == true }
+            .map { StoredFolder(it.name, lastModifiedMillis(it.toString())) }
+    }
+
+    override suspend fun deleteStored(id: String) = withContext(dispatchers.io) {
+        if (!StorePath.isValidId(id)) return@withContext
+        deleteRecursively(Path(root, id))
+    }
+
+    override suspend fun sweepTemp(cutoffMillis: Long): Int = withContext(dispatchers.io) {
+        if (!fileSystem.exists(tempDir)) return@withContext 0
+        val stale = fileSystem.list(tempDir).filter { (lastModifiedMillis(it.toString()) ?: Long.MAX_VALUE) < cutoffMillis }
+        stale.forEach { fileSystem.delete(it, mustExist = false) }
+        stale.size
+    }
+
+    override suspend fun clear() = withContext(dispatchers.io) {
+        if (fileSystem.exists(root)) fileSystem.list(root).forEach { deleteRecursively(it) }
+    }
+
+    private fun deleteRecursively(path: Path) {
+        if (fileSystem.metadataOrNull(path)?.isDirectory == true) fileSystem.list(path).forEach { deleteRecursively(it) }
+        fileSystem.delete(path, mustExist = false)
+    }
+
     override suspend fun hasSpaceFor(sizeBytes: Long): Boolean = withContext(dispatchers.io) {
         val free = freeSpace(root.toString()) ?: return@withContext true
         free >= sizeBytes + FileStore.SPACE_MARGIN_BYTES

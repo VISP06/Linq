@@ -11,11 +11,19 @@ import kotlinx.coroutines.CoroutineScope
 /** Factories for Android data. A [Context] must be passed in explicitly by the app shell. */
 object AndroidData {
     private const val FILES_DIR = "linq"
+    private const val DATABASE_NAME = "linq.db"
 
     fun createDatabase(context: Context): LinqDatabase {
         val appContext = context.applicationContext
-        val dbFile = appContext.getDatabasePath("linq.db")
+        val dbFile = appContext.getDatabasePath(DATABASE_NAME)
         return buildLinqDatabase(Room.databaseBuilder<LinqDatabase>(appContext, dbFile.absolutePath))
+    }
+
+    /** Size of the database file and its -wal/-shm companions. Blocks. */
+    fun databaseBytes(context: Context): Long {
+        val dbFile = context.applicationContext.getDatabasePath(DATABASE_NAME)
+        val dir = dbFile.parentFile ?: return 0L
+        return dir.listFiles { file -> file.isFile && file.name.startsWith(DATABASE_NAME) }?.sumOf { it.length() } ?: 0L
     }
 
     /** Root of the item files, `filesDir/linq`. The FileProvider exposes only this folder. */

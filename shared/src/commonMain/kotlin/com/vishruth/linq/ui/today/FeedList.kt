@@ -58,16 +58,7 @@ fun FeedList(
                 showSyncStatus = showSyncStatus,
                 transfer = transfers[item.id],
                 failureReason = fileFailures[item.id],
-                actions = ItemCardActions(
-                    onCopy = { onEvent(TodayEvent.CopyText(item)) },
-                    onOpen = { onEvent(TodayEvent.OpenLink(item)) },
-                    onDelete = { onEvent(TodayEvent.Delete(item)) },
-                    onRetry = { onEvent(TodayEvent.Retry(item)) },
-                    onCopyImage = { onEvent(TodayEvent.CopyImage(item)) },
-                    onSave = { onEvent(TodayEvent.Save(item)) },
-                    onOpenPreview = { onEvent(TodayEvent.OpenPreview(item)) },
-                    onOpenFile = { onEvent(TodayEvent.OpenFile(item)) },
-                ),
+                actions = itemCardActions(item, onEvent),
             )
         }
     }
@@ -92,3 +83,15 @@ private fun EmptyState(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** The card callbacks for [item], all sent as [TodayEvent]s (shared by Today and History). */
+internal fun itemCardActions(item: Item, onEvent: (TodayEvent) -> Unit) = ItemCardActions(
+    onCopy = { onEvent(TodayEvent.CopyText(item)) },
+    onOpen = { onEvent(TodayEvent.OpenLink(item)) },
+    onDelete = { onEvent(TodayEvent.Delete(item)) },
+    onRetry = { onEvent(TodayEvent.Retry(item)) },
+    onCopyImage = { onEvent(TodayEvent.CopyImage(item)) },
+    onSave = { onEvent(TodayEvent.Save(item)) },
+    onOpenPreview = { onEvent(TodayEvent.OpenPreview(item)) },
+    onOpenFile = { onEvent(TodayEvent.OpenFile(item)) },
+)

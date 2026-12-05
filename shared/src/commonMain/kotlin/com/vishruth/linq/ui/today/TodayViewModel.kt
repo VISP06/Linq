@@ -6,6 +6,7 @@ import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.Constants
 import com.vishruth.linq.core.appResultOf
+import com.vishruth.linq.core.systemZoneId
 import com.vishruth.linq.data.ItemRepository
 import com.vishruth.linq.debug.SampleData
 import com.vishruth.linq.model.ConnectionState
@@ -27,6 +28,7 @@ import com.vishruth.linq.platform.ImageClipboard
 import com.vishruth.linq.platform.OpenResult
 import com.vishruth.linq.platform.SaveResult
 import com.vishruth.linq.platform.UriOpener
+import com.vishruth.linq.ui.history.groupByDay
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -43,8 +45,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Which items a [TodayViewModel] shows: today's feed, or History (older days, grouped). */
+enum class Feed { TODAY, HISTORY }
+
 /**
- * State holder for the Today screen. Observes today's items from the repository, applies the filter,
+ * State holder for the Today screen and, with [Feed.HISTORY], the History screen (same cards and actions). Observes today's items from the repository, applies the filter,
  * and handles every user action through [onEvent].
  *
  * A deleted item is hidden from the feed at once, but it is only deleted in the repository (tombstone and file
@@ -67,6 +72,9 @@ class TodayViewModel(
     private val notices: Flow<String> = emptyFlow(),
     private val fileOpener: FileOpener? = null,
     private val fileImporter: FileImporter? = null,
+    private val feed: Feed = Feed.TODAY,
+    private val zoneId: () -> String = ::systemZoneId,
+    private val shiftClock: (() -> Unit)? = null,
     private val undoWindowMillis: Long = UNDO_WINDOW_MILLIS,
     private val newId: () -> String = { Uuid.random().toString() },
 ) : ViewModel() {
@@ -74,7 +82,8 @@ class TodayViewModel(
         TodayUiState(
             debugToolsEnabled = sampleData != null,
             showSyncStatus = localSource == DeviceSource.PHONE,
-            canAddFiles = fileImporter != null,
+            canAddFiles = fileImporter != null && feed == Feed.TODAY,
+            canShiftClock = shiftClock != null,
         ),
     )
     val uiState: StateFlow<TodayUiState> = mutableState.asStateFlow()
@@ -94,10 +103,12 @@ class TodayViewModel(
         }
         viewModelScope.launch {
             mutableState.map { it.filter }.distinctUntilChanged().collectLatest { filter ->
-                combine(repository.observeToday().map { it.filteredBy(filter) }, hiddenIds) { items, hidden ->
+                val source = if (feed == Feed.TODAY) repository.observeToday() else repository.observeHistory()
+                combine(source.map { it.filteredBy(filter) }, hiddenIds) { items, hidden ->
                     items.filter { it.id !in hidden }
                 }.collect { items ->
-                    mutableState.update { it.copy(items = items, isLoaded = true) }
+                    val groups = if (feed == Feed.HISTORY) groupByDay(items, clock.nowMillis(), zoneId()) else emptyList()
+                    mutableState.update { it.copy(items = items, groups = groups, isLoaded = true) }
                 }
             }
         }
@@ -129,6 +140,7 @@ class TodayViewModel(
             }
             TodayEvent.AddSampleItems -> runDebug { sampleData?.addSamples() }
             TodayEvent.ClearAll -> runDebug { clearAll() }
+            TodayEvent.ShiftClock -> shiftClock?.invoke()
         }
     }
 

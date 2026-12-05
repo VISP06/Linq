@@ -77,7 +77,6 @@ fun PairingScreen(state: PairingUiState, onEvent: (PairingUiEvent) -> Unit, modi
                 PinField(state, onEvent)
                 Feedback(state)
                 Actions(state, onEvent)
-                TextButton(onClick = {}, enabled = false) { Text(Strings.SCAN_QR_LATER) }
             }
         }
     }

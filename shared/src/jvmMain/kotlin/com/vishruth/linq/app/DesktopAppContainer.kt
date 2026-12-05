@@ -1,7 +1,9 @@
 package com.vishruth.linq.app
 
 import com.vishruth.linq.core.AppResult
+import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
+import com.vishruth.linq.core.DebugClock
 import com.vishruth.linq.core.DefaultAppDispatchers
 import com.vishruth.linq.core.SystemClock
 import com.vishruth.linq.data.DesktopData
@@ -30,6 +32,8 @@ import com.vishruth.linq.platform.DesktopUriOpener
 import com.vishruth.linq.platform.ResumeHandler
 import com.vishruth.linq.platform.SystemResumeDetector
 import com.vishruth.linq.platform.UnfinishedImportCleanup
+import com.vishruth.linq.platform.autostart.PowerShellShortcutWriter
+import com.vishruth.linq.platform.autostart.StartupShortcutAutostart
 import com.vishruth.linq.platform.clipboard.AwtClipboard
 import com.vishruth.linq.platform.clipboard.ClipboardWatcher
 import com.vishruth.linq.platform.clipboard.DesktopImageClipboard
@@ -46,6 +50,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 
 object DesktopAppContainer {
     /**
@@ -58,7 +63,9 @@ object DesktopAppContainer {
 
     fun create(debugTools: Boolean): DesktopAppGraph {
         val dispatchers = DefaultAppDispatchers
-        val clock = SystemClock
+        val debugClock = if (debugTools) DebugClock(SystemClock) else null
+        val clock: Clock = debugClock ?: SystemClock
+        val dataDir = DesktopData.resolveDataDir()
         val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
         val database = DesktopData.createDatabase()
         val fileStore = DesktopData.createFileStore(dispatchers)
@@ -154,6 +161,7 @@ object DesktopAppContainer {
             scope = scope,
             logger = ConsoleLogger,
         )
+        val cleanup = CleanupService(repository, fileStore, clock, scope, ConsoleLogger)
         val container = AppContainer(
             database = database,
             fileStore = fileStore,
@@ -178,9 +186,20 @@ object DesktopAppContainer {
             fileImporter = importer,
             transfers = transfers,
             advertiser = advertiser,
+            autostart = StartupShortcutAutostart(
+                StartupShortcutAutostart.defaultStartupDir(),
+                StartupShortcutAutostart.packagedExecutable(),
+                PowerShellShortcutWriter(),
+                dispatchers.io,
+                ConsoleLogger,
+            ),
+            debugClock = debugClock,
+            cleanup = cleanup,
+            databaseBytes = { databaseFilesSize(dataDir) },
             services = listOf(
                 SeqBackfillService(repository),
                 UnfinishedImportCleanup(repository, ConsoleLogger),
+                cleanup,
                 opener,
                 server,
                 addressMonitor,
@@ -193,4 +212,8 @@ object DesktopAppContainer {
         )
         return DesktopAppGraph(container, window, importer)
     }
+
+    private fun databaseFilesSize(dataDir: File): Long =
+        dataDir.listFiles { file -> file.isFile && file.name.startsWith(DesktopData.DATABASE_FILE_NAME) }
+            ?.sumOf { it.length() } ?: 0L
 }

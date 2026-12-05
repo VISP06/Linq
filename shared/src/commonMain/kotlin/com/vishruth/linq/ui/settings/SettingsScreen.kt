@@ -122,13 +122,26 @@ fun SettingsScreen(
                     )
                 }
                 state.phone?.let { PhoneSection(it, onEvent) }
-                Text(
-                    text = Strings.SETTINGS_MORE_LATER,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                state.autostart?.let {
+                    HorizontalDivider()
+                    AutostartSection(it, onEvent)
+                }
+                state.storage?.let {
+                    HorizontalDivider()
+                    StorageSection(it, onEvent)
+                }
             }
         }
+    }
+
+    if (state.storage?.confirmClear == true) {
+        AlertDialog(
+            onDismissRequest = { onEvent(SettingsEvent.DismissClearAll) },
+            title = { Text(Strings.CLEAR_ALL_TITLE) },
+            text = { Text(Strings.CLEAR_ALL_TEXT) },
+            confirmButton = { TextButton(onClick = { onEvent(SettingsEvent.ConfirmClearAll) }) { Text(Strings.CLEAR) } },
+            dismissButton = { TextButton(onClick = { onEvent(SettingsEvent.DismissClearAll) }) { Text(Strings.CANCEL) } },
+        )
     }
 
     if (state.phone?.confirmUnpair == true) {
@@ -159,6 +172,8 @@ private fun SettingsMessage.text(): String = when (this) {
     is SettingsMessage.Copied -> Strings.COPIED
     is SettingsMessage.PinExpired -> Strings.PIN_EXPIRED_MESSAGE
     is SettingsMessage.NameSaved -> Strings.DEVICE_NAME_SAVED
+    is SettingsMessage.Cleared -> Strings.CLEARED
+    is SettingsMessage.AutostartFailed -> Strings.AUTOSTART_FAILED
 }
 
 private fun ServerState.label(): String = when (this) {

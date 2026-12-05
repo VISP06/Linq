@@ -107,7 +107,24 @@ class FakeItemRepository : ItemRepository {
 
     override suspend fun backfillSeq(): Int = 0
 
-    override suspend fun deleteOlderThan(days: Int): Int = 0
+    /** The days of every [deleteOlderThan] call. */
+    val deleteOlderThanCalls = mutableListOf<Int>()
+
+    override suspend fun deleteOlderThan(days: Int): Int {
+        deleteOlderThanCalls += days
+        return 0
+    }
+
+    /** Everything that is not today: the fake has no clock, so tests put history items in [history]. */
+    val history = MutableStateFlow<List<Item>>(emptyList())
+
+    override fun observeHistory(): Flow<List<Item>> = history
+
+    override suspend fun purgeStaleMissing(cutoffMillis: Long): Int = 0
+
+    override suspend fun fileOwnerIds(): Set<String> = items.value.filter { it.localPath != null }.map { it.id }.toSet()
+
+    override suspend fun purgeAll(): Int = items.value.size.also { items.value = emptyList() }
 
     private fun setStatus(id: String, status: SyncStatus): Boolean {
         if (items.value.none { it.id == id }) return false

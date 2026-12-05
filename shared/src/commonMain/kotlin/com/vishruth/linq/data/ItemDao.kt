@@ -59,8 +59,26 @@ interface ItemDao {
     @Query("SELECT * FROM items WHERE deletedAt IS NULL AND NOT (fileStatus = 'MISSING' AND syncSeq IS NULL AND syncStatus != 'PENDING') ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<ItemEntity>>
 
+    /** History: live, shared (not `localOnly`) items created before [endMillis], newest first. */
+    @Query(
+        "SELECT * FROM items WHERE deletedAt IS NULL AND localOnly = 0 AND createdAt < :endMillis " +
+            "AND NOT (fileStatus = 'MISSING' AND syncSeq IS NULL AND syncStatus != 'PENDING') ORDER BY createdAt DESC",
+    )
+    fun observeBefore(endMillis: Long): Flow<List<ItemEntity>>
+
     @Query("SELECT * FROM items WHERE deletedAt IS NULL")
     suspend fun getLive(): List<ItemEntity>
+
+    /** Files that never got their bytes and were never numbered (a dead upload or import), created before [cutoffMillis]. */
+    @Query("SELECT * FROM items WHERE fileStatus = 'MISSING' AND syncSeq IS NULL AND createdAt < :cutoffMillis")
+    suspend fun getStaleMissing(cutoffMillis: Long): List<ItemEntity>
+
+    /** Ids that own (or are about to own) a folder in the file store. */
+    @Query("SELECT id FROM items WHERE localPath IS NOT NULL OR (fileStatus = 'MISSING' AND deletedAt IS NULL)")
+    suspend fun getFileOwnerIds(): List<String>
+
+    @Query("DELETE FROM items")
+    suspend fun deleteAllRows(): Int
 
     @Query("SELECT * FROM items WHERE id = :id")
     suspend fun get(id: String): ItemEntity?

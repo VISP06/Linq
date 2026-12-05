@@ -1,7 +1,9 @@
 package com.vishruth.linq.app
 
 import android.content.Context
+import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
+import com.vishruth.linq.core.DebugClock
 import com.vishruth.linq.core.DefaultAppDispatchers
 import com.vishruth.linq.core.SystemClock
 import com.vishruth.linq.data.AndroidData
@@ -47,7 +49,8 @@ object AndroidAppContainer {
      */
     fun create(context: Context, debugTools: Boolean, storagePermission: StoragePermission): AndroidAppGraph {
         val dispatchers = DefaultAppDispatchers
-        val clock = SystemClock
+        val debugClock = if (debugTools) DebugClock(SystemClock) else null
+        val clock: Clock = debugClock ?: SystemClock
         val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
         val appContext = context.applicationContext
         val database = AndroidData.createDatabase(appContext)
@@ -67,6 +70,7 @@ object AndroidAppContainer {
             finder = LaptopFinder(apiFactory, PortScanner(apiFactory), discovery),
         )
         val storedFiles = StoredFiles(appContext)
+        val cleanup = CleanupService(repository, fileStore, clock, scope, ConsoleLogger)
         val container = AppContainer(
             database = database,
             fileStore = fileStore,
@@ -90,7 +94,10 @@ object AndroidAppContainer {
             showEmulatorShortcut = debugTools || AndroidEmulatorDetector().isEmulator(),
             discovery = discovery,
             reconnect = sync,
-            services = listOf(sync, AndroidNetworkWatcher(appContext, onAvailable = sync::kick, onChanged = sync::networkChanged, onLost = sync::networkLost)),
+            debugClock = debugClock,
+            cleanup = cleanup,
+            databaseBytes = { AndroidData.databaseBytes(appContext) },
+            services = listOf(cleanup, sync, AndroidNetworkWatcher(appContext, onAvailable = sync::kick, onChanged = sync::networkChanged, onLost = sync::networkLost)),
         )
         val importer = SharedFileImporter(fileStore, repository, clock, DeviceSource.PHONE, dispatchers.io, ConsoleLogger)
         return AndroidAppGraph(container, sync, importer)

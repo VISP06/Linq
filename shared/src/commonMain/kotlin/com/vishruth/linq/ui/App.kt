@@ -21,15 +21,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vishruth.linq.app.AppContainer
 import com.vishruth.linq.platform.SystemBackHandler
+import com.vishruth.linq.ui.history.HistoryScreen
 import com.vishruth.linq.ui.pairing.PairingScreen
 import com.vishruth.linq.ui.pairing.PairingUiEvent
 import com.vishruth.linq.ui.pairing.PairingViewModel
 import com.vishruth.linq.ui.settings.ClipboardSettingsDependencies
 import com.vishruth.linq.ui.settings.DiscoverySettingsDependencies
+import com.vishruth.linq.ui.settings.StorageDependencies
 import com.vishruth.linq.ui.settings.PhoneSettingsDependencies
 import com.vishruth.linq.ui.settings.SettingsScreen
 import com.vishruth.linq.ui.settings.SettingsViewModel
 import com.vishruth.linq.ui.theme.LinqTheme
+import com.vishruth.linq.ui.today.Feed
 import com.vishruth.linq.ui.today.ThumbnailLoader
 import com.vishruth.linq.ui.today.TodayScreen
 import com.vishruth.linq.ui.today.TodayViewModel
@@ -45,25 +48,8 @@ import kotlinx.coroutines.flow.merge
 fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow()) {
     LinqTheme {
         val appViewModel = viewModel { AppViewModel(container.role, container.phonePairing?.pairingState) }
-        val todayViewModel = viewModel {
-            TodayViewModel(
-                repository = container.repository,
-                clipboard = container.clipboard,
-                uriOpener = container.uriOpener,
-                clock = container.clock,
-                localSource = container.localSource,
-                sampleData = container.sampleData,
-                purgeScope = container.scope,
-                connection = container.connection.state,
-                requestSync = container.connection::kick,
-                transfers = container.transfers,
-                imageClipboard = container.imageClipboard,
-                fileSaver = container.fileSaver,
-                notices = merge(container.clipboardCapture?.notices ?: emptyFlow(), container.fileImporter?.notices ?: emptyFlow()),
-                fileOpener = container.fileOpener,
-                fileImporter = container.fileImporter,
-            )
-        }
+        val todayViewModel = viewModel(key = Feed.TODAY.name) { feedViewModel(container, Feed.TODAY) }
+        val historyViewModel = viewModel(key = Feed.HISTORY.name) { feedViewModel(container, Feed.HISTORY) }
         val settingsViewModel = viewModel {
             SettingsViewModel(
                 pairing = container.pairing,
@@ -99,6 +85,8 @@ fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow()) {
                         advertiser = advertiser,
                     )
                 },
+                storage = StorageDependencies(usedBytes = container::storageUsedBytes, clearAll = container::clearAllLocalData),
+                autostart = container.autostart,
             )
         }
         val thumbnailLoader = remember(container) { ThumbnailLoader(container.fileStore, container.dispatchers) }
@@ -150,7 +138,16 @@ fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow()) {
                     notice = notice,
                     onNoticeShown = appViewModel::noticeShown,
                 )
-                Screen.History -> PlaceholderScreen(Strings.HISTORY, Strings.HISTORY_PLACEHOLDER, appViewModel::back)
+                Screen.History -> {
+                    val historyState by historyViewModel.uiState.collectAsStateWithLifecycle()
+                    HistoryScreen(
+                        state = historyState,
+                        onEvent = historyViewModel::onEvent,
+                        thumbnailLoader = thumbnailLoader,
+                        nowMillis = container.clock.nowMillis(),
+                        onBack = appViewModel::back,
+                    )
+                }
                 Screen.Settings -> {
                     val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
                     SettingsScreen(
@@ -185,3 +182,28 @@ private fun PairingRoute(container: AppContainer, appViewModel: AppViewModel) {
     val state by pairingViewModel.uiState.collectAsStateWithLifecycle()
     PairingScreen(state = state, onEvent = pairingViewModel::onEvent)
 }
+
+/** The Today feed, or with [Feed.HISTORY] the History screen's state holder (same actions, older days). */
+private fun feedViewModel(container: AppContainer, feed: Feed) = TodayViewModel(
+    repository = container.repository,
+    clipboard = container.clipboard,
+    uriOpener = container.uriOpener,
+    clock = container.clock,
+    localSource = container.localSource,
+    sampleData = container.sampleData.takeIf { feed == Feed.TODAY },
+    purgeScope = container.scope,
+    connection = container.connection.state,
+    requestSync = container.connection::kick,
+    transfers = container.transfers,
+    imageClipboard = container.imageClipboard,
+    fileSaver = container.fileSaver,
+    notices = if (feed == Feed.TODAY) {
+        merge(container.clipboardCapture?.notices ?: emptyFlow(), container.fileImporter?.notices ?: emptyFlow())
+    } else {
+        emptyFlow()
+    },
+    fileOpener = container.fileOpener,
+    fileImporter = container.fileImporter,
+    feed = feed,
+    shiftClock = container.debugClock?.let { container::shiftDebugClock },
+)

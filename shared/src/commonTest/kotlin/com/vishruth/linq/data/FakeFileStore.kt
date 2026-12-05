@@ -66,6 +66,23 @@ class FakeFileStore : FileStore {
     override suspend fun hasSpaceFor(sizeBytes: Long): Boolean =
         freeBytes?.let { it >= sizeBytes + FileStore.SPACE_MARGIN_BYTES } ?: true
 
+    /** Last change time per folder id for [storedIds]; folders without an entry report null. */
+    val folderTimes = mutableMapOf<String, Long>()
+    var tempFiles = 0
+
+    override suspend fun storedIds(): List<StoredFolder> =
+        files.keys.map { it.substringBefore('/') }.distinct().map { StoredFolder(it, folderTimes[it]) }
+
+    override suspend fun deleteStored(id: String) {
+        files.keys.filter { it.startsWith("$id/") }.forEach { deleted += it; files.remove(it) }
+    }
+
+    override suspend fun sweepTemp(cutoffMillis: Long): Int = tempFiles.also { tempFiles = 0 }
+
+    override suspend fun clear() {
+        files.clear()
+    }
+
     override suspend fun imageInfo(path: String): ImageInfo? =
         files[path]?.let { bytes -> ImageHeader.read(Buffer().apply { write(bytes) }) }
 }

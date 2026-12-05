@@ -7,3 +7,5 @@ actual fun usableSpaceBytes(path: String): Long? {
     while (dir != null && !dir.exists()) dir = dir.parentFile
     return dir?.let { existing -> runCatching { existing.usableSpace }.getOrNull() }
 }
+
+actual fun lastModifiedMillis(path: String): Long? = File(path).takeIf { it.exists() }?.lastModified()

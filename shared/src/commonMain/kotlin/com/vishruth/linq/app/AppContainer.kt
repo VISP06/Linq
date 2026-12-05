@@ -2,6 +2,7 @@ package com.vishruth.linq.app
 
 import com.vishruth.linq.core.AppDispatchers
 import com.vishruth.linq.core.Clock
+import com.vishruth.linq.core.DebugClock
 import com.vishruth.linq.data.FileStore
 import com.vishruth.linq.data.ItemRepository
 import com.vishruth.linq.data.LinqDatabase
@@ -14,6 +15,7 @@ import com.vishruth.linq.net.PhoneReconnect
 import com.vishruth.linq.net.discovery.DiscoveryService
 import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.client.TransferTracker
+import com.vishruth.linq.platform.Autostart
 import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.platform.ClipboardManager
 import com.vishruth.linq.platform.DiscoveryAdvertiser
@@ -26,6 +28,7 @@ import com.vishruth.linq.platform.UriOpener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Holds the app's long-lived dependencies. Each app shell builds one with platform inputs and passes it to `App`.
@@ -46,6 +49,10 @@ import kotlinx.coroutines.launch
  * @property fileImporter adds local files (desktop only; null on the phone).
  * @property advertiser the desktop's mDNS announcement (null on the phone).
  * @property discovery finds laptops on the network for the pairing screen (phone only).
+ * @property autostart "Start with Windows" (desktop only).
+ * @property debugClock the shiftable clock of debug builds (it is also [clock]); null in release builds.
+ * @property cleanup the 7-day cleanup; [shiftDebugClock] runs it right after a shift.
+ * @property databaseBytes size of the database files, for the storage line in Settings.
  * @property reconnect the phone's reconnect status and "Find my laptop again" (phone only).
  * @property showEmulatorShortcut when true, the pairing screen offers to fill in `10.0.2.2`.
  * @property services started in order by [start] and stopped by [close].
@@ -76,12 +83,32 @@ class AppContainer(
     val advertiser: DiscoveryAdvertiser? = null,
     val discovery: DiscoveryService? = null,
     val reconnect: PhoneReconnect? = null,
+    val autostart: Autostart? = null,
+    val debugClock: DebugClock? = null,
+    val cleanup: CleanupService? = null,
+    val databaseBytes: () -> Long = { 0L },
     val showEmulatorShortcut: Boolean = false,
     val services: List<AppService> = emptyList(),
 ) {
     val localSource: DeviceSource get() = role.source
 
     val sampleData: SampleData? = if (debugTools) SampleData(repository, fileStore, clock) else null
+
+    /** Database plus stored files, in bytes. */
+    suspend fun storageUsedBytes(): Long = withContext(dispatchers.io) { databaseBytes() } + fileStore.totalSize()
+
+    /** "Clear all items": removes every row and file on this device. Nothing is sent to the other device. */
+    suspend fun clearAllLocalData() {
+        repository.purgeAll()
+        fileStore.clear()
+    }
+
+    /** Debug builds: moves [debugClock] one day forward and runs [cleanup] at once, so expiry can be checked by hand. */
+    fun shiftDebugClock() {
+        val shiftable = debugClock ?: return
+        shiftable.shiftDays(1)
+        cleanup?.let { scope.launch { it.runNow() } }
+    }
 
     /** Starts the [services] one after another in the background. */
     fun start() {

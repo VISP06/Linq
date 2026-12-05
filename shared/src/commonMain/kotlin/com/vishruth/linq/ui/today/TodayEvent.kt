@@ -44,4 +44,7 @@ sealed interface TodayEvent {
     data object AddSampleItems : TodayEvent
 
     data object ClearAll : TodayEvent
+
+    /** Debug: move the app clock forward by one day. */
+    data object ShiftClock : TodayEvent
 }

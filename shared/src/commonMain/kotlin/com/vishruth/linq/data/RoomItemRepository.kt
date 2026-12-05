@@ -1,15 +1,19 @@
 package com.vishruth.linq.data
 
 import com.vishruth.linq.core.Clock
+import com.vishruth.linq.core.DAY_CHECK_MILLIS
+import com.vishruth.linq.core.currentDay
 import com.vishruth.linq.core.dayRangeContaining
 import com.vishruth.linq.core.systemZoneId
 import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.SyncStatus
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,6 +31,7 @@ class RoomItemRepository(
     private val clock: Clock,
     private val zoneId: () -> String = ::systemZoneId,
     private val assignsSeq: Boolean = false,
+    private val dayCheckMillis: Long = DAY_CHECK_MILLIS,
 ) : ItemRepository {
     private val writeMutex = Mutex()
     private val mutableDeletedIds = MutableSharedFlow<String>(extraBufferCapacity = DELETED_BUFFER)
@@ -40,7 +45,15 @@ class RoomItemRepository(
             dao.insert(item.toEntity()) != NOT_INSERTED
         }
 
-    override fun observeToday(): Flow<List<Item>> = observeByDay(clock.nowMillis())
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeToday(): Flow<List<Item>> = currentDay(clock, zoneId, dayCheckMillis)
+        .flatMapLatest { day -> dao.observeRange(day.startMillis, day.endMillis) }
+        .map { list -> list.map { it.toDomain() } }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeHistory(): Flow<List<Item>> = currentDay(clock, zoneId, dayCheckMillis)
+        .flatMapLatest { day -> dao.observeBefore(day.startMillis) }
+        .map { list -> list.map { it.toDomain() } }
 
     override fun observeByDay(anyTimeOfDayMillis: Long): Flow<List<Item>> {
         val range = dayRangeContaining(anyTimeOfDayMillis, zoneId())
@@ -149,6 +162,19 @@ class RoomItemRepository(
         }
         return expired.size
     }
+
+    override suspend fun purgeStaleMissing(cutoffMillis: Long): Int = writeMutex.withLock {
+        val stale = dao.getStaleMissing(cutoffMillis)
+        for (entity in stale) {
+            dao.delete(entity.id)
+            entity.localPath?.let { fileStore.delete(it) }
+        }
+        stale.size
+    }
+
+    override suspend fun fileOwnerIds(): Set<String> = dao.getFileOwnerIds().toSet()
+
+    override suspend fun purgeAll(): Int = writeMutex.withLock { dao.deleteAllRows() }
 
     private suspend fun insertWithNextSeq(item: Item): Boolean = dao.insertWithNextSeq(
         id = item.id,

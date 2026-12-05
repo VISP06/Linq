@@ -25,6 +25,7 @@ import com.vishruth.linq.platform.ImageClipboard
 import com.vishruth.linq.platform.OpenResult
 import com.vishruth.linq.platform.SaveResult
 import com.vishruth.linq.platform.UriOpener
+import com.vishruth.linq.ui.today.Feed
 import com.vishruth.linq.ui.today.MessageType
 import com.vishruth.linq.ui.today.TodayEvent
 import com.vishruth.linq.ui.today.TodayViewModel
@@ -102,6 +103,8 @@ class TodayViewModelTest {
         notices: Flow<String> = emptyFlow(),
         fileOpener: FileOpener? = null,
         fileImporter: FileImporter? = null,
+        feed: Feed = Feed.TODAY,
+        shiftClock: (() -> Unit)? = null,
     ) = TodayViewModel(
         repository = repository,
         clipboard = clipboard,
@@ -118,6 +121,9 @@ class TodayViewModelTest {
         notices = notices,
         fileOpener = fileOpener,
         fileImporter = fileImporter,
+        feed = feed,
+        zoneId = { "UTC" },
+        shiftClock = shiftClock,
         newId = { "id-${ids++}" },
     )
 
@@ -674,5 +680,46 @@ class TodayViewModelTest {
         assertEquals(FileCardState.FAILED, fileCardState(file.copy(fileStatus = FileStatus.FAILED), null))
         val importing = file.copy(source = DeviceSource.LAPTOP, syncStatus = SyncStatus.PENDING, fileStatus = FileStatus.MISSING)
         assertEquals(FileCardState.MISSING, fileCardState(importing, TransferProgress(TransferDirection.IMPORT, 5, 10)))
+    }
+
+    @Test
+    fun historyFeedShowsOlderItemsGroupedByDayWithoutAddFiles() = runTest {
+        val dayMillis = 24 * 3_600_000L
+        repository.insert(item("today", DeviceSource.LAPTOP, now))
+        repository.history.value = listOf(
+            item("yesterday", DeviceSource.PHONE, now - dayMillis),
+            item("older", DeviceSource.LAPTOP, now - 3 * dayMillis),
+        )
+        val importer = object : FileImporter {
+            override val notices: Flow<String> = emptyFlow()
+
+            override fun pickFiles() = Unit
+
+            override fun importPaths(paths: List<String>) = Unit
+        }
+        val state = viewModel(feed = Feed.HISTORY, fileImporter = importer).uiState.value
+        assertEquals(listOf("yesterday", "older"), state.items.map { it.id })
+        assertEquals(listOf("Yesterday", "Dec 29, 1969"), state.groups.map { it.label })
+        assertEquals(listOf(listOf("yesterday"), listOf("older")), state.groups.map { group -> group.items.map { it.id } })
+        assertFalse(state.canAddFiles)
+
+        val today = viewModel(fileImporter = importer).uiState.value
+        assertEquals(listOf("today"), today.items.map { it.id })
+        assertTrue(today.groups.isEmpty())
+        assertTrue(today.canAddFiles)
+    }
+
+    @Test
+    fun shiftClockIsOfferedOnlyWhenAvailable() = runTest {
+        var shifts = 0
+        val vm = viewModel(shiftClock = { shifts++ })
+        assertTrue(vm.uiState.value.canShiftClock)
+        vm.onEvent(TodayEvent.ShiftClock)
+        assertEquals(1, shifts)
+
+        val plain = viewModel()
+        assertFalse(plain.uiState.value.canShiftClock)
+        plain.onEvent(TodayEvent.ShiftClock)
+        assertEquals(1, shifts)
     }
 }

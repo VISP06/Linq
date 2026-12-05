@@ -48,6 +48,8 @@ class SyncService : Service() {
             app.graph.sync.start()
             app.graph.sync.kick()
         }
+        val container = app.graph.container
+        container.cleanup?.let { cleanup -> container.scope.launch { cleanup.runIfDue() } }
         return START_STICKY
     }
 

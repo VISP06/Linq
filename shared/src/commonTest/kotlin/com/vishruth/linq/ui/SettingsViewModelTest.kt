@@ -10,6 +10,7 @@ import com.vishruth.linq.net.PairingEvent
 import com.vishruth.linq.net.PairingSession
 import com.vishruth.linq.net.ServerState
 import com.vishruth.linq.platform.AdvertiserState
+import com.vishruth.linq.platform.Autostart
 import com.vishruth.linq.platform.CaptureState
 import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.platform.ClipboardManager
@@ -24,6 +25,7 @@ import com.vishruth.linq.ui.settings.PhoneSettingsDependencies
 import com.vishruth.linq.ui.settings.SettingsEvent
 import com.vishruth.linq.ui.settings.SettingsMessage
 import com.vishruth.linq.ui.settings.SettingsViewModel
+import com.vishruth.linq.ui.settings.StorageDependencies
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -73,6 +75,19 @@ private class RecordingClipboard : ClipboardManager {
     override fun copyText(text: String): Boolean {
         copied += text
         return true
+    }
+}
+
+private class FakeAutostart(override val unavailableReason: String? = null, var succeeds: Boolean = true) : Autostart {
+    var enabled = false
+    val requests = mutableListOf<Boolean>()
+
+    override suspend fun isEnabled(): Boolean = enabled
+
+    override suspend fun setEnabled(enabled: Boolean): Boolean {
+        requests += enabled
+        if (succeeds) this.enabled = enabled
+        return succeeds
     }
 }
 
@@ -377,5 +392,67 @@ class SettingsViewModelTest {
         assertEquals(listOf(false), saved)
         assertEquals(DiscoverySettingsState(false, AdvertiserState.Off), vm.uiState.value.discovery)
         assertNull(SettingsViewModel(pairing = null, clipboard = RecordingClipboard(), clock = Clock { now }).uiState.value.discovery)
+    }
+
+    @Test
+    fun storageShowsUsedBytesAndClearAllNeedsConfirmation() = runTest {
+        var used = 4_096L
+        var clears = 0
+        val storage = StorageDependencies(usedBytes = { used }, clearAll = { clears++; used = 0L })
+        val vm = SettingsViewModel(pairing = null, clipboard = RecordingClipboard(), clock = Clock { now }, storage = storage)
+        assertEquals(4_096L, vm.uiState.value.storage?.usedBytes)
+        assertNull(SettingsViewModel(pairing = null, clipboard = RecordingClipboard(), clock = Clock { now }).uiState.value.storage)
+
+        vm.onEvent(SettingsEvent.RequestClearAll)
+        assertEquals(true, vm.uiState.value.storage?.confirmClear)
+        vm.onEvent(SettingsEvent.DismissClearAll)
+        assertEquals(false, vm.uiState.value.storage?.confirmClear)
+        assertEquals(0, clears)
+
+        vm.onEvent(SettingsEvent.RequestClearAll)
+        vm.onEvent(SettingsEvent.ConfirmClearAll)
+        assertEquals(1, clears)
+        val state = assertNotNull(vm.uiState.value.storage)
+        assertFalse(state.confirmClear)
+        assertFalse(state.clearing)
+        assertEquals(0L, state.usedBytes)
+        assertIs<SettingsMessage.Cleared>(vm.uiState.value.message)
+
+        used = 10L
+        vm.onEvent(SettingsEvent.Refresh)
+        assertEquals(10L, vm.uiState.value.storage?.usedBytes)
+    }
+
+    @Test
+    fun startWithWindowsTogglesTheShortcut() = runTest {
+        val autostart = FakeAutostart()
+        val vm = SettingsViewModel(pairing = null, clipboard = RecordingClipboard(), clock = Clock { now }, autostart = autostart)
+        val initial = assertNotNull(vm.uiState.value.autostart)
+        assertFalse(initial.enabled)
+        assertNull(initial.unavailableReason)
+
+        vm.onEvent(SettingsEvent.StartWithWindowsChanged(true))
+        assertEquals(listOf(true), autostart.requests)
+        assertEquals(true, vm.uiState.value.autostart?.enabled)
+        assertEquals(false, vm.uiState.value.autostart?.busy)
+
+        vm.onEvent(SettingsEvent.StartWithWindowsChanged(false))
+        assertEquals(false, vm.uiState.value.autostart?.enabled)
+        assertNull(SettingsViewModel(pairing = null, clipboard = RecordingClipboard(), clock = Clock { now }).uiState.value.autostart)
+    }
+
+    @Test
+    fun aFailedOrUnavailableAutostartIsReported() = runTest {
+        val failing = FakeAutostart(succeeds = false)
+        val vm = SettingsViewModel(pairing = null, clipboard = RecordingClipboard(), clock = Clock { now }, autostart = failing)
+        vm.onEvent(SettingsEvent.StartWithWindowsChanged(true))
+        assertIs<SettingsMessage.AutostartFailed>(vm.uiState.value.message)
+        assertEquals(false, vm.uiState.value.autostart?.enabled)
+
+        val unavailable = FakeAutostart(unavailableReason = "not installed")
+        val disabled = SettingsViewModel(pairing = null, clipboard = RecordingClipboard(), clock = Clock { now }, autostart = unavailable)
+        assertEquals("not installed", disabled.uiState.value.autostart?.unavailableReason)
+        disabled.onEvent(SettingsEvent.StartWithWindowsChanged(true))
+        assertTrue(unavailable.requests.isEmpty())
     }
 }

@@ -4,6 +4,7 @@ import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.model.FeedFilter
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.net.client.TransferProgress
+import com.vishruth.linq.ui.history.DayGroup
 
 enum class MessageType {
     COPIED,
@@ -55,4 +56,8 @@ data class TodayUiState(
     val riskySaveItem: Item? = null,
     /** Desktop: the input bar shows the Add files button. */
     val canAddFiles: Boolean = false,
+    /** History only: [items] grouped by local day, newest day first. */
+    val groups: List<DayGroup> = emptyList(),
+    /** Debug builds: the "Shift clock +1 day" menu entry. */
+    val canShiftClock: Boolean = false,
 )
