@@ -24,9 +24,15 @@ class DesktopPairingController(
     private val connectedPhones: ConnectedPhones,
     private val scope: CoroutineScope,
     private val dispatchers: AppDispatchers,
+    liveAddresses: Flow<List<String>>? = null,
     private val findAddresses: () -> List<String> = LocalAddresses::find,
 ) : PairingController {
     private val mutableAddresses = MutableStateFlow<List<String>>(emptyList())
+
+    init {
+        // The address list on the pairing card follows network changes while it is shown.
+        liveAddresses?.let { flow -> scope.launch { flow.collect { mutableAddresses.value = it } } }
+    }
 
     override val serverState: StateFlow<ServerState> get() = server.state
     override val session: StateFlow<PairingSession?> get() = pairing.session

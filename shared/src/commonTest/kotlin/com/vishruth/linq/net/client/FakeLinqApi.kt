@@ -35,6 +35,10 @@ class FakeLinqApi : LinqApi {
 
     override suspend fun health(): AppResult<HealthResponse> = nextHealth.also { calls += "health" }
 
+    var nextVerify: VerifyResult = VerifyResult.Verified
+
+    override suspend fun verifyServer(deviceId: String, token: String): VerifyResult = nextVerify.also { calls += "verify" }
+
     override suspend fun pair(pin: String, deviceId: String, deviceName: String): AppResult<PairResponse> {
         calls += "pair"
         lastPair = Triple(pin, deviceId, deviceName)

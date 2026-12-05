@@ -14,6 +14,7 @@ import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.platform.DiscoveryAdvertiser
 import com.vishruth.linq.platform.FileImporter
 import com.vishruth.linq.platform.FileOpener
 import com.vishruth.linq.platform.FileSaver
@@ -41,6 +42,7 @@ import kotlinx.coroutines.launch
  * @property fileSaver saves image and file items where the user picks.
  * @property fileOpener opens file items in the default app.
  * @property fileImporter adds local files (desktop only; null on the phone).
+ * @property advertiser the desktop's mDNS announcement (null on the phone).
  * @property showEmulatorShortcut when true, the pairing screen offers to fill in `10.0.2.2`.
  * @property services started in order by [start] and stopped by [close].
  */
@@ -67,6 +69,7 @@ class AppContainer(
     val fileSaver: FileSaver? = null,
     val fileOpener: FileOpener? = null,
     val fileImporter: FileImporter? = null,
+    val advertiser: DiscoveryAdvertiser? = null,
     val showEmulatorShortcut: Boolean = false,
     val services: List<AppService> = emptyList(),
 ) {

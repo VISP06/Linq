@@ -9,13 +9,17 @@ import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.PairingEvent
 import com.vishruth.linq.net.PairingSession
 import com.vishruth.linq.net.ServerState
+import com.vishruth.linq.platform.AdvertiserState
 import com.vishruth.linq.platform.CaptureState
 import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.platform.DiscoveryAdvertiser
 import com.vishruth.linq.platform.PhoneSystemSettings
 import com.vishruth.linq.ui.settings.ClipboardSettingsDependencies
 import com.vishruth.linq.ui.settings.ClipboardSettingsState
 import com.vishruth.linq.ui.settings.DeviceNameError
+import com.vishruth.linq.ui.settings.DiscoverySettingsDependencies
+import com.vishruth.linq.ui.settings.DiscoverySettingsState
 import com.vishruth.linq.ui.settings.PhoneSettingsDependencies
 import com.vishruth.linq.ui.settings.SettingsEvent
 import com.vishruth.linq.ui.settings.SettingsMessage
@@ -350,5 +354,28 @@ class SettingsViewModelTest {
             phoneDeps(FakePairingRepository(), MutableStateFlow("Pixel"), MutableStateFlow(ConnectionState.OFFLINE)),
         )
         assertNull(vm.uiState.value.clipboard)
+    }
+
+    @Test
+    fun theDiscoverySwitchAndStatusFollowTheAdvertiser() = runTest {
+        val enabled = MutableStateFlow(true)
+        val status = MutableStateFlow<AdvertiserState>(AdvertiserState.Advertising(listOf("192.168.1.20")))
+        val saved = mutableListOf<Boolean>()
+        val deps = DiscoverySettingsDependencies(
+            enabled = enabled,
+            saveEnabled = { saved += it; enabled.value = it },
+            advertiser = object : DiscoveryAdvertiser {
+                override val state = status
+            },
+        )
+        val vm = SettingsViewModel(pairing = null, clipboard = RecordingClipboard(), clock = Clock { now }, discoveryDeps = deps)
+        runCurrent()
+        assertEquals(DiscoverySettingsState(true, AdvertiserState.Advertising(listOf("192.168.1.20"))), vm.uiState.value.discovery)
+        vm.onEvent(SettingsEvent.DiscoverableChanged(false))
+        status.value = AdvertiserState.Off
+        runCurrent()
+        assertEquals(listOf(false), saved)
+        assertEquals(DiscoverySettingsState(false, AdvertiserState.Off), vm.uiState.value.discovery)
+        assertNull(SettingsViewModel(pairing = null, clipboard = RecordingClipboard(), clock = Clock { now }).uiState.value.discovery)
     }
 }

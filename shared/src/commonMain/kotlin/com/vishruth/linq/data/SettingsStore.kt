@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
 
@@ -35,6 +34,17 @@ class SettingsStore(
     /** Null when this device is not paired. */
     val pairing: Flow<PairingInfo?> = dataStore.data
         .map { it.toPairingInfo() }
+        .distinctUntilChanged()
+
+    /** Desktop only: the stable id of this laptop's server, generated on first use and never changed. */
+    val serverId: Flow<String> = dataStore.data
+        .onStart { ensureServerId() }
+        .mapNotNull { it[SERVER_ID] }
+        .distinctUntilChanged()
+
+    /** Desktop only: advertise this laptop on the local network (mDNS) so phones can find it. */
+    val discoverable: Flow<Boolean> = dataStore.data
+        .map { it[DISCOVERABLE] ?: DEFAULT_DISCOVERABLE }
         .distinctUntilChanged()
 
     /** The port the desktop server last bound to, or null if it never started. */
@@ -79,6 +89,19 @@ class SettingsStore(
         return id
     }
 
+    /** Returns the server id, creating and saving it atomically if it does not exist yet. */
+    suspend fun ensureServerId(): String {
+        var id = ""
+        dataStore.edit { prefs ->
+            id = prefs[SERVER_ID] ?: newId().also { prefs[SERVER_ID] = it }
+        }
+        return id
+    }
+
+    suspend fun setDiscoverable(enabled: Boolean) {
+        dataStore.edit { it[DISCOVERABLE] = enabled }
+    }
+
     suspend fun setDeviceName(name: String) {
         dataStore.edit { it[DEVICE_NAME] = name }
     }
@@ -89,6 +112,8 @@ class SettingsStore(
             it[PAIRING_PORT] = info.port
             it[PAIRING_TOKEN] = info.token
             it[PAIRING_PEER_NAME] = info.peerName
+            val serverId = info.serverId
+            if (serverId == null) it.remove(PAIRING_SERVER_ID) else it[PAIRING_SERVER_ID] = serverId
         }
     }
 
@@ -98,6 +123,7 @@ class SettingsStore(
             it.remove(PAIRING_PORT)
             it.remove(PAIRING_TOKEN)
             it.remove(PAIRING_PEER_NAME)
+            it.remove(PAIRING_SERVER_ID)
         }
     }
 
@@ -145,7 +171,7 @@ class SettingsStore(
         val port = this[PAIRING_PORT] ?: return null
         val token = this[PAIRING_TOKEN] ?: return null
         val peerName = this[PAIRING_PEER_NAME] ?: return null
-        return PairingInfo(host, port, token, peerName)
+        return PairingInfo(host, port, token, peerName, this[PAIRING_SERVER_ID])
     }
 
     private companion object {
@@ -153,6 +179,7 @@ class SettingsStore(
         const val DEFAULT_CAPTURE_CLIPBOARD = true
         const val DEFAULT_START_WITH_WINDOWS = false
         const val DEFAULT_START_ON_BOOT = true
+        const val DEFAULT_DISCOVERABLE = true
 
         val DEVICE_ID = stringPreferencesKey("device_id")
         val DEVICE_NAME = stringPreferencesKey("device_name")
@@ -160,6 +187,9 @@ class SettingsStore(
         val PAIRING_PORT = intPreferencesKey("pairing_port")
         val PAIRING_TOKEN = stringPreferencesKey("pairing_token")
         val PAIRING_PEER_NAME = stringPreferencesKey("pairing_peer_name")
+        val PAIRING_SERVER_ID = stringPreferencesKey("pairing_server_id")
+        val SERVER_ID = stringPreferencesKey("server_id")
+        val DISCOVERABLE = booleanPreferencesKey("discoverable")
         val SERVER_PORT = intPreferencesKey("server_port")
         val LAST_HOST_INPUT = stringPreferencesKey("last_host_input")
         val LAST_PORT_INPUT = stringPreferencesKey("last_port_input")

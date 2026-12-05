@@ -12,6 +12,7 @@ import com.vishruth.linq.net.ServerState
 import com.vishruth.linq.platform.CaptureState
 import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.platform.DiscoveryAdvertiser
 import com.vishruth.linq.platform.PhoneSystemSettings
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.format.formatPin
@@ -46,6 +47,13 @@ class ClipboardSettingsDependencies(
     val control: ClipboardCaptureControl,
 )
 
+/** What the desktop's discovery switch and status line need. */
+class DiscoverySettingsDependencies(
+    val enabled: Flow<Boolean>,
+    val saveEnabled: suspend (Boolean) -> Unit,
+    val advertiser: DiscoveryAdvertiser,
+)
+
 /**
  * State holder for the Settings screen. [pairing] is the laptop's "pair a phone" controller (null on the phone);
  * [phone] is the phone's own section (null on the laptop).
@@ -57,6 +65,7 @@ class SettingsViewModel(
     private val clock: Clock,
     private val phone: PhoneSettingsDependencies? = null,
     private val clipboardDeps: ClipboardSettingsDependencies? = null,
+    private val discoveryDeps: DiscoverySettingsDependencies? = null,
     private val tickMillis: Long = TICK_MILLIS,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(
@@ -64,6 +73,7 @@ class SettingsViewModel(
             pairingAvailable = pairing != null,
             phone = phone?.let { PhoneSettingsState() },
             clipboard = clipboardDeps?.let { ClipboardSettingsState() },
+            discovery = discoveryDeps?.let { DiscoverySettingsState() },
         ),
     )
     val uiState: StateFlow<SettingsUiState> = mutableState.asStateFlow()
@@ -73,6 +83,7 @@ class SettingsViewModel(
         if (pairing != null) observe(pairing)
         if (phone != null) observePhone(phone)
         if (clipboardDeps != null) observeClipboard(clipboardDeps)
+        if (discoveryDeps != null) observeDiscovery(discoveryDeps)
     }
 
     fun onEvent(event: SettingsEvent) {
@@ -82,6 +93,10 @@ class SettingsViewModel(
         }
         phone?.let { if (onPhoneEvent(it, event)) return }
         clipboardDeps?.let { if (onClipboardEvent(it, event)) return }
+        if (event is SettingsEvent.DiscoverableChanged) {
+            discoveryDeps?.let { deps -> viewModelScope.launch { deps.saveEnabled(event.enabled) } }
+            return
+        }
         val controller = pairing ?: return
         when (event) {
             SettingsEvent.StartPairing -> controller.startPairing()
@@ -143,6 +158,13 @@ class SettingsViewModel(
             combine(deps.captureEnabled, deps.autoCopyEnabled, deps.control.state) { capture, autoCopy, state ->
                 ClipboardSettingsState(capture, autoCopy, paused = state == CaptureState.PAUSED)
             }.collect { clipboard -> mutableState.update { it.copy(clipboard = clipboard) } }
+        }
+    }
+
+    private fun observeDiscovery(deps: DiscoverySettingsDependencies) {
+        viewModelScope.launch {
+            combine(deps.enabled, deps.advertiser.state) { enabled, status -> DiscoverySettingsState(enabled, status) }
+                .collect { discovery -> mutableState.update { it.copy(discovery = discovery) } }
         }
     }
 

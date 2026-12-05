@@ -63,6 +63,14 @@ class ServerController(
         mutableState.value = ServerState.Failed(message)
     }
 
+    /** Stops and starts the server again (for example when it stopped answering after a sleep). */
+    suspend fun restart() {
+        mutex.withLock {
+            stop()
+            startLocked()
+        }
+    }
+
     override fun stop() {
         val running = server ?: return
         server = null

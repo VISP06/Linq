@@ -111,6 +111,10 @@ fun SettingsScreen(
                         ClipboardSection(it, onEvent)
                         HorizontalDivider()
                     }
+                    state.discovery?.let {
+                        DiscoverySection(it, onEvent)
+                        HorizontalDivider()
+                    }
                     PairedDevicesSection(
                         devices = state.devices,
                         nowMillis = nowMillis,

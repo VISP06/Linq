@@ -1,9 +1,15 @@
-﻿package com.vishruth.linq.net
+package com.vishruth.linq.net
 
 import kotlinx.serialization.Serializable
 
+/** [serverId] is the laptop's stable id (M10); null from older servers. */
 @Serializable
-data class HealthResponse(val app: String = APP_ID, val version: String, val deviceName: String) {
+data class HealthResponse(
+    val app: String = APP_ID,
+    val version: String,
+    val deviceName: String,
+    val serverId: String? = null,
+) {
     companion object {
         const val APP_ID = "linq"
     }
@@ -27,3 +33,9 @@ data class ErrorResponse(val error: String, val retryAfterSeconds: Int? = null)
 /** [deviceId] is the id of the authenticated phone. */
 @Serializable
 data class MeResponse(val serverDeviceName: String, val deviceId: String)
+
+/** Answer of `GET /verify`: Base64URL HMAC-SHA256 proof (see [ServerProof]). Never log it. */
+@Serializable
+data class VerifyResponse(val proof: String) {
+    override fun toString(): String = "VerifyResponse"
+}

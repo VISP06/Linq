@@ -109,6 +109,9 @@ class SyncEndToEndTest {
 
         override suspend fun me(): AppResult<MeResponse> = if (net.online) real.me() else offline()
 
+        override suspend fun verifyServer(deviceId: String, token: String): VerifyResult =
+            if (net.online) real.verifyServer(deviceId, token) else VerifyResult.Unreachable
+
         override suspend fun unpair(): AppResult<Unit> = if (net.online) real.unpair() else offline()
 
         override suspend fun items(afterSeq: Long, limit: Int): AppResult<ItemsPage> {

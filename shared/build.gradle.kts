@@ -99,3 +99,8 @@ dependencies {
     add("kspJvm", libs.androidx.room.compiler)
     add("kspAndroid", libs.androidx.room.compiler)
 }
+
+// Opt-in tests that need real multicast on this machine: `.\gradlew.bat :shared:jvmTest -Plinq.mdns.tests=true`.
+tasks.withType<Test>().configureEach {
+    systemProperty("linq.mdns.tests", providers.gradleProperty("linq.mdns.tests").getOrElse("false"))
+}

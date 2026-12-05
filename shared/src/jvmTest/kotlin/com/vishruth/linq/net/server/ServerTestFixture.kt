@@ -29,7 +29,10 @@ import java.io.File
 import java.nio.file.Files
 
 /** A server wired to an in-memory database and a settable clock. */
-class ServerTestFixture(devicesOverride: ((PairedDeviceRepository) -> PairedDeviceRepository)? = null) {
+class ServerTestFixture(
+    serverId: String? = null,
+    devicesOverride: ((PairedDeviceRepository) -> PairedDeviceRepository)? = null,
+) {
     var nowMillis = 1_000_000L
     val clock = Clock { nowMillis }
     val database: LinqDatabase = buildLinqDatabase(Room.inMemoryDatabaseBuilder<LinqDatabase>())
@@ -55,6 +58,7 @@ class ServerTestFixture(devicesOverride: ((PairedDeviceRepository) -> PairedDevi
         files = files,
         connectedPhones = connectedPhones,
         clock = clock,
+        serverId = { serverId },
         isAddressAllowed = { address ->
             seenAddresses += address
             addressAllowed

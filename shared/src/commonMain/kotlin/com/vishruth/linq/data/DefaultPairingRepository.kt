@@ -39,10 +39,13 @@ class DefaultPairingRepository(
     override suspend fun pair(address: ServerAddress, pin: String): AppResult<PairingInfo> {
         val deviceId = settings.ensureDeviceId()
         val deviceName = settings.deviceName.first()
-        return when (val result = apiFactory.create(address, token = null).pair(pin, deviceId, deviceName)) {
+        val api = apiFactory.create(address, token = null)
+        return when (val result = api.pair(pin, deviceId, deviceName)) {
             is AppResult.Failure -> result
             is AppResult.Success -> {
-                val info = PairingInfo(address.host, address.port, result.value.token, result.value.serverDeviceName)
+                // Best effort: an older laptop has no server id, and then discovery falls back to the saved host.
+                val serverId = (api.health() as? AppResult.Success)?.value?.serverId
+                val info = PairingInfo(address.host, address.port, result.value.token, result.value.serverDeviceName, serverId)
                 mutex.withLock { settings.setPairing(info) }
                 mutableRevoked.value = false
                 logger.info(TAG, "Paired with laptop at ${address.host}:${address.port}")

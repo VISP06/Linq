@@ -20,7 +20,8 @@ loopback or private: `127.0.0.0/8`, `::1`, `10.0.0.0/8`, `172.16.0.0/12`, `192.1
 
 | Method | Path | Auth | Request | Success |
 |---|---|---|---|---|
-| GET | `/health` | no | | `200 {"app":"linq","version":"0.1.0","deviceName":"MY-PC"}` |
+| GET | `/health` | no | | `200 {"app":"linq","version":"0.1.0","deviceName":"MY-PC","serverId":"<uuid>"}` |
+| GET | `/verify?nonce=<b64url>` | no (header `X-Linq-Device-Id`) | | `200 {"proof":"<b64url>"}`, see "Verifying a laptop" |
 | POST | `/pair` | no | `{"pin":"123456","deviceId":"<id>","deviceName":"Pixel 8"}` | `200 {"token":"<token>","serverDeviceName":"MY-PC"}` |
 | GET | `/me` | yes | | `200 {"serverDeviceName":"MY-PC","deviceId":"<id>"}` |
 | DELETE | `/pair` | yes | | `204`, the calling device is unpaired |
@@ -95,6 +96,41 @@ parameters give `400 bad_request`.
 - A phone that does not take an event within 10 s is disconnected. Unpairing a phone (on either side) closes its
   sockets.
 - `X-Linq-Device-Name` (1 to 40 characters after trimming) renames the paired phone on the laptop.
+### `GET /health` rules
+`serverId` is the laptop's stable id (a UUID created on the first desktop run, never changed). Servers before M10 do
+not send it; clients treat it as optional. The phone stores it with the pairing (taken from `/health` right after
+`POST /pair`); a pairing made before M10 has no id ("unknown").
+
+### Verifying a laptop (`GET /verify`)
+A phone that finds its laptop at a new address (mDNS or the port scan) must not send its bearer token there until the
+host proves it is the paired laptop:
+- Request: `GET /api/v1/verify?nonce=<Base64URL, 16 to 32 random bytes>` with header `X-Linq-Device-Id: <deviceId>`.
+  No `Authorization` header.
+- Answer: `200 {"proof":"<Base64URL HMAC-SHA256(key = SHA-256(token) bytes, message = nonce bytes)>"}` with
+  `Cache-Control: no-store`. The key is the raw 32 bytes of the token hash the laptop stores (it stores the hex form).
+  The phone computes the same value from its own token and compares in constant time; only on a match does it use
+  the host.
+- An unknown or unpaired device id: `404 not_found`, after the same HMAC work with a throwaway key. A missing or
+  malformed nonce or device id: `400 bad_request`.
+- At most 30 requests per minute per source address: `429 rate_limited` with `retryAfterSeconds`. Nonce and proof
+  are never logged.
+
+### Discovery (mDNS)
+The desktop announces itself when "Let my phone find this laptop automatically" is on (default):
+- Service type `_linq._tcp`, instance name = the laptop name (control characters and dots removed, at most
+  40 characters), port = the server port, one announcement per usable private IPv4 address (VPN, VM, Docker and
+  loopback adapters are skipped).
+- TXT: `v=1`, `id=<serverId>`, `name=<laptop name>`. Nothing else: no token, no PIN, no device list.
+- A client accepts a record only with `v=1`, a UUID `id`, a port 1 to 65535 and at least one private (RFC 1918) IPv4
+  address; IPv6 and link-local addresses are ignored. It prefers an address on the same subnet as one of its own
+  networks, then any other RFC 1918 address.
+- A discovered server is only a candidate: it is used after `GET /verify` succeeds.
+
+### Finding a laptop that moved
+When the saved host stops answering (unreachable, timeout, or not Linq), the phone probes `GET /health` on the same
+host at ports `savedPort+1 .. savedPort+20` and then on the default range `48721 .. 48741` (the saved port itself is
+skipped), at most 8 at a time, 400 ms each, and takes the first one whose `serverId` matches the saved one (any Linq
+server when the saved id is unknown). That host must then pass `GET /verify`; only then is the new port saved.
 ### `POST /pair` rules
 - `pin`: exactly 6 digits. `deviceId`: 1 to 64 of `A-Z a-z 0-9 . _ -`. `deviceName`: 1 to 64 characters after
   trimming, no control characters. Otherwise `400 bad_request`.

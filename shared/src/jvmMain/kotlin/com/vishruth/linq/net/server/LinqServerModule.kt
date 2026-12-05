@@ -64,9 +64,10 @@ fun Application.linqModule(deps: ServerDependencies) {
 
     routing {
         get(ApiPaths.HEALTH) {
-            call.respond(HealthResponse(version = Constants.APP_VERSION, deviceName = deps.deviceName()))
+            call.respond(HealthResponse(version = Constants.APP_VERSION, deviceName = deps.deviceName(), serverId = deps.serverId()))
         }
         post(ApiPaths.PAIR) { handlePair(deps) }
+        verifyRoute(deps)
         authenticate(AUTH_PROVIDER) {
             get(ApiPaths.ME) {
                 val principal = call.principal<DevicePrincipal>() ?: throw unauthorized()

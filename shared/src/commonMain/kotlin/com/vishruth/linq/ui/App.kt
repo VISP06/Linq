@@ -24,6 +24,7 @@ import com.vishruth.linq.platform.SystemBackHandler
 import com.vishruth.linq.ui.pairing.PairingScreen
 import com.vishruth.linq.ui.pairing.PairingViewModel
 import com.vishruth.linq.ui.settings.ClipboardSettingsDependencies
+import com.vishruth.linq.ui.settings.DiscoverySettingsDependencies
 import com.vishruth.linq.ui.settings.PhoneSettingsDependencies
 import com.vishruth.linq.ui.settings.SettingsScreen
 import com.vishruth.linq.ui.settings.SettingsViewModel
@@ -87,6 +88,13 @@ fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow()) {
                         autoCopyEnabled = container.settings.autoCopyIncoming,
                         saveAutoCopyEnabled = container.settings::setAutoCopyIncoming,
                         control = control,
+                    )
+                },
+                discoveryDeps = container.advertiser?.let { advertiser ->
+                    DiscoverySettingsDependencies(
+                        enabled = container.settings.discoverable,
+                        saveEnabled = container.settings::setDiscoverable,
+                        advertiser = advertiser,
                     )
                 },
             )

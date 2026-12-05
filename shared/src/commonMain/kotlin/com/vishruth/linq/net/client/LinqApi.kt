@@ -16,6 +16,12 @@ interface LinqApi {
 
     suspend fun pair(pin: String, deviceId: String, deviceName: String): AppResult<PairResponse>
 
+    /**
+     * Challenges the host to prove it is the laptop this phone paired with, before any token is sent to it. Only
+     * the device id and a random nonce go out; [token] is used locally to check the answer.
+     */
+    suspend fun verifyServer(deviceId: String, token: String): VerifyResult
+
     suspend fun me(): AppResult<MeResponse>
 
     /** Revokes this phone's token on the laptop. */

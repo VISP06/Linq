@@ -179,6 +179,10 @@ object Strings {
     const val CLIPBOARD = "Clipboard"
     const val CAPTURE_CLIPBOARD = "Capture my clipboard and send it to my phone"
     const val CAPTURE_CLIPBOARD_HELP = "Text, links and images you copy on this computer appear in Linq and on your phone."
+    const val DISCOVERY = "Discovery"
+    const val DISCOVERABLE = "Let my phone find this laptop automatically"
+    const val DISCOVERABLE_HELP = "Announces this laptop on the local network (mDNS) so a paired phone finds it again after the address changes. No secrets are announced."
+    const val ADVERTISER_OFF = "Not announced on the network"
     const val AUTO_COPY = "Copy items from my phone to my clipboard automatically"
     const val AUTO_COPY_HELP = "A text, link or image sent from your phone is ready to paste right away."
     const val CAPTURE_PAUSED = "Capture is paused"
@@ -191,6 +195,10 @@ object Strings {
     const val TRAY_QUIT = "Quit"
     const val TRAY_PHONE_CONNECTED = "Phone connected"
     const val TRAY_SERVER_OFFLINE = "Server offline"
+
+    fun advertisingOn(addresses: List<String>) = "Announced on " + addresses.joinToString(", ")
+
+    fun advertiserFailed(reason: String) = "Could not announce this laptop: $reason"
 
     fun savedTo(location: String) = "Saved to $location"
 

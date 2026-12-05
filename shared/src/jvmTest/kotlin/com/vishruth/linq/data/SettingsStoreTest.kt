@@ -109,4 +109,27 @@ class SettingsStoreTest {
         assertEquals("id-1", second.deviceId.first())
         assertEquals(PairingInfo("h", 5, "t", "p"), second.pairing.first())
     }
+
+    @Test
+    fun serverIdIsGeneratedOnceAndDiscoveryDefaultsOn() = runTest {
+        val store = newStore()
+        assertEquals("id-1", store.serverId.first())
+        assertEquals("id-1", store.ensureServerId())
+        assertEquals("id-2", store.ensureDeviceId(), "device and server ids are separate")
+        assertTrue(store.discoverable.first())
+        store.setDiscoverable(false)
+        assertFalse(store.discoverable.first())
+    }
+
+    @Test
+    fun pairingKeepsTheServerIdAndOldPairingsHaveNone() = runTest {
+        val store = newStore()
+        store.setPairing(PairingInfo("10.0.2.2", 48721, "tok", "LAPTOP", serverId = "sid-1"))
+        assertEquals("sid-1", store.pairing.first()?.serverId)
+        // A pairing saved before M10 (no server id key) reads as "unknown".
+        store.setPairing(PairingInfo("10.0.2.2", 48722, "tok", "LAPTOP"))
+        assertEquals(PairingInfo("10.0.2.2", 48722, "tok", "LAPTOP", serverId = null), store.pairing.first())
+        store.clearPairing()
+        assertNull(store.pairing.first())
+    }
 }

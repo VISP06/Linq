@@ -32,6 +32,9 @@ sealed interface SettingsEvent {
 
     data class CaptureClipboardChanged(val enabled: Boolean) : SettingsEvent
 
+    /** Desktop: "Let my phone find this laptop automatically". */
+    data class DiscoverableChanged(val enabled: Boolean) : SettingsEvent
+
     data class AutoCopyChanged(val enabled: Boolean) : SettingsEvent
 
     data object ResumeCapture : SettingsEvent

@@ -3,6 +3,7 @@ package com.vishruth.linq.ui.settings
 import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.net.PairedDeviceInfo
 import com.vishruth.linq.net.ServerState
+import com.vishruth.linq.platform.AdvertiserState
 
 /** [pin] and [secondsLeft] are set while a pairing PIN is shown. */
 data class PairingUiState(
@@ -48,6 +49,12 @@ data class ClipboardSettingsState(
     val paused: Boolean = false,
 )
 
+/** Desktop only: the "Let my phone find this laptop" switch and what the announcement is doing. */
+data class DiscoverySettingsState(
+    val enabled: Boolean = true,
+    val status: AdvertiserState = AdvertiserState.Off,
+)
+
 /**
  * [pairingAvailable] is true on the laptop (it pairs phones). [phone] is set on the phone (it pairs with a laptop).
  */
@@ -60,4 +67,5 @@ data class SettingsUiState(
     val message: SettingsMessage? = null,
     val phone: PhoneSettingsState? = null,
     val clipboard: ClipboardSettingsState? = null,
+    val discovery: DiscoverySettingsState? = null,
 )

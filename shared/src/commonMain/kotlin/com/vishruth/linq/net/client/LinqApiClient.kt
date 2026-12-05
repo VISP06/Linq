@@ -1,6 +1,8 @@
 package com.vishruth.linq.net.client
 
 import com.vishruth.linq.core.AppResult
+import com.vishruth.linq.core.constantTimeEquals
+import com.vishruth.linq.core.secureRandomBytes
 import com.vishruth.linq.data.FileTooLargeException
 import com.vishruth.linq.net.ApiJson
 import com.vishruth.linq.net.ApiPaths
@@ -13,6 +15,8 @@ import com.vishruth.linq.net.PairRequest
 import com.vishruth.linq.net.PairResponse
 import com.vishruth.linq.net.PostItemRequest
 import com.vishruth.linq.net.PostItemResponse
+import com.vishruth.linq.net.ServerProof
+import com.vishruth.linq.net.VerifyResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
@@ -76,6 +80,28 @@ class LinqApiClient(
             setBody(body)
         }
         parse(response, PairResponse.serializer())
+    }
+
+    override suspend fun verifyServer(deviceId: String, token: String): VerifyResult {
+        val nonce = secureRandomBytes(ServerProof.MAX_NONCE_BYTES)
+        val answer = call {
+            val response = httpClient.get(url(ApiPaths.VERIFY)) {
+                parameter(ApiPaths.PARAM_NONCE, ServerProof.encode(nonce))
+                header(ApiPaths.HEADER_DEVICE_ID, deviceId)
+            }
+            parse(response, VerifyResponse.serializer())
+        }
+        return when (answer) {
+            is AppResult.Success -> {
+                val proof = ServerProof.decode(answer.value.proof)
+                val expected = ServerProof.proof(ServerProof.tokenHash(token), nonce)
+                if (proof != null && constantTimeEquals(proof, expected)) VerifyResult.Verified else VerifyResult.WrongServer
+            }
+            is AppResult.Failure -> when (answer.error) {
+                ApiError.Unreachable, ApiError.Timeout, is ApiError.RateLimited -> VerifyResult.Unreachable
+                else -> VerifyResult.WrongServer
+            }
+        }
     }
 
     override suspend fun me(): AppResult<MeResponse> = call {

@@ -74,6 +74,14 @@ class ClipboardWatcher(
     @Volatile
     private var lastCapturedImage: String? = null
 
+    @Volatile
+    private var baselineRequested = false
+
+    /** The next read only records what is on the clipboard (as at start) instead of capturing it. */
+    fun retakeBaseline() {
+        baselineRequested = true
+    }
+
     /** True when the watcher already captured the image with this pixel hash (Ctrl+V in Linq then skips it). */
     fun hasCapturedImage(pixelHash: String): Boolean = lastCapturedImage == pixelHash
 
@@ -110,6 +118,10 @@ class ClipboardWatcher(
         var lastSequence: Long? = null
         var failures = 0
         while (true) {
+            if (baselineRequested) {
+                baselineRequested = false
+                baselineTaken = false
+            }
             val currentSequence = sequence.current()
             val changed = currentSequence == null || currentSequence != lastSequence || !baselineTaken
             if (changed) {

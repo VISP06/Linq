@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.settings
+package com.vishruth.linq.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,8 +35,9 @@ fun ClipboardSection(state: ClipboardSettingsState, onEvent: (SettingsEvent) -> 
     }
 }
 
+/** A title and help text with a control (switch or button) on the right. */
 @Composable
-private fun ToggleRow(title: String, help: String, isWarning: Boolean = false, control: @Composable () -> Unit) {
+internal fun ToggleRow(title: String, help: String, isWarning: Boolean = false, control: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
