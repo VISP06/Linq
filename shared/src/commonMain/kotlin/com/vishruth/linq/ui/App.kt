@@ -23,6 +23,7 @@ import com.vishruth.linq.app.AppContainer
 import com.vishruth.linq.platform.SystemBackHandler
 import com.vishruth.linq.ui.pairing.PairingScreen
 import com.vishruth.linq.ui.pairing.PairingViewModel
+import com.vishruth.linq.ui.settings.ClipboardSettingsDependencies
 import com.vishruth.linq.ui.settings.PhoneSettingsDependencies
 import com.vishruth.linq.ui.settings.SettingsScreen
 import com.vishruth.linq.ui.settings.SettingsViewModel
@@ -71,6 +72,15 @@ fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow()) {
                             system = system,
                         )
                     }
+                },
+                clipboardDeps = container.clipboardCapture?.let { control ->
+                    ClipboardSettingsDependencies(
+                        captureEnabled = container.settings.captureClipboard,
+                        saveCaptureEnabled = container.settings::setCaptureClipboard,
+                        autoCopyEnabled = container.settings.autoCopyIncoming,
+                        saveAutoCopyEnabled = container.settings::setAutoCopyIncoming,
+                        control = control,
+                    )
                 },
             )
         }

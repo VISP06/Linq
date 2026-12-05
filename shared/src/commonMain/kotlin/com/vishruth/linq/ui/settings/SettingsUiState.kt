@@ -41,6 +41,13 @@ data class PhoneSettingsState(
     val canSaveName: Boolean get() = deviceNameError == null && deviceName.trim() != savedDeviceName
 }
 
+/** Desktop only: the clipboard switches and whether capture is paused from the tray. */
+data class ClipboardSettingsState(
+    val captureEnabled: Boolean = true,
+    val autoCopyEnabled: Boolean = true,
+    val paused: Boolean = false,
+)
+
 /**
  * [pairingAvailable] is true on the laptop (it pairs phones). [phone] is set on the phone (it pairs with a laptop).
  */
@@ -52,4 +59,5 @@ data class SettingsUiState(
     val confirmUnpair: PairedDeviceInfo? = null,
     val message: SettingsMessage? = null,
     val phone: PhoneSettingsState? = null,
+    val clipboard: ClipboardSettingsState? = null,
 )

@@ -9,8 +9,12 @@ import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.PairingEvent
 import com.vishruth.linq.net.PairingSession
 import com.vishruth.linq.net.ServerState
+import com.vishruth.linq.platform.CaptureState
+import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.platform.ClipboardManager
 import com.vishruth.linq.platform.PhoneSystemSettings
+import com.vishruth.linq.ui.settings.ClipboardSettingsDependencies
+import com.vishruth.linq.ui.settings.ClipboardSettingsState
 import com.vishruth.linq.ui.settings.DeviceNameError
 import com.vishruth.linq.ui.settings.PhoneSettingsDependencies
 import com.vishruth.linq.ui.settings.SettingsEvent
@@ -298,5 +302,52 @@ class SettingsViewModelTest {
         assertEquals("My Pixel", names.value)
         assertIs<SettingsMessage.NameSaved>(vm.uiState.value.message)
         assertFalse(vm.uiState.value.phone?.canSaveName == true)
+    }
+
+    private class FakeCaptureControl : ClipboardCaptureControl {
+        override val state = MutableStateFlow(CaptureState.RUNNING)
+
+        override fun setPaused(paused: Boolean) {
+            state.value = if (paused) CaptureState.PAUSED else CaptureState.RUNNING
+        }
+    }
+
+    @Test
+    fun desktopClipboardSectionShowsSwitchesAndResumes() = runTest {
+        val capture = MutableStateFlow(true)
+        val autoCopy = MutableStateFlow(true)
+        val control = FakeCaptureControl()
+        val vm = SettingsViewModel(
+            FakePairingController(nowFromScheduler()), RecordingClipboard(), Clock { 0 },
+            clipboardDeps = ClipboardSettingsDependencies(
+                captureEnabled = capture,
+                saveCaptureEnabled = { capture.value = it },
+                autoCopyEnabled = autoCopy,
+                saveAutoCopyEnabled = { autoCopy.value = it },
+                control = control,
+            ),
+        )
+        assertEquals(ClipboardSettingsState(captureEnabled = true, autoCopyEnabled = true, paused = false), vm.uiState.value.clipboard)
+
+        vm.onEvent(SettingsEvent.CaptureClipboardChanged(false))
+        vm.onEvent(SettingsEvent.AutoCopyChanged(false))
+        assertEquals(false, capture.value)
+        assertEquals(false, autoCopy.value)
+        assertEquals(ClipboardSettingsState(captureEnabled = false, autoCopyEnabled = false), vm.uiState.value.clipboard)
+
+        control.setPaused(true)
+        assertTrue(vm.uiState.value.clipboard?.paused == true)
+        vm.onEvent(SettingsEvent.ResumeCapture)
+        assertEquals(CaptureState.RUNNING, control.state.value)
+        assertFalse(vm.uiState.value.clipboard?.paused == true)
+    }
+
+    @Test
+    fun thePhoneHasNoClipboardSection() = runTest {
+        val vm = SettingsViewModel(
+            null, RecordingClipboard(), Clock { 0 },
+            phoneDeps(FakePairingRepository(), MutableStateFlow("Pixel"), MutableStateFlow(ConnectionState.OFFLINE)),
+        )
+        assertNull(vm.uiState.value.clipboard)
     }
 }

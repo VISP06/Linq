@@ -1,6 +1,7 @@
-﻿package com.vishruth.linq.net.server
+package com.vishruth.linq.net.server
 
 import com.vishruth.linq.core.Constants
+import com.vishruth.linq.data.ApplyResult
 import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
@@ -34,8 +35,9 @@ fun Route.itemRoutes(deps: ServerDependencies) {
             call.respond(HttpStatusCode.OK, PostItemResponse(existing.id, existing.syncSeqOrConflict()))
             return@post
         }
-        deps.items.applyRemote(item)
+        val inserted = deps.items.applyRemote(item) == ApplyResult.INSERTED
         val stored = deps.items.get(item.id) ?: throw ApiException(HttpStatusCode.InternalServerError, ErrorCodes.INTERNAL_ERROR)
+        if (inserted) deps.phoneItems.emit(listOf(stored))
         call.respond(HttpStatusCode.Created, PostItemResponse(stored.id, stored.syncSeqOrConflict()))
     }
 

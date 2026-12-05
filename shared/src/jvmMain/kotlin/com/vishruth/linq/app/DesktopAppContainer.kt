@@ -10,12 +10,18 @@ import com.vishruth.linq.data.SettingsStore
 import com.vishruth.linq.net.server.ConnectedPhones
 import com.vishruth.linq.net.server.DesktopPairingController
 import com.vishruth.linq.net.server.PairingManager
+import com.vishruth.linq.net.server.PhoneItemEvents
 import com.vishruth.linq.net.server.SeqBackfillService
 import com.vishruth.linq.net.server.ServerConnectionStatus
 import com.vishruth.linq.net.server.ServerController
 import com.vishruth.linq.net.server.ServerDependencies
-import com.vishruth.linq.platform.DesktopClipboardManager
 import com.vishruth.linq.platform.DesktopUriOpener
+import com.vishruth.linq.platform.clipboard.AwtClipboard
+import com.vishruth.linq.platform.clipboard.ClipboardWatcher
+import com.vishruth.linq.platform.clipboard.IncomingClipboardApplier
+import com.vishruth.linq.platform.clipboard.OwnWriteRegistry
+import com.vishruth.linq.platform.clipboard.RegistryClipboardManager
+import com.vishruth.linq.platform.clipboard.WindowsPrivateClipboardDetector
 import com.vishruth.linq.platform.defaultDeviceName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -38,22 +44,47 @@ object DesktopAppContainer {
 
         val pairingManager = PairingManager(clock, devices, ConsoleLogger)
         val connectedPhones = ConnectedPhones()
+        val phoneItems = PhoneItemEvents()
         val dependencies = ServerDependencies(
             deviceName = { settings.deviceName.first() },
             pairing = pairingManager,
             devices = devices,
             items = repository,
             connectedPhones = connectedPhones,
+            phoneItems = phoneItems,
             clock = clock,
             logger = ConsoleLogger,
         )
         val server = ServerController(settings, dependencies, ConsoleLogger)
+
+        val ownWrites = OwnWriteRegistry(clock)
+        val awtClipboard = AwtClipboard(WindowsPrivateClipboardDetector())
+        val watcher = ClipboardWatcher(
+            source = awtClipboard,
+            ownWrites = ownWrites,
+            repository = repository,
+            captureEnabled = settings.captureClipboard,
+            clock = clock,
+            scope = scope,
+            readDispatcher = dispatchers.io,
+            logger = ConsoleLogger,
+        )
+        val applier = IncomingClipboardApplier(
+            incoming = phoneItems.incomingFromPhone,
+            autoCopy = settings.autoCopyIncoming,
+            sink = awtClipboard,
+            ownWrites = ownWrites,
+            clock = clock,
+            scope = scope,
+            writeDispatcher = dispatchers.io,
+            logger = ConsoleLogger,
+        )
         return AppContainer(
             database = database,
             fileStore = fileStore,
             repository = repository,
             settings = settings,
-            clipboard = DesktopClipboardManager(),
+            clipboard = RegistryClipboardManager(awtClipboard, ownWrites),
             uriOpener = DesktopUriOpener(),
             clock = clock,
             dispatchers = dispatchers,
@@ -63,7 +94,8 @@ object DesktopAppContainer {
             sendOnEnter = true,
             connection = ServerConnectionStatus(server.state, connectedPhones.ids, scope),
             pairing = DesktopPairingController(server, pairingManager, devices, connectedPhones, scope, dispatchers),
-            services = listOf(SeqBackfillService(repository), server),
+            clipboardCapture = watcher,
+            services = listOf(SeqBackfillService(repository), server, applier, watcher),
         )
     }
 }

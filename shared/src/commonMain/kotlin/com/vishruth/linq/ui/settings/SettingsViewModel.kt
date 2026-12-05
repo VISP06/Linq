@@ -9,6 +9,8 @@ import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.PairingEvent
 import com.vishruth.linq.net.ServerState
+import com.vishruth.linq.platform.CaptureState
+import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.platform.ClipboardManager
 import com.vishruth.linq.platform.PhoneSystemSettings
 import com.vishruth.linq.ui.Strings
@@ -35,6 +37,15 @@ class PhoneSettingsDependencies(
     val system: PhoneSystemSettings,
 )
 
+/** What the desktop's Clipboard section needs. */
+class ClipboardSettingsDependencies(
+    val captureEnabled: Flow<Boolean>,
+    val saveCaptureEnabled: suspend (Boolean) -> Unit,
+    val autoCopyEnabled: Flow<Boolean>,
+    val saveAutoCopyEnabled: suspend (Boolean) -> Unit,
+    val control: ClipboardCaptureControl,
+)
+
 /**
  * State holder for the Settings screen. [pairing] is the laptop's "pair a phone" controller (null on the phone);
  * [phone] is the phone's own section (null on the laptop).
@@ -45,10 +56,15 @@ class SettingsViewModel(
     private val clipboard: ClipboardManager,
     private val clock: Clock,
     private val phone: PhoneSettingsDependencies? = null,
+    private val clipboardDeps: ClipboardSettingsDependencies? = null,
     private val tickMillis: Long = TICK_MILLIS,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(
-        SettingsUiState(pairingAvailable = pairing != null, phone = phone?.let { PhoneSettingsState() }),
+        SettingsUiState(
+            pairingAvailable = pairing != null,
+            phone = phone?.let { PhoneSettingsState() },
+            clipboard = clipboardDeps?.let { ClipboardSettingsState() },
+        ),
     )
     val uiState: StateFlow<SettingsUiState> = mutableState.asStateFlow()
     private var nextKey = 0L
@@ -56,6 +72,7 @@ class SettingsViewModel(
     init {
         if (pairing != null) observe(pairing)
         if (phone != null) observePhone(phone)
+        if (clipboardDeps != null) observeClipboard(clipboardDeps)
     }
 
     fun onEvent(event: SettingsEvent) {
@@ -64,6 +81,7 @@ class SettingsViewModel(
             return
         }
         phone?.let { if (onPhoneEvent(it, event)) return }
+        clipboardDeps?.let { if (onClipboardEvent(it, event)) return }
         val controller = pairing ?: return
         when (event) {
             SettingsEvent.StartPairing -> controller.startPairing()
@@ -107,6 +125,25 @@ class SettingsViewModel(
             else -> return false
         }
         return true
+    }
+
+    /** Handles the desktop Clipboard section's events. Returns true if [event] belonged to it. */
+    private fun onClipboardEvent(deps: ClipboardSettingsDependencies, event: SettingsEvent): Boolean {
+        when (event) {
+            is SettingsEvent.CaptureClipboardChanged -> viewModelScope.launch { deps.saveCaptureEnabled(event.enabled) }
+            is SettingsEvent.AutoCopyChanged -> viewModelScope.launch { deps.saveAutoCopyEnabled(event.enabled) }
+            SettingsEvent.ResumeCapture -> deps.control.setPaused(false)
+            else -> return false
+        }
+        return true
+    }
+
+    private fun observeClipboard(deps: ClipboardSettingsDependencies) {
+        viewModelScope.launch {
+            combine(deps.captureEnabled, deps.autoCopyEnabled, deps.control.state) { capture, autoCopy, state ->
+                ClipboardSettingsState(capture, autoCopy, paused = state == CaptureState.PAUSED)
+            }.collect { clipboard -> mutableState.update { it.copy(clipboard = clipboard) } }
+        }
     }
 
     private fun observePhone(deps: PhoneSettingsDependencies) {

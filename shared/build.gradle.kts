@@ -72,6 +72,7 @@ kotlin {
             implementation(libs.ktor.server.websockets)
             implementation(libs.ktor.server.contentNegotiation)
             implementation(libs.jmdns)
+            implementation(libs.jna)
             implementation(libs.zxing.core)
         }
         commonTest.dependencies {

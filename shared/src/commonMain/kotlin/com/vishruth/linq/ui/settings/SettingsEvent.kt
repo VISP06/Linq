@@ -30,6 +30,12 @@ sealed interface SettingsEvent {
     /** The screen became visible again: re-read state that can change outside the app (notification permission). */
     data object Refresh : SettingsEvent
 
+    data class CaptureClipboardChanged(val enabled: Boolean) : SettingsEvent
+
+    data class AutoCopyChanged(val enabled: Boolean) : SettingsEvent
+
+    data object ResumeCapture : SettingsEvent
+
     data object RequestUnpairPhone : SettingsEvent
 
     data object ConfirmUnpairPhone : SettingsEvent

@@ -147,6 +147,24 @@ object Strings {
     const val NOTIFICATIONS_OFF_HELP = "Sync still works, but you will not see items from your laptop until you turn them on."
     const val TURN_ON = "Turn on"
 
+    const val CLIPBOARD = "Clipboard"
+    const val CAPTURE_CLIPBOARD = "Capture my clipboard and send it to my phone"
+    const val CAPTURE_CLIPBOARD_HELP = "Text and links you copy on this computer appear in Linq and on your phone."
+    const val AUTO_COPY = "Copy items from my phone to my clipboard automatically"
+    const val AUTO_COPY_HELP = "A text or link sent from your phone is ready to paste right away."
+    const val CAPTURE_PAUSED = "Capture is paused"
+    const val CAPTURE_PAUSED_HELP = "Paused from the tray icon. Things you copy now are not sent."
+    const val RESUME = "Resume"
+
+    const val TRAY_OPEN = "Open Linq"
+    const val TRAY_PAUSE = "Pause capture"
+    const val TRAY_RESUME = "Resume capture"
+    const val TRAY_QUIT = "Quit"
+    const val TRAY_PHONE_CONNECTED = "Phone connected"
+    const val TRAY_SERVER_OFFLINE = "Server offline"
+
+    fun trayTooltip(status: String) = "$APP_NAME - $status"
+
     fun fromLaptop(laptopName: String) = "From $laptopName"
 
     fun newItemsFromLaptop(count: Int) = "$count new items from your laptop"

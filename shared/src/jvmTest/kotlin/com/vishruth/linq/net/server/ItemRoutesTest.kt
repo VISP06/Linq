@@ -34,6 +34,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import java.util.concurrent.CopyOnWriteArrayList
 
 class ItemRoutesTest {
     private fun uuid() = Uuid.random().toString()
@@ -213,6 +219,28 @@ class ItemRoutesTest {
         assertEquals(HttpStatusCode.OK, late.status)
         assertEquals(2, late.body<PostItemResponse>().syncSeq)
         assertTrue(fixture.items.get(id)?.isDeleted == true)
+    }
+
+    @Test
+    fun onlyNewlyInsertedPhoneItemsAreAnnounced() = runServerTest { client, fixture ->
+        val token = client.token(fixture)
+        val announced = CopyOnWriteArrayList<List<String>>()
+        val collector = CoroutineScope(Dispatchers.Default).launch {
+            fixture.dependencies.phoneItems.incomingFromPhone.collect { batch -> announced += batch.map { it.id } }
+        }
+        try {
+            delay(50)
+            val id = uuid()
+            client.postItem(token, PostItemRequest(id, 1, "TEXT", "hi"))
+            client.postItem(token, PostItemRequest(id, 1, "TEXT", "hi"))
+            client.postItem(token, PostItemRequest(uuid(), 1, "IMAGE", "x"))
+            fixture.items.insert(Item(uuid(), 1, DeviceSource.LAPTOP, ItemType.TEXT, text = "desktop"))
+            withTimeout(5_000) { while (announced.isEmpty()) delay(10) }
+            delay(200)
+            assertEquals(listOf(listOf(id)), announced.toList())
+        } finally {
+            collector.cancel()
+        }
     }
 
     @Test

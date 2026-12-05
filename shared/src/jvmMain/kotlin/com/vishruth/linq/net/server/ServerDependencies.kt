@@ -16,6 +16,7 @@ class ServerDependencies(
     val devices: PairedDeviceRepository,
     val items: ItemRepository,
     val connectedPhones: ConnectedPhones,
+    val phoneItems: PhoneItemEvents = PhoneItemEvents(),
     val clock: Clock,
     val logger: Logger = ConsoleLogger,
     val isAddressAllowed: (String) -> Boolean = ::isPrivateAddress,

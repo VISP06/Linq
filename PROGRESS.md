@@ -8,7 +8,7 @@
 - [x] M4 Android pairing + connection (2026-12-05)
 - [x] M5 Text/link sync E2E (2026-12-05)
 - [x] M6 Share menu + background service (2026-12-05)
-- [ ] M7 Desktop clipboard + tray
+- [x] M7 Desktop clipboard + tray (2026-12-05)
 - [ ] M8 Images/screenshots
 - [ ] M9 Files/PDFs
 - [ ] M10 mDNS discovery + resilience
@@ -24,7 +24,9 @@
 .\gradlew.bat :desktopApp:build
 .\gradlew.bat :androidApp:assembleDebug
 ```
-All four pass at the end of M0 to M6 with no compiler warnings. At the end of M6: 289 JVM tests and 139 Android host tests pass.
+All four pass at the end of M0 to M7 with no compiler warnings. At the end of M7: 321 JVM tests and 141 Android host tests pass.
+
+Desktop run with arguments: `.\gradlew.bat :desktopApp:run --args="--minimized"`.
 
 Android lint (not a required check, run in M6): `.\gradlew.bat :androidApp:lintDebug`. No errors. Remaining warnings: `InsecureBaseConfiguration` (intentional cleartext, see M4), `DataExtractionRules` hint for pre-12 `fullBackupContent` (moot: `allowBackup="false"`), template launcher icon (`MonochromeLauncherIcon`, `ObsoleteSdkInt` for `drawable-v24`, M14) and newer-version notices.
 
@@ -144,6 +146,16 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
 - M6: `allowBackup="false"` is now paired with `dataExtractionRules` excluding every domain, because Android 12+ may ignore `allowBackup` for device-to-device transfers (the settings file holds the pairing token).
 - M6: `androidx.core:core-ktx` (already in the catalog) is now used by `:shared` androidMain and `:androidApp` (NotificationCompat, ServiceCompat, ContextCompat). `:androidApp` also depends on `compose-material3` and `lifecycle-runtime-compose` directly for the permission dialog.
 - M6: No lint suppressions: notification posts go through `notifyIfAllowed`, which checks the permission and catches `SecurityException`.
+- M7: Clipboard code is in `:shared` jvmMain `platform/clipboard`: `ClipboardSource`/`ClipboardSink` (`ClipboardRead` = Text, Empty, Busy, Excluded, Error), `AwtClipboard` (java.awt.datatransfer; `IllegalStateException` = Busy, `UnsupportedFlavorException` = Empty, `IOException`/`HeadlessException` = Error; never throws), `OwnWriteRegistry` (SHA-256, 3 s), `ClipboardWatcher`, `IncomingClipboardApplier`, `RegistryClipboardManager` (replaces `DesktopClipboardManager`, so the UI Copy button is recorded as an own write). The sink returns `Boolean` (written or busy) instead of `Unit`, so callers can log the outcome.
+- M7: Watcher rules: polls every 500 ms on the IO dispatcher; after 20 Busy/Error reads in a row it polls every 2 s until a read succeeds. A new baseline is taken (and not captured) every time watching starts: app start, resume from pause, and the setting turned back on. A Busy first read delays the baseline. Empty (images, files) and Excluded reads keep the last text hash, so copying the same text again after an image is not a duplicate. LINK items are stored trimmed; TEXT keeps its exact whitespace (code snippets). Captured items are SYNCED with a sequence from the desktop insert path, so connected phones get them through the event socket. Logs contain only ids, types, lengths and counts.
+- M7: `ClipboardCaptureControl` (commonMain `platform`) exposes the watcher's `CaptureState` (RUNNING, PAUSED, DISABLED) and `setPaused` to the shared Settings screen and the tray, without commonMain knowing jvmMain types. `AppContainer.clipboardCapture` is null on the phone.
+- M7: Private clipboard content: `WindowsPrivateClipboardDetector` uses JNA (`net.java.dev.jna:jna` 5.19.1, latest stable, only the core artifact) with hand-declared `user32`/`kernel32` calls: `RegisterClipboardFormatW`, `IsClipboardFormatAvailable` (for `ExcludeClipboardContentFromMonitorProcessing`), and `OpenClipboard`/`GetClipboardData`/`GlobalLock` to read the `CanIncludeInClipboardHistory` DWORD (0 = private). If the clipboard cannot be opened, the read counts as Busy (retried). Verified: the native library loads and runs on this Windows machine (`WindowsPrivateClipboardDetectorTest`, read-only). Not verified against a real password manager (that would need writing to the user's clipboard); the limitation is in the README.
+- M7: `PhoneItemEvents.incomingFromPhone` (jvmMain `net/server`) is emitted by `POST /items` only when `applyRemote` returned `INSERTED`. `IncomingClipboardApplier` copies the newest live TEXT/LINK item of a batch if its `createdAt` is at most 2 minutes old and "Auto-copy incoming" is on (read per batch, so changes apply at once).
+- M7: Single instance: `SingleInstanceGuard` (jvmMain `app`) binds `127.0.0.1:48730` (`DEFAULT_PORT`). A second instance connects, sends `SHOW`, and waits for the answer `LINQ`; only then it exits with 0 before the container (server, DB) is created. If the port answers anything else (another program), the app logs a warning and runs as primary without the guard. The listener accepts one connection at a time, reads at most 16 bytes with a 1 s timeout, and ignores anything that is not exactly `SHOW`. The second instance waits up to 3 s for the answer, in case the primary is busy with another client.
+- M7: Desktop shell (`desktopApp`): `LinqDesktop` (an `ApplicationScope` composable) owns `windowVisible` and a focus counter. Closing the window hides it (unless the tray is not supported, then it quits). The tray uses Compose `Tray` with a code-drawn 32x32 placeholder icon (`TrayIcon.kt`, `linqTrayIcon()`, swap in M14). Tooltip: "Linq - Phone connected / Waiting for phone / Capture is paused / Server offline". `onAction` (double-click on Windows) and "Open Linq" show, un-minimize and focus the window. Tray state is collected with `collectAsState` (there is no lifecycle owner outside a window; the smoke run caught a crash from `collectAsStateWithLifecycle` there).
+- M7: Quit: `exitApplication()` ends `application(exitProcessOnExit = false)`, then `main` closes the container (stops the server, applier and watcher, cancels the app scope, closes the DB), releases the guard port and calls `exitProcess(0)`. The explicit exit guarantees the JVM ends even if a library leaves a non-daemon thread behind.
+- M7: `--minimized` starts with the tray icon only (the window composable exists but is hidden).
+- M7: Settings (desktop only, inside the laptop's pairing area): a "Clipboard" section with the two switches (both default ON, existing `SettingsStore.captureClipboard` and `autoCopyIncoming`) and a "Capture is paused" row with Resume while paused from the tray.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -223,6 +235,21 @@ M6 (emulator + desktop). Only manual checks cover the Android parts (activities,
 9. In Linq Settings tap "Unpair this phone" and confirm: the "Connected to" notification disappears and the service stops (`adb shell dumpsys activity services com.vishruth.linq` shows no SyncService).
 10. Pair again. Restart the emulator (Cold Boot or `adb reboot`): after boot, without opening Linq, the "Connected to <laptop>" notification returns within a minute (BOOT_COMPLETED can be delayed on emulators). Turn "Start when phone boots" off and reboot: no notification until you open Linq. If it does not return with the toggle on, please report it; the likely reasons are a delayed boot broadcast or an OEM/emulator battery restriction (then try with "Battery optimization" set to unrestricted).
 11. Settings: "Battery optimization" opens the system list of apps.
+M7 smoke run result (done by the agent): (a) `:desktopApp:run --args=--minimized`: `/health` answered `{"app":"linq","version":"0.1.0","deviceName":"LAPTOP-0K77NHP5"}`, the process had no visible window (`MainWindowHandle` 0), the guard listened on `127.0.0.1:48730` only, the server on `:::48721`. (b) A second instance started with the same command line printed "Linq is already running, asked it to show its window" and exited after about 1 s (PowerShell did not report its exit code when output was redirected; the code path is `exitProcess(0)`). Only one Linq java process remained, and the primary then showed its "Linq" window. (c) After killing it, no Linq process was left and nothing listened on 48721 or 48730. (d) I could not trigger tray > Quit safely without UI automation, so the clean Quit path is checked by you (step 9 below). The first smoke attempt found and led to the fix of a crash (`collectAsStateWithLifecycle` outside a window).
+
+M7 (desktop + emulator):
+1. Run `.\gradlew.bat :desktopApp:run`, pair the emulator if needed: Connected on both sides. A blue "L" icon is in the Windows tray (maybe in the hidden-icons arrow); hovering shows "Linq - Phone connected".
+2. Select text in Notepad, Ctrl+C: within about 1 s a Laptop card appears in the Linq feed and the same text arrives on the emulator.
+3. Copy the same text again: no new card. Copy a URL (for example from the browser address bar): a link card with Open appears on both sides.
+4. Click Copy on any Linq card: "Copied", and no new card appears.
+5. Type a note on the emulator and send it: it appears on the desktop, and Ctrl+V in Notepad pastes it right away. In Linq Settings > Clipboard turn off "Copy items from my phone to my clipboard automatically", send another note: it appears in the feed, but Ctrl+V still pastes the previous text.
+6. Quit Linq (tray > Quit). Queue 3 notes on the emulator (chip: Queued). Copy something in Notepad. Wait at least 2 minutes, then start Linq again: the 3 notes arrive in the feed in order, and Ctrl+V still pastes what you copied in Notepad. (Rule: only an item created in the last 2 minutes is auto-copied, so if you start Linq sooner, the newest queued note is copied. That is intended.)
+7. Close the window with X: Linq keeps running (tray icon present, emulator still Connected). Tray > Open Linq (or double-click the icon) brings it back. Tray > Pause capture (tooltip "Linq - Capture is paused", Settings shows "Capture is paused" with Resume): copy text, nothing is captured. Resume, wait 2 s: the text copied while paused is NOT sent. Copy something new: it is.
+8. With Linq running (window open or hidden), start it again from a second terminal (`.\gradlew.bat :desktopApp:run`): the second start ends within a few seconds, the existing window comes to the front, and there is still only one tray icon.
+9. Tray > Quit: the java process for Linq disappears from Task Manager within a few seconds (Details tab, `java.exe` with `com.vishruth.linq.MainKt`), and the emulator chip turns Offline.
+10. If you use a password manager (Bitwarden, KeePassXC, 1Password ...), copy a password from it: it should NOT appear in Linq. Please tell me which manager you used and whether it appeared.
+11. Copy an image (Win+Shift+S) or a file in Explorer: nothing happens in Linq (M8/M9).
+12. `.\gradlew.bat :desktopApp:run --args="--minimized"`: no window opens, only the tray icon; Tray > Open Linq shows it.
 ## Known issues
 - M0: `desktopApp` `targetFormats` still lists Dmg/Msi/Deb from the template. Trim to Windows formats in M14.
 - M1: Android createThumbnail and AndroidData are not covered by automated tests (no instrumented tests yet). First real use is in M2/M8.
@@ -255,3 +282,9 @@ M6 (emulator + desktop). Only manual checks cover the Android parts (activities,
 - M6: Notifications are suppressed while any Linq activity is visible, including the brief share and copy activities.
 - M6: The count summary (more than 3 items) replaces the previous summary instead of adding up across batches.
 - M6: Image and file shares show "Images and files are coming soon" and store nothing until M8/M9.
+- M7: The tray Quit path and window focus behaviour were only partly verified by the agent (see the smoke run); please run checks 7 to 9.
+- M7: Private clipboard detection is best effort (see README); it is not tested against real password managers. Content from tools that do not set the Windows formats is captured unless capture is paused or off.
+- M7: Auto-copy compares the phone's `createdAt` with the laptop clock. If the two clocks differ by more than 2 minutes, fresh items may not be copied (or old ones may be). Emulators normally use the host clock.
+- M7: Windows may focus-steal-protect: "Open" and a second launch call `toFront()`/`requestFocus()`, but Windows can still show the window behind the active one or only flash its taskbar button.
+- M7: The tray icon is a placeholder drawn in code (M14 adds the real icon).
+

@@ -11,6 +11,7 @@ import com.vishruth.linq.debug.SampleData
 import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.net.ConnectionStatus
 import com.vishruth.linq.net.PairingController
+import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.platform.ClipboardManager
 import com.vishruth.linq.platform.PhoneSystemSettings
 import com.vishruth.linq.platform.UriOpener
@@ -29,6 +30,7 @@ import kotlinx.coroutines.launch
  * @property pairing lets this device pair phones. Only the desktop has one, so it is null on Android.
  * @property phonePairing pairs this phone with a laptop. Only the phone has one, so it is null on desktop.
  * @property phoneSystem phone system settings links. Null on desktop.
+ * @property clipboardCapture the desktop clipboard watcher control. Null on the phone.
  * @property showEmulatorShortcut when true, the pairing screen offers to fill in `10.0.2.2`.
  * @property services started in order by [start] and stopped by [close].
  */
@@ -49,6 +51,7 @@ class AppContainer(
     val pairing: PairingController? = null,
     val phonePairing: PairingRepository? = null,
     val phoneSystem: PhoneSystemSettings? = null,
+    val clipboardCapture: ClipboardCaptureControl? = null,
     val showEmulatorShortcut: Boolean = false,
     val services: List<AppService> = emptyList(),
 ) {
