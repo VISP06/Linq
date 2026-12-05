@@ -30,10 +30,15 @@ import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.today.ThumbnailLoader
 import com.vishruth.linq.ui.today.TodayScreen
 import com.vishruth.linq.ui.today.TodayViewModel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
-/** Root composable shared by Android and desktop. */
+/**
+ * Root composable shared by Android and desktop. Each emission of [todayRequests] returns to the Today screen
+ * (the phone uses it when a notification is tapped).
+ */
 @Composable
-fun App(container: AppContainer) {
+fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow()) {
     LinqTheme {
         val appViewModel = viewModel { AppViewModel(container.role, container.phonePairing?.pairingState) }
         val todayViewModel = viewModel {
@@ -55,12 +60,17 @@ fun App(container: AppContainer) {
                 clipboard = container.clipboard,
                 clock = container.clock,
                 phone = container.phonePairing?.let { pairing ->
-                    PhoneSettingsDependencies(
-                        pairing = pairing,
-                        connection = container.connection.state,
-                        deviceName = container.settings.deviceName,
-                        saveDeviceName = container.settings::setDeviceName,
-                    )
+                    container.phoneSystem?.let { system ->
+                        PhoneSettingsDependencies(
+                            pairing = pairing,
+                            connection = container.connection.state,
+                            deviceName = container.settings.deviceName,
+                            saveDeviceName = container.settings::setDeviceName,
+                            startOnBoot = container.settings.startOnBoot,
+                            saveStartOnBoot = container.settings::setStartOnBoot,
+                            system = system,
+                        )
+                    }
                 },
             )
         }
@@ -73,6 +83,8 @@ fun App(container: AppContainer) {
             onPauseOrDispose { container.connection.setForeground(false) }
         }
         val todayState by todayViewModel.uiState.collectAsStateWithLifecycle()
+
+        LaunchedEffect(todayRequests) { todayRequests.collect { appViewModel.back() } }
 
         val canGoBack = screen == Screen.History || screen == Screen.Settings
         SystemBackHandler(enabled = canGoBack) { appViewModel.back() }

@@ -10,6 +10,7 @@ import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.PairingEvent
 import com.vishruth.linq.net.ServerState
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.platform.PhoneSystemSettings
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.format.formatPin
 import kotlinx.coroutines.delay
@@ -29,6 +30,9 @@ class PhoneSettingsDependencies(
     val connection: StateFlow<ConnectionState>,
     val deviceName: Flow<String>,
     val saveDeviceName: suspend (String) -> Unit,
+    val startOnBoot: Flow<Boolean>,
+    val saveStartOnBoot: suspend (Boolean) -> Unit,
+    val system: PhoneSystemSettings,
 )
 
 /**
@@ -90,6 +94,10 @@ class SettingsViewModel(
                     post { SettingsMessage.NameSaved(it) }
                 }
             }
+            is SettingsEvent.StartOnBootChanged -> viewModelScope.launch { deps.saveStartOnBoot(event.enabled) }
+            SettingsEvent.OpenBatterySettings -> deps.system.openBatteryOptimizationSettings()
+            SettingsEvent.OpenNotificationSettings -> deps.system.openNotificationSettings()
+            SettingsEvent.Refresh -> updatePhone { it.copy(notificationsEnabled = deps.system.notificationsEnabled()) }
             SettingsEvent.RequestUnpairPhone -> updatePhone { it.copy(confirmUnpair = true) }
             SettingsEvent.DismissUnpairPhone -> updatePhone { it.copy(confirmUnpair = false) }
             SettingsEvent.ConfirmUnpairPhone -> {
@@ -102,6 +110,10 @@ class SettingsViewModel(
     }
 
     private fun observePhone(deps: PhoneSettingsDependencies) {
+        updatePhone { it.copy(notificationsEnabled = deps.system.notificationsEnabled()) }
+        viewModelScope.launch {
+            deps.startOnBoot.collect { enabled -> updatePhone { it.copy(startOnBoot = enabled) } }
+        }
         viewModelScope.launch {
             deps.pairing.pairingState.collect { state ->
                 val info = (state as? PairingState.Paired)?.info

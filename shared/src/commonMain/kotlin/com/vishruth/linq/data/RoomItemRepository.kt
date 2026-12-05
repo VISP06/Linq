@@ -98,7 +98,7 @@ class RoomItemRepository(
             existing?.localOnly == true -> ApplyResult.UNCHANGED
             existing == null -> {
                 insertRemote(incoming)
-                ApplyResult.APPLIED
+                ApplyResult.INSERTED
             }
             existing.deletedAt != null -> confirmTombstone(existing, incoming)
             incoming.isDeleted -> {

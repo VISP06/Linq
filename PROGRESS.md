@@ -7,7 +7,7 @@
 - [x] M3 Desktop server + pairing backend (2026-12-05)
 - [x] M4 Android pairing + connection (2026-12-05)
 - [x] M5 Text/link sync E2E (2026-12-05)
-- [ ] M6 Share menu + background service
+- [x] M6 Share menu + background service (2026-12-05)
 - [ ] M7 Desktop clipboard + tray
 - [ ] M8 Images/screenshots
 - [ ] M9 Files/PDFs
@@ -24,7 +24,9 @@
 .\gradlew.bat :desktopApp:build
 .\gradlew.bat :androidApp:assembleDebug
 ```
-All four pass at the end of M0 to M5 with no compiler warnings. At the end of M5: 272 JVM tests and 124 Android host tests pass.
+All four pass at the end of M0 to M6 with no compiler warnings. At the end of M6: 289 JVM tests and 139 Android host tests pass.
+
+Android lint (not a required check, run in M6): `.\gradlew.bat :androidApp:lintDebug`. No errors. Remaining warnings: `InsecureBaseConfiguration` (intentional cleartext, see M4), `DataExtractionRules` hint for pre-12 `fullBackupContent` (moot: `allowBackup="false"`), template launcher icon (`MonochromeLauncherIcon`, `ObsoleteSdkInt` for `drawable-v24`, M14) and newer-version notices.
 
 Merged Android manifest (checked after `:androidApp:assembleDebug`): `androidApp\build\intermediates\merged_manifest\debug\processDebugMainManifest\AndroidManifest.xml`.
 
@@ -121,6 +123,27 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
 - M5: Android: `AndroidAppContainer` builds the `SyncEngine` and an `AndroidNetworkWatcher` (`registerDefaultNetworkCallback`, calls `kick()` on network available; uses `ACCESS_NETWORK_STATE`). Activity resume calls `setForeground(true)`, which kicks. The engine keeps syncing while the process is alive, including in the background (the foreground service is M6).
 - M5: Client WebSockets: `ktor-client-websockets` with a 15 s ping (`pingIntervalMillis`) and 2 MB frames in `linqHttpClient`. A refused upgrade is classified with a `/me` call (401 = revoked).
 - M5: Scenario 10 (backoff sequence and reset) is tested in `SyncEngineTest` with the fake API and virtual time (exact delays 1, 2, 4, 8, 16, 30, 30 s and reset to 1 s after a successful connect), not in the end-to-end test, which uses real time with a 20 ms to 200 ms backoff.
+- M6: Android docs checked (developer.android.com, at the time of M6):
+  - Foreground service types: `specialUse` needs `FOREGROUND_SERVICE_SPECIAL_USE`, has no runtime prerequisites, and must declare `<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE">` (reviewed by Play). Chosen over `dataSync`, which since Android 15 may run only 6 h per 24 h (`onTimeout`) and may not be started from BOOT_COMPLETED.
+  - Boot: Android 15 forbids BOOT_COMPLETED receivers to start `dataSync`, `camera`, `mediaPlayback`, `phoneCall`, `mediaProjection` and `microphone` services. `specialUse` is not on the list, and BOOT_COMPLETED is a listed exemption from the background-start restriction, so the boot receiver may start `SyncService`.
+  - Background starts (Android 12+): `startForegroundService` from the background throws `ForegroundServiceStartNotAllowedException` (a subclass of `IllegalStateException`) unless an exemption applies (visible activity, notification action, boot, battery optimization off, ...).
+  - Notification trampolines (Android 12+): activities may not be started from a service or receiver launched by a notification tap or action. Copy and Open use `PendingIntent.getActivity` directly.
+  - POST_NOTIFICATIONS (Android 13+): ask in context after a user action; only show a rationale when `shouldShowRequestPermissionRationale`. Foreground services keep running without the permission (their notification is then only in the task manager).
+  - Android 17 (target 37) behavior changes list nothing new for foreground services or notifications (only background audio hardening, which Linq does not use).
+- M6: Permissions added: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`. The battery screen (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`) needs no permission; the exemption is never requested by the app.
+- M6: Android shell code lives in `:androidApp` (`share/ShareReceiverActivity`, `CopyActivity`, `sync/SyncService`, `sync/SyncServiceController`, `sync/BootReceiver`, `notify/*`, `AppVisibility`). Pure logic is in `:shared` commonMain so JVM tests cover it: `platform/share/ShareIntentParser`, `platform/notify/NotificationPlanner`. `AndroidAppContainer.create` now returns `AndroidAppGraph(container, sync)` because the shell needs the `SyncEngine` itself (`incoming`, `start`).
+- M6: Service start policy (`SyncServiceController`): the service runs only while paired. It is started when a Linq activity becomes visible (`AppVisibility`, a started-activity counter), when the pairing becomes Paired while an activity is visible, and from the boot receiver. It is never started just because the process started (for example for a boot broadcast with "Start when phone boots" off). A refused start is logged without details and retried on the next visible activity. Unpair stops it; the service also stops itself when it sees the pairing disappear. The engine stays owned by the container and idles by itself when unpaired. `START_STICKY`; if Android restarts the service in the background and refuses `startForeground`, the service stops itself.
+- M6: Share target: a translucent activity (`Theme.Translucent.NoTitleBar`, not `NoDisplay`, because the insert is asynchronous and `NoDisplay` must finish synchronously) with `excludeFromRecents`, `noHistory` and an empty `taskAffinity`. Cold start works because `LinqApplication.onCreate` builds the graph synchronously before any component runs; the activity reads the pairing state with a suspend call. Inserts run on the IO dispatcher. Items in one `SEND_MULTIPLE` get `createdAt` +1 ms each so their order is kept.
+- M6: Share parsing rules: any `EXTRA_STREAM` or a non-`text/*` type is "Images and files are coming soon" (nothing stored); blank entries of a multiple share are dropped; if any entry is over 1 MB nothing is saved.
+- M6: `SyncEngine.incoming` (a `SharedFlow<IncomingBatch>`): only items for which `applyRemote` returned the new `ApplyResult.INSERTED`, live, TEXT/LINK and `source == LAPTOP`; one batch per pull page or live event. The first pull from cursor 0 (fresh pairing, or after a laptop data reset) emits nothing, so pairing does not notify about the whole history.
+- M6: Notification channels: "Sync status" is LOW, silent, no badge. "Incoming items" is DEFAULT: it makes the normal sound and shows in the status bar but does not pop up over the current app. HIGH (heads-up) would interrupt the user every time the laptop sends something, which is too much for a clipboard tool. Users can raise it in system settings.
+- M6: Notification rules (`NotificationPlanner`): nothing while a Linq activity is visible; 1 to 3 items get one notification each (newest first), more than 3 one summary "N new items from your laptop"; at most 5 item notifications stay (older ones are cancelled); a group summary is posted when 2 or more remain so they bundle. Preview: one line, 100 characters; BigText: 500. Ids: `1000 + (itemId.hashCode() and MAX) % 1e9` (stable, never clash with the fixed ids 1 to 3). `VISIBILITY_PRIVATE` with a public version "New item from your laptop".
+- M6: Copy: `CopyActivity` (translucent, no history, own task) gets only the item id and notification id. It reads the text from Room, so large texts never go through a PendingIntent (binder size limit). It shows the "Copied" toast as specified (on Android 13+ the system also shows its own clipboard confirmation).
+- M6: Notification permission prompt: on Android 13+, once the phone is paired and the prompt was never shown, a dialog explains why, then "Allow" launches the system request. The answer (including "don't ask again" or "Not now") sets `notificationPromptDone`, so it is never shown again. Settings shows "Notifications are off" with "Turn on", which opens the app's notification settings (works in every case, including "don't ask again").
+- M6: New phone settings: "Start when phone boots" (`SettingsStore.startOnBoot`, default on), "Battery optimization" (opens the system list), "Notifications are off" (only when blocked). The state is re-read on every resume of the Settings screen (`SettingsEvent.Refresh`).
+- M6: `allowBackup="false"` is now paired with `dataExtractionRules` excluding every domain, because Android 12+ may ignore `allowBackup` for device-to-device transfers (the settings file holds the pairing token).
+- M6: `androidx.core:core-ktx` (already in the catalog) is now used by `:shared` androidMain and `:androidApp` (NotificationCompat, ServiceCompat, ContextCompat). `:androidApp` also depends on `compose-material3` and `lifecycle-runtime-compose` directly for the permission dialog.
+- M6: No lint suppressions: notification posts go through `notifyIfAllowed`, which checks the permission and catches `SecurityException`.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -188,6 +211,18 @@ M5 (desktop + emulator). Install the new Android build over the old one (the dat
 7. Restart both apps: no duplicates, deleted items stay deleted.
 8. On the emulator, Settings, change "Device name" and Save. Then force a reconnect (quit and restart the desktop app, or toggle airplane mode): the desktop Settings shows the new name.
 9. Optional: debug "Add sample items" on the desktop: the samples stay on the desktop only.
+M6 (emulator + desktop). Only manual checks cover the Android parts (activities, service, receiver, notifications, permissions); JVM tests cover the share parsing, the notification plan, the engine hook and the settings logic. Use an emulator with Android 13 or newer so the permission dialog appears. The share activity class is `com.vishruth.linq.share.ShareReceiverActivity`.
+1. Install the new build, open Linq (pair if needed). After pairing (or on first launch if already paired) a dialog "Get notified" appears: tap Allow, then Allow in the system dialog. Both chips show Connected. Pull down the shade: a silent "Linq / Connected to <laptop>" notification is there. Swipe Linq away from Recents: the notification stays (the service keeps running). On Android 14+ this notification can be swiped away; the service keeps running.
+2. In Chrome on the emulator open any page, tap the menu, Share..., choose Linq (or run `adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "hello from adb" -n com.vishruth.linq/.share.ShareReceiverActivity`). Expect the toast "Sent to Linq", no Linq screen, and the text on the desktop within about 1 s. Do it once with Linq swiped away from Recents, and once after `adb shell am force-stop com.vishruth.linq` (cold start).
+3. Share a URL the same way (`--es android.intent.extra.TEXT "https://example.com"`): the desktop shows a link card.
+4. Quit the desktop app, share again: the toast says "Saved, will send when your laptop is reachable" and the shade shows "Offline, 1 item waiting". Start the desktop app: the item arrives and the notification returns to "Connected to <laptop>".
+5. Press Home on the emulator, type a text on the desktop: a notification "From <laptop>" appears with Copy (and Open for a link). Tap Copy: toast "Copied" and the notification disappears; long-press any text field and Paste to confirm. Tap the body of another one: Linq opens on Today.
+6. With the app in the background, send 6 items quickly from the desktop (type and Enter 6 times within about a second). Usually one summary "N new items from your laptop" appears; if they arrive as separate live events you see individual notifications grouped under Linq, at most 5.
+7. Lock the emulator (set a PIN in Settings > Security first): the lock screen shows "New item from your laptop", not the text.
+8. Settings > Apps > Linq > Notifications: turn them off. Sync still works (send from the desktop, open Linq: the item is there). In Linq Settings a red "Notifications are off" row shows with "Turn on", which opens the notification settings.
+9. In Linq Settings tap "Unpair this phone" and confirm: the "Connected to" notification disappears and the service stops (`adb shell dumpsys activity services com.vishruth.linq` shows no SyncService).
+10. Pair again. Restart the emulator (Cold Boot or `adb reboot`): after boot, without opening Linq, the "Connected to <laptop>" notification returns within a minute (BOOT_COMPLETED can be delayed on emulators). Turn "Start when phone boots" off and reboot: no notification until you open Linq. If it does not return with the toggle on, please report it; the likely reasons are a delayed boot broadcast or an OEM/emulator battery restriction (then try with "Battery optimization" set to unrestricted).
+11. Settings: "Battery optimization" opens the system list of apps.
 ## Known issues
 - M0: `desktopApp` `targetFormats` still lists Dmg/Msi/Deb from the template. Trim to Windows formats in M14.
 - M1: Android createThumbnail and AndroidData are not covered by automated tests (no instrumented tests yet). First real use is in M2/M8.
@@ -206,7 +241,7 @@ M5 (desktop + emulator). Install the new Android build over the old one (the dat
 - M3: Address detection uses name/description hints to skip VPN/VM adapters. An unusual adapter name could slip through or a real adapter could be hidden. The emulator hint is always shown.
 - M4: I could not run the Android app. Everything Android-specific (OkHttp engine, cleartext config, emulator detection, IME/rotation behaviour, `LifecycleResumeEffect` wiring) is only compile-checked and must be confirmed with the manual checks above.
 - M4: The revoked notice is kept in memory: if the app process dies between the 401 and the pairing screen, the phone still shows the pairing screen but without the banner.
-- M4 (updated in M5): the sync engine runs while the app process lives (also in the background), but Android may kill the process; the foreground service is M6.
+- M4 (updated in M6): the foreground service keeps the process alive while paired. Aggressive OEM battery savers may still stop it; the Settings "Battery optimization" row helps.
 - M4 (resolved in M5): a new device name now reaches the laptop on the next WebSocket connect (`X-Linq-Device-Name`).
 - M4: `Queued` is never shown yet. It needs the M5 offline queue.
 - M5: A FAILED item is not retried automatically (only by the Retry button), by design: 400/413 do not go away by themselves.
@@ -214,3 +249,9 @@ M5 (desktop + emulator). Install the new Android build over the old one (the dat
 - M5: The reconnect backoff keeps growing up to 30 s while the laptop is off; the first retry after the laptop comes back can take up to 30 s unless the app is resumed or the network changes (both retry at once).
 - M5: The desktop clock is used to clamp `createdAt`; phone and laptop clocks are not otherwise compared. Items keep the creating device's `createdAt` for display and ordering in the feed.
 - M5: Android end-to-end behaviour (OkHttp WebSocket, network callback) is only compile-checked by the agent; please run the manual checks above.
+- M6: Everything Android-specific in M6 is verified only by the manual checks (no instrumented tests by design): share activity, service start/stop, boot receiver, notifications and their actions, permission dialog.
+- M6: On Android 14+ users can dismiss the foreground-service notification; the service keeps running, but the status is then not visible until the next update re-posts it.
+- M6: If the system restarts the sticky service in the background and Android refuses `startForeground`, the service stops; it is started again the next time Linq is opened (or after boot).
+- M6: Notifications are suppressed while any Linq activity is visible, including the brief share and copy activities.
+- M6: The count summary (more than 3 items) replaces the previous summary instead of adding up across batches.
+- M6: Image and file shares show "Images and files are coming soon" and store nothing until M8/M9.

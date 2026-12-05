@@ -73,7 +73,7 @@ class FakeItemRepository : ItemRepository {
         items.value.filter { (it.syncSeq ?: 0L) > seq }.sortedBy { it.syncSeq }.take(limit)
 
     override suspend fun applyRemote(item: Item): ApplyResult =
-        if (insert(item.copy(syncStatus = SyncStatus.SYNCED))) ApplyResult.APPLIED else ApplyResult.UNCHANGED
+        if (insert(item.copy(syncStatus = SyncStatus.SYNCED))) ApplyResult.INSERTED else ApplyResult.UNCHANGED
 
     override suspend fun backfillSeq(): Int = 0
 

@@ -10,6 +10,7 @@ import com.vishruth.linq.net.PairingEvent
 import com.vishruth.linq.net.PairingSession
 import com.vishruth.linq.net.ServerState
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.platform.PhoneSystemSettings
 import com.vishruth.linq.ui.settings.DeviceNameError
 import com.vishruth.linq.ui.settings.PhoneSettingsDependencies
 import com.vishruth.linq.ui.settings.SettingsEvent
@@ -186,7 +187,52 @@ class SettingsViewModelTest {
             connection = connection,
             deviceName = names,
             saveDeviceName = { names.value = it },
+            startOnBoot = bootSetting,
+            saveStartOnBoot = { bootSetting.value = it },
+            system = system,
         )
+
+    private val bootSetting = MutableStateFlow(true)
+    private val system = FakeSystemSettings()
+
+    private class FakeSystemSettings : PhoneSystemSettings {
+        var enabled = true
+        val opened = mutableListOf<String>()
+
+        override fun notificationsEnabled(): Boolean = enabled
+
+        override fun openNotificationSettings() {
+            opened += "notifications"
+        }
+
+        override fun openBatteryOptimizationSettings() {
+            opened += "battery"
+        }
+    }
+
+    @Test
+    fun startOnBootAndSystemLinksWork() = runTest {
+        system.enabled = false
+        val vm = SettingsViewModel(
+            null, RecordingClipboard(), Clock { 0 },
+            phoneDeps(FakePairingRepository(), MutableStateFlow("Pixel"), MutableStateFlow(ConnectionState.OFFLINE)),
+        )
+        val phone = assertNotNull(vm.uiState.value.phone)
+        assertTrue(phone.startOnBoot)
+        assertFalse(phone.notificationsEnabled)
+
+        vm.onEvent(SettingsEvent.StartOnBootChanged(false))
+        assertFalse(bootSetting.value)
+        assertFalse(vm.uiState.value.phone?.startOnBoot == true)
+
+        vm.onEvent(SettingsEvent.OpenBatterySettings)
+        vm.onEvent(SettingsEvent.OpenNotificationSettings)
+        assertEquals(listOf("battery", "notifications"), system.opened)
+
+        system.enabled = true
+        vm.onEvent(SettingsEvent.Refresh)
+        assertTrue(vm.uiState.value.phone?.notificationsEnabled == true)
+    }
 
     @Test
     fun phoneSectionShowsTheLaptopAndConnection() = runTest {

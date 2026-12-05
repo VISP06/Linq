@@ -20,7 +20,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -218,5 +220,47 @@ class SyncEngineTest {
         runCurrent()
         assertEquals(ConnectionState.OFFLINE, engine.state.value)
         assertTrue(api.streams.last().closed)
+    }
+
+    @Test
+    fun incomingEmitsOnlyNewLaptopTextItemsAndSkipsTheFirstPull() = runTest {
+        api.nextItems = AppResult.Success(
+            ItemsPage(listOf(ItemDto("old", 1, "LAPTOP", "TEXT", "old", syncSeq = 1)), latestSeq = 1, hasMore = false),
+        )
+        val engine = started()
+        val batches = mutableListOf<IncomingBatch>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { engine.incoming.collect { batches += it } }
+        assertTrue(batches.isEmpty())
+
+        val stream = api.streams.last()
+        stream.emit(WsEvent.ItemCreated(ItemDto("new", 2, "LAPTOP", "TEXT", "new", syncSeq = 2)))
+        stream.emit(WsEvent.ItemCreated(ItemDto("new", 2, "LAPTOP", "TEXT", "new", syncSeq = 2)))
+        stream.emit(WsEvent.ItemCreated(ItemDto("mine", 3, "PHONE", "TEXT", "echo", syncSeq = 3)))
+        stream.emit(WsEvent.ItemDeleted("new", 4, 9))
+        runCurrent()
+        assertEquals(listOf(listOf("new")), batches.map { batch -> batch.items.map { it.id } })
+    }
+
+    @Test
+    fun aLaterPullAnnouncesItsNewItemsAsOneBatch() = runTest {
+        settings.cursor = 5
+        api.nextItems = AppResult.Success(
+            ItemsPage(
+                listOf(
+                    ItemDto("a", 1, "LAPTOP", "TEXT", "a", syncSeq = 6),
+                    ItemDto("b", 2, "LAPTOP", "LINK", "https://b.example", syncSeq = 7),
+                ),
+                latestSeq = 7,
+                hasMore = false,
+            ),
+        )
+        api.openFailure = AppResult.Failure(ApiError.Unreachable)
+        val engine = started()
+        val batches = mutableListOf<IncomingBatch>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { engine.incoming.collect { batches += it } }
+        api.openFailure = null
+        engine.kick()
+        runCurrent()
+        assertEquals(listOf(listOf("a", "b")), batches.map { batch -> batch.items.map { it.id } })
     }
 }

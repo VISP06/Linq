@@ -60,6 +60,16 @@ class SettingsStore(
         .map { it[START_WITH_WINDOWS] ?: DEFAULT_START_WITH_WINDOWS }
         .distinctUntilChanged()
 
+    /** Phone only: start the sync service after the phone boots. */
+    val startOnBoot: Flow<Boolean> = dataStore.data
+        .map { it[START_ON_BOOT] ?: DEFAULT_START_ON_BOOT }
+        .distinctUntilChanged()
+
+    /** Phone only: the notification permission prompt was already shown (or declined), so do not ask again. */
+    val notificationPromptDone: Flow<Boolean> = dataStore.data
+        .map { it[NOTIFICATION_PROMPT_DONE] ?: false }
+        .distinctUntilChanged()
+
     /** Returns the device id, creating and saving it atomically if it does not exist yet. */
     suspend fun ensureDeviceId(): String {
         var id = ""
@@ -118,6 +128,14 @@ class SettingsStore(
         dataStore.edit { it[CAPTURE_CLIPBOARD] = enabled }
     }
 
+    suspend fun setStartOnBoot(enabled: Boolean) {
+        dataStore.edit { it[START_ON_BOOT] = enabled }
+    }
+
+    suspend fun setNotificationPromptDone() {
+        dataStore.edit { it[NOTIFICATION_PROMPT_DONE] = true }
+    }
+
     suspend fun setStartWithWindows(enabled: Boolean) {
         dataStore.edit { it[START_WITH_WINDOWS] = enabled }
     }
@@ -134,6 +152,7 @@ class SettingsStore(
         const val DEFAULT_AUTO_COPY_INCOMING = true
         const val DEFAULT_CAPTURE_CLIPBOARD = true
         const val DEFAULT_START_WITH_WINDOWS = false
+        const val DEFAULT_START_ON_BOOT = true
 
         val DEVICE_ID = stringPreferencesKey("device_id")
         val DEVICE_NAME = stringPreferencesKey("device_name")
@@ -148,5 +167,7 @@ class SettingsStore(
         val AUTO_COPY_INCOMING = booleanPreferencesKey("auto_copy_incoming")
         val CAPTURE_CLIPBOARD = booleanPreferencesKey("capture_clipboard")
         val START_WITH_WINDOWS = booleanPreferencesKey("start_with_windows")
+        val START_ON_BOOT = booleanPreferencesKey("start_on_boot")
+        val NOTIFICATION_PROMPT_DONE = booleanPreferencesKey("notification_prompt_done")
     }
 }

@@ -35,6 +35,8 @@ data class PhoneSettingsState(
     val savedDeviceName: String = "",
     val deviceNameError: DeviceNameError? = null,
     val confirmUnpair: Boolean = false,
+    val startOnBoot: Boolean = true,
+    val notificationsEnabled: Boolean = true,
 ) {
     val canSaveName: Boolean get() = deviceNameError == null && deviceName.trim() != savedDeviceName
 }

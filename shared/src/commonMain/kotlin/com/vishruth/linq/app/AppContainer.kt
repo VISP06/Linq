@@ -12,6 +12,7 @@ import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.net.ConnectionStatus
 import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.platform.PhoneSystemSettings
 import com.vishruth.linq.platform.UriOpener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -27,6 +28,7 @@ import kotlinx.coroutines.launch
  * @property connection the state shown in the connection chip.
  * @property pairing lets this device pair phones. Only the desktop has one, so it is null on Android.
  * @property phonePairing pairs this phone with a laptop. Only the phone has one, so it is null on desktop.
+ * @property phoneSystem phone system settings links. Null on desktop.
  * @property showEmulatorShortcut when true, the pairing screen offers to fill in `10.0.2.2`.
  * @property services started in order by [start] and stopped by [close].
  */
@@ -46,6 +48,7 @@ class AppContainer(
     val connection: ConnectionStatus,
     val pairing: PairingController? = null,
     val phonePairing: PairingRepository? = null,
+    val phoneSystem: PhoneSystemSettings? = null,
     val showEmulatorShortcut: Boolean = false,
     val services: List<AppService> = emptyList(),
 ) {

@@ -1,4 +1,4 @@
-package com.vishruth.linq.data
+﻿package com.vishruth.linq.data
 
 import androidx.room.Room
 import com.vishruth.linq.core.Clock
@@ -134,7 +134,7 @@ class ItemSyncRepositoryTest {
     @Test
     fun applyRemoteIsIdempotent() = runTest {
         val remote = item("r", seq = 5, status = SyncStatus.PENDING)
-        assertEquals(ApplyResult.APPLIED, phone.applyRemote(remote))
+        assertEquals(ApplyResult.INSERTED, phone.applyRemote(remote))
         assertEquals(ApplyResult.UNCHANGED, phone.applyRemote(remote))
         val stored = assertNotNull(phone.get("r"))
         assertEquals(5, stored.syncSeq)
@@ -145,7 +145,7 @@ class ItemSyncRepositoryTest {
     @Test
     fun desktopAssignsItsOwnSequenceToRemoteItems() = runTest {
         desktop.insert(item("local"))
-        assertEquals(ApplyResult.APPLIED, desktop.applyRemote(item("fromPhone", seq = null)))
+        assertEquals(ApplyResult.INSERTED, desktop.applyRemote(item("fromPhone", seq = null)))
         assertEquals(2, desktop.get("fromPhone")?.syncSeq)
         assertEquals(SyncStatus.SYNCED, desktop.get("fromPhone")?.syncStatus)
         assertEquals(ApplyResult.UNCHANGED, desktop.applyRemote(item("fromPhone", seq = null)))
@@ -171,7 +171,7 @@ class ItemSyncRepositoryTest {
 
     @Test
     fun tombstoneArrivingFirstBlocksALaterLiveCopy() = runTest {
-        assertEquals(ApplyResult.APPLIED, phone.applyRemote(item("x", seq = 8, deletedAt = now).copy(text = "leak")))
+        assertEquals(ApplyResult.INSERTED, phone.applyRemote(item("x", seq = 8, deletedAt = now).copy(text = "leak")))
         assertNull(phone.get("x")?.text)
         assertEquals(ApplyResult.UNCHANGED, phone.applyRemote(item("x", seq = 2)))
         assertEquals(emptyList(), phone.observeAll().first())

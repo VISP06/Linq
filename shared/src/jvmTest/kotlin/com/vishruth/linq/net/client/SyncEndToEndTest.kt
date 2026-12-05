@@ -46,6 +46,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 /**
@@ -362,6 +363,27 @@ class SyncEndToEndTest {
         net.online = true
         engine.kick()
         waitUntil { desktop.realDevices.getAll().single().deviceName == "Renamed Pixel" }
+    }
+
+    @Test
+    fun aNewDesktopItemIsAnnouncedOnceAndDuplicatesAreSilent() = e2e {
+        awaitConnected()
+        val batches = CopyOnWriteArrayList<IncomingBatch>()
+        val collector = scope.launch { engine.incoming.collect { batches += it } }
+        delay(50)
+        val item = desktopCreates("ping")
+        waitUntil { batches.isNotEmpty() }
+        delay(200)
+        assertEquals(listOf(listOf(item.id)), batches.map { batch -> batch.items.map { it.id } })
+
+        net.goOffline()
+        net.online = true
+        engine.kick()
+        awaitConnected()
+        phoneCreates("own item, echoed back")
+        delay(300)
+        assertEquals(1, batches.size)
+        collector.cancel()
     }
 
     @Test

@@ -30,6 +30,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.net.ServerState
 import com.vishruth.linq.ui.Strings
@@ -54,6 +55,10 @@ fun SettingsScreen(
             delay(CLOCK_TICK_MILLIS)
             value = clock.nowMillis()
         }
+    }
+    LifecycleResumeEffect(Unit) {
+        onEvent(SettingsEvent.Refresh)
+        onPauseOrDispose { }
     }
     val message = state.message
     LaunchedEffect(message?.key) {

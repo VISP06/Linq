@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -52,6 +52,17 @@ class SettingsStoreTest {
         assertTrue(store.autoCopyIncoming.first())
         assertTrue(store.captureClipboard.first())
         assertFalse(store.startWithWindows.first())
+        assertTrue(store.startOnBoot.first())
+        assertFalse(store.notificationPromptDone.first())
+    }
+
+    @Test
+    fun phoneTogglesPersist() = runTest {
+        val store = newStore()
+        store.setStartOnBoot(false)
+        store.setNotificationPromptDone()
+        assertFalse(store.startOnBoot.first())
+        assertTrue(store.notificationPromptDone.first())
     }
 
     @Test

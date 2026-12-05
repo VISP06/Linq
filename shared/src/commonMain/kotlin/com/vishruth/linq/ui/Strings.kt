@@ -114,6 +114,47 @@ object Strings {
     const val DEVICE_NAME_SAVED = "Name saved"
     const val SAVE_NAME = "Save"
 
+    const val SHARE_SENT = "Sent to Linq"
+    const val SHARE_SAVED_OFFLINE = "Saved, will send when your laptop is reachable"
+    const val SHARE_NOTHING = "Nothing to send"
+    const val SHARE_TOO_LARGE = "Text is too large to send, max 1 MB"
+    const val SHARE_FILES_LATER = "Images and files are coming soon"
+    const val SHARE_PAIR_FIRST = "Pair with your laptop first"
+
+    const val CHANNEL_SYNC_NAME = "Sync status"
+    const val CHANNEL_SYNC_DESCRIPTION = "The ongoing notification that keeps Linq connected to your laptop."
+    const val CHANNEL_INCOMING_NAME = "Incoming items"
+    const val CHANNEL_INCOMING_DESCRIPTION = "Text and links your laptop sends to this phone."
+    const val SYNC_LOOKING = "Looking for your laptop..."
+    const val SYNC_NOT_PAIRED = "Not paired"
+    const val NOTIFICATION_PUBLIC = "New item from your laptop"
+    const val NOTIFICATION_COPY = "Copy"
+    const val NOTIFICATION_OPEN = "Open"
+
+    const val NOTIFICATION_PROMPT_TITLE = "Get notified"
+    const val NOTIFICATION_PROMPT_TEXT =
+        "Allow notifications so Linq can show what your laptop sends, with a Copy button, while the app is closed."
+    const val NOTIFICATION_PROMPT_ALLOW = "Allow"
+    const val NOT_NOW = "Not now"
+
+    const val START_ON_BOOT = "Start when phone boots"
+    const val START_ON_BOOT_HELP = "Reconnect to your laptop after the phone restarts."
+    const val BATTERY_OPTIMIZATION = "Battery optimization"
+    const val BATTERY_OPTIMIZATION_HELP =
+        "If items arrive late while the phone sleeps, set Linq to \"Unrestricted\" or \"Not optimized\" here."
+    const val OPEN_SETTINGS = "Open settings"
+    const val NOTIFICATIONS_OFF = "Notifications are off"
+    const val NOTIFICATIONS_OFF_HELP = "Sync still works, but you will not see items from your laptop until you turn them on."
+    const val TURN_ON = "Turn on"
+
+    fun fromLaptop(laptopName: String) = "From $laptopName"
+
+    fun newItemsFromLaptop(count: Int) = "$count new items from your laptop"
+
+    fun connectedTo(laptopName: String) = "Connected to $laptopName"
+
+    fun offlineWaiting(count: Int) = if (count == 0) OFFLINE else "Offline, $count ${if (count == 1) "item" else "items"} waiting"
+
     fun minutesAgo(minutes: Long) = "$minutes min ago"
 
     fun hoursAgo(hours: Long) = "$hours h ago"

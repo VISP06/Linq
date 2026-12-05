@@ -21,6 +21,15 @@ sealed interface SettingsEvent {
 
     data object SaveDeviceName : SettingsEvent
 
+    data class StartOnBootChanged(val enabled: Boolean) : SettingsEvent
+
+    data object OpenBatterySettings : SettingsEvent
+
+    data object OpenNotificationSettings : SettingsEvent
+
+    /** The screen became visible again: re-read state that can change outside the app (notification permission). */
+    data object Refresh : SettingsEvent
+
     data object RequestUnpairPhone : SettingsEvent
 
     data object ConfirmUnpairPhone : SettingsEvent

@@ -15,17 +15,21 @@ import com.vishruth.linq.net.client.linqHttpClient
 import com.vishruth.linq.platform.AndroidClipboardManager
 import com.vishruth.linq.platform.AndroidEmulatorDetector
 import com.vishruth.linq.platform.AndroidNetworkWatcher
+import com.vishruth.linq.platform.AndroidPhoneSystemSettings
 import com.vishruth.linq.platform.AndroidUriOpener
 import com.vishruth.linq.platform.defaultDeviceName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+
+/** The phone's object graph: the shared [container] plus the [sync] engine the Android shell drives directly. */
+class AndroidAppGraph(val container: AppContainer, val sync: SyncEngine)
 
 object AndroidAppContainer {
     /**
      * Builds the container. Call from `Application.onCreate` with the application context, then call
      * [AppContainer.start] to start syncing (the engine itself waits until the phone is paired).
      */
-    fun create(context: Context, debugTools: Boolean): AppContainer {
+    fun create(context: Context, debugTools: Boolean): AndroidAppGraph {
         val dispatchers = DefaultAppDispatchers
         val clock = SystemClock
         val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
@@ -41,7 +45,7 @@ object AndroidAppContainer {
         val pairing = DefaultPairingRepository(settings, apiFactory, ConsoleLogger)
         val repository = RoomItemRepository(database.itemDao(), fileStore, clock)
         val sync = SyncEngine(pairing, apiFactory, repository, settings, scope, ConsoleLogger)
-        return AppContainer(
+        val container = AppContainer(
             database = database,
             fileStore = fileStore,
             repository = repository,
@@ -56,8 +60,10 @@ object AndroidAppContainer {
             sendOnEnter = false,
             connection = sync,
             phonePairing = pairing,
+            phoneSystem = AndroidPhoneSystemSettings(appContext),
             showEmulatorShortcut = debugTools || AndroidEmulatorDetector().isEmulator(),
             services = listOf(sync, AndroidNetworkWatcher(appContext, sync::kick)),
         )
+        return AndroidAppGraph(container, sync)
     }
 }

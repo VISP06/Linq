@@ -1,9 +1,10 @@
-﻿package com.vishruth.linq.net.client
+package com.vishruth.linq.net.client
 
 import com.vishruth.linq.app.AppService
 import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.core.Logger
 import com.vishruth.linq.core.info
+import com.vishruth.linq.data.ApplyResult
 import com.vishruth.linq.data.ItemRepository
 import com.vishruth.linq.data.PairingInfo
 import com.vishruth.linq.data.PairingRepository
@@ -26,9 +27,12 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
@@ -49,6 +53,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * The cursor only ever moves on data received from the laptop (pull pages and events), never on the ack of
  * the phone's own POST, because lower sequence numbers may not have arrived yet.
+ *
+ * [incoming] emits the laptop's TEXT/LINK items that were really new on the phone (not echoes or duplicates),
+ * one batch per pull page or live event. The first pull from cursor 0 (a fresh pairing) emits nothing, so
+ * pairing does not flood the phone with notifications for old items.
  */
 class SyncEngine(
     private val pairing: PairingRepository,
@@ -70,6 +78,8 @@ class SyncEngine(
 
     private val phase = MutableStateFlow(Phase.UNPAIRED)
     private val kicks = Channel<Unit>(Channel.CONFLATED)
+    private val mutableIncoming = MutableSharedFlow<IncomingBatch>(extraBufferCapacity = INCOMING_BUFFER)
+    val incoming: SharedFlow<IncomingBatch> = mutableIncoming.asSharedFlow()
     private var job: Job? = null
     private var cursor = 0L
 
@@ -156,6 +166,7 @@ class SyncEngine(
     /** Pulls every page after the cursor. Returns null when done, or why it stopped. */
     private suspend fun pull(api: LinqApi): Outcome? {
         cursor = settings.loadSyncCursor()
+        var initialSync = cursor == 0L
         while (true) {
             val page = when (val result = api.items(cursor, pageSize)) {
                 is AppResult.Success -> result.value
@@ -164,9 +175,11 @@ class SyncEngine(
             if (page.latestSeq < cursor) {
                 logger.info(TAG, "Laptop sequence is behind the cursor, pulling everything again")
                 advanceCursor(0, force = true)
+                initialSync = true
                 continue
             }
-            page.items.forEach { applyRemote(it) }
+            val inserted = page.items.mapNotNull { applyRemote(it) }
+            if (!initialSync) announce(inserted)
             page.items.lastOrNull()?.syncSeq?.let { advanceCursor(it) }
             if (!page.hasMore) return null
         }
@@ -176,7 +189,7 @@ class SyncEngine(
         while (true) {
             when (val event = stream.receive() ?: return Outcome.Lost(wasConnected = true)) {
                 is WsEvent.ItemCreated -> {
-                    applyRemote(event.item)
+                    announce(listOfNotNull(applyRemote(event.item)))
                     event.item.syncSeq?.let { advanceCursor(it) }
                 }
                 is WsEvent.ItemDeleted -> {
@@ -239,10 +252,16 @@ class SyncEngine(
         }
     }
 
-    private suspend fun applyRemote(dto: ItemDto) {
-        val item = dto.toItemOrNull() ?: return
-        if (!item.isDeleted && item.type != ItemType.TEXT && item.type != ItemType.LINK) return
-        repository.applyRemote(item)
+    /** Applies one remote item. Returns it if it was a new live item from the laptop, else null. */
+    private suspend fun applyRemote(dto: ItemDto): Item? {
+        val item = dto.toItemOrNull() ?: return null
+        if (!item.isDeleted && item.type != ItemType.TEXT && item.type != ItemType.LINK) return null
+        val result = repository.applyRemote(item)
+        return item.takeIf { result == ApplyResult.INSERTED && !it.isDeleted && it.source == DeviceSource.LAPTOP }
+    }
+
+    private fun announce(items: List<Item>) {
+        if (items.isNotEmpty()) mutableIncoming.tryEmit(IncomingBatch(items))
     }
 
     private suspend fun advanceCursor(seq: Long, force: Boolean = false) {
@@ -267,6 +286,7 @@ class SyncEngine(
 
     companion object {
         const val PAGE_SIZE = 200
+        private const val INCOMING_BUFFER = 32
         private const val TAG = "Sync"
         private val permanentErrors = setOf(
             ErrorCodes.BAD_REQUEST,
