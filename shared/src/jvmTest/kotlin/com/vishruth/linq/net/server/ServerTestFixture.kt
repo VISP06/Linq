@@ -37,7 +37,9 @@ class ServerTestFixture(devicesOverride: ((PairedDeviceRepository) -> PairedDevi
     val devices: PairedDeviceRepository = devicesOverride?.invoke(realDevices) ?: realDevices
     val pairing = PairingManager(clock, devices, ConsoleLogger)
     val filesDir: File = Files.createTempDirectory("linq-server-files").toFile()
-    val files = LocalFileStore(filesDir.absolutePath, TestDispatchers)
+    /** Usable bytes reported for the files volume; null means unknown (always enough). */
+    var freeBytes: Long? = null
+    val files = LocalFileStore(filesDir.absolutePath, TestDispatchers, freeSpace = { freeBytes })
     val items = RoomItemRepository(database.itemDao(), files, clock, zoneId = { "UTC" }, assignsSeq = true)
     val connectedPhones = ConnectedPhones()
 

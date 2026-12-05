@@ -1,5 +1,6 @@
 package com.vishruth.linq.platform
 
+import com.vishruth.linq.data.FileNameSanitizer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -27,7 +28,7 @@ class SaveNamesTest {
     @Test
     fun longNamesStayWithinTheLimitAndKeepTheExtension() {
         val target = SaveNames.forImage("x".repeat(300), "image/png")
-        assertEquals(128, target.displayName.length)
+        assertEquals(FileNameSanitizer.MAX_NAME_LENGTH, target.displayName.length)
         assertEquals(true, target.displayName.endsWith(".png"))
     }
 

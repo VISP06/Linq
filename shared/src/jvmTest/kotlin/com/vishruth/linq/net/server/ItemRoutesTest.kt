@@ -118,7 +118,12 @@ class ItemRoutesTest {
             PostItemRequest("not-a-uuid", 1, "TEXT", "x") to ErrorCodes.BAD_REQUEST,
             PostItemRequest(uuid(), -1, "TEXT", "x") to ErrorCodes.BAD_REQUEST,
             PostItemRequest(uuid(), 1, "IMAGE", "x") to ErrorCodes.BAD_REQUEST,
-            PostItemRequest(uuid(), 1, "FILE", "x") to ErrorCodes.UNSUPPORTED_TYPE,
+            PostItemRequest(uuid(), 1, "FILE", "x") to ErrorCodes.BAD_REQUEST,
+            PostItemRequest(uuid(), 1, "VIDEO", "x") to ErrorCodes.UNSUPPORTED_TYPE,
+            PostItemRequest(uuid(), 1, "FILE", fileName = "a.txt", mimeType = "text/plain", sizeBytes = 0) to ErrorCodes.EMPTY_FILE,
+            PostItemRequest(uuid(), 1, "IMAGE", fileName = "a.png", mimeType = "image/png", sizeBytes = 0) to ErrorCodes.EMPTY_FILE,
+            PostItemRequest(uuid(), 1, "FILE", fileName = " ", mimeType = "text/plain", sizeBytes = 5) to ErrorCodes.BAD_REQUEST,
+            PostItemRequest(uuid(), 1, "FILE", fileName = "a.txt", sizeBytes = -1) to ErrorCodes.BAD_REQUEST,
         )
         for ((request, code) in cases) {
             val response = client.postItem(token, request)

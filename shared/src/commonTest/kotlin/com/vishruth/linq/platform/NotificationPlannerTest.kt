@@ -1,6 +1,7 @@
 package com.vishruth.linq.platform
 
 import com.vishruth.linq.model.DeviceSource
+import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.platform.notify.NotificationPlanner
@@ -101,12 +102,13 @@ class NotificationPlannerTest {
     fun tombstonesAndFilesAreIgnored() {
         val deleted = item("d").copy(deletedAt = 5, text = null)
         val deletedImage = image("di").copy(deletedAt = 5)
-        val file = item("f", text = "", type = ItemType.FILE).copy(text = null, fileName = "a.pdf")
-        assertTrue(plan(deleted, deletedImage, file).isEmpty)
+        val missingFile = item("f", text = "", type = ItemType.FILE).copy(text = null, fileName = "a.pdf", fileStatus = FileStatus.MISSING)
+        val missingImage = image("mi").copy(fileStatus = FileStatus.MISSING)
+        assertTrue(plan(deleted, deletedImage, missingFile, missingImage).isEmpty)
     }
 
     private fun image(id: String, name: String? = "Screenshot 2025-01-02 10-00-00.png", size: Long? = 2_411_725, createdAt: Long = 1) =
-        Item(id, createdAt, DeviceSource.LAPTOP, ItemType.IMAGE, fileName = name, mimeType = "image/png", sizeBytes = size)
+        Item(id, createdAt, DeviceSource.LAPTOP, ItemType.IMAGE, fileName = name, mimeType = "image/png", sizeBytes = size, fileStatus = FileStatus.READY)
 
     @Test
     fun anImageShowsItsNameAndSizeWithACopyImageAction() {
@@ -134,5 +136,28 @@ class NotificationPlannerTest {
         val many = plan(item("a"), image("b"), image("c"), item("d"))
         assertEquals(4, many.summaryCount)
         assertTrue(plan(image("i"), foreground = true).isEmpty)
+    }
+
+    private fun file(id: String, name: String? = "Quarterly report.pdf", size: Long? = 1_468_006, createdAt: Long = 1) = Item(
+        id, createdAt, DeviceSource.LAPTOP, ItemType.FILE,
+        fileName = name, mimeType = "application/pdf", sizeBytes = size, fileStatus = FileStatus.READY,
+    )
+
+    @Test
+    fun aReadyFileShowsItsNameAndSizeWithoutACopyAction() {
+        val single = plan(file("f")).items.single()
+        assertEquals("File from LAPTOP-1", single.title)
+        assertEquals("Quarterly report.pdf, 1.4 MB", single.preview)
+        assertTrue(single.isFile)
+        assertFalse(single.isImage)
+        assertNull(single.linkUrl)
+        assertEquals("File", plan(file("g", name = null, size = null)).items.single().preview)
+    }
+
+    @Test
+    fun filesCountTogetherWithTextAndImages() {
+        val few = plan(item("t", createdAt = 1), file("f", createdAt = 3), image("i", createdAt = 2))
+        assertEquals(listOf("f", "i", "t"), few.items.map { it.itemId })
+        assertEquals(4, plan(file("a"), file("b"), image("c"), item("d")).summaryCount)
     }
 }

@@ -5,13 +5,13 @@ import com.vishruth.linq.core.Constants
 import com.vishruth.linq.data.FileTooLargeException
 import com.vishruth.linq.data.FileWriter
 import com.vishruth.linq.data.ImageHeader
+import com.vishruth.linq.data.MimeTypes
 import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.net.ApiPaths
 import com.vishruth.linq.net.ErrorCodes
 import com.vishruth.linq.net.PostItemResponse
-import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -57,6 +57,7 @@ private suspend fun RoutingContext.receiveFile(deps: ServerDependencies) {
     val declared = item.sizeBytes ?: throw badRequest()
     val contentLength = call.request.contentLength()
     if (contentLength != null && (contentLength > Constants.MAX_FILE_BYTES || contentLength > declared)) throw fileTooLarge()
+    if (!deps.files.hasSpaceFor(declared)) throw ApiException(HttpStatusCode.InsufficientStorage, ErrorCodes.INSUFFICIENT_STORAGE)
 
     val writer = when (val opened = deps.files.openWriter(item.id, item.fileName ?: "file", item.mimeType, declared)) {
         is AppResult.Success -> opened.value
@@ -126,14 +127,22 @@ private suspend fun RoutingContext.sendFile(deps: ServerDependencies) {
         is AppResult.Success -> opened.value
         is AppResult.Failure -> throw notFound()
     }
-    val name = asciiFileName(item.fileName ?: "file")
-    call.response.header(
-        HttpHeaders.ContentDisposition,
-        ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, name).toString(),
-    )
+    call.response.header(HttpHeaders.ContentDisposition, attachmentHeader(item.fileName ?: "file"))
     call.response.header("X-Content-Type-Options", "nosniff")
-    val contentType = item.mimeType?.let { runCatching { ContentType.parse(it) }.getOrNull() } ?: ContentType.Application.OctetStream
-    call.respond(SourceContent(source, contentType, size))
+    call.respond(SourceContent(source, responseContentType(item), size))
+}
+
+/**
+ * IMAGE: the sniffed image type. FILE: always octet-stream (a browser or client must not render it), except PDF,
+ * which keeps its type. The real type of a FILE travels in the item's metadata.
+ */
+private fun responseContentType(item: Item): ContentType {
+    val stored = item.mimeType?.let { runCatching { ContentType.parse(it) }.getOrNull() }
+    return when {
+        item.type == ItemType.IMAGE -> stored ?: ContentType.Application.OctetStream
+        item.mimeType == MimeTypes.PDF -> ContentType.Application.Pdf
+        else -> ContentType.Application.OctetStream
+    }
 }
 
 /** The live, non-local IMAGE/FILE item named by the `{id}` path parameter. 404 if unknown, 410 if deleted. */
@@ -165,9 +174,6 @@ private class SourceContent(
     }
 }
 
-/** A quoted-string-safe ASCII version of a (sanitized) file name for Content-Disposition. */
-private fun asciiFileName(name: String): String =
-    name.map { if (it.code in 0x20..0x7E && it != '"' && it != '\\') it else '_' }.joinToString("")
 
 private fun notFound() = ApiException(HttpStatusCode.NotFound, ErrorCodes.NOT_FOUND)
 

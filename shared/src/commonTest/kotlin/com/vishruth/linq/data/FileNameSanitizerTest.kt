@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -51,5 +51,45 @@ class FileNameSanitizerTest {
         assertEquals("screenshot.png", FileNameSanitizer.sanitize("screenshot", "image/png"))
         assertEquals("screenshot", FileNameSanitizer.sanitize("screenshot", "application/x-unknown"))
         assertFalse(FileNameSanitizer.sanitize("photo.jpg", "image/png").endsWith(".png"))
+    }
+
+    @Test
+    fun table() {
+        val long = "x".repeat(300) + ".docx"
+        val cases = listOf(
+            "../../../etc/passwd" to "passwd",
+            "..\\..\\boot.ini" to "boot.ini",
+            ".." to "file",
+            "..." to "file",
+            "CON" to "_CON",
+            "con.txt" to "_con.txt",
+            "COM1.log" to "_COM1.log",
+            "NUL .txt" to "_NUL .txt",
+            "a<b>.txt" to "ab.txt",
+            "report.pdf." to "report.pdf",
+            "report.pdf  " to "report.pdf",
+            "   " to "file",
+            "M\u00FCnchen \u65E5\u672C.pdf" to "M\u00FCnchen \u65E5\u672C.pdf",
+            "invoice\u202Efdp.exe" to "invoicefdp.exe",
+            "zero\u200Bwidth.txt" to "zerowidth.txt",
+            "tab\tname.txt" to "tabname.txt",
+        )
+        cases.forEach { (input, expected) -> assertEquals(expected, FileNameSanitizer.sanitize(input), input) }
+        val cut = FileNameSanitizer.sanitize(long)
+        assertEquals(200, cut.length)
+        assertTrue(cut.endsWith(".docx"))
+    }
+
+    @Test
+    fun longUnicodeNamesFitInTheByteLimitWithoutBrokenCharacters() {
+        val emoji = "\uD83D\uDE00".repeat(150) + ".txt"
+        val result = FileNameSanitizer.sanitize(emoji)
+        assertTrue(result.encodeToByteArray().size <= FileNameSanitizer.MAX_NAME_BYTES, result)
+        assertTrue(result.endsWith(".txt"))
+        assertFalse(result.dropLast(4).last().isHighSurrogate())
+        assertEquals(result, result.encodeToByteArray().decodeToString())
+        val cjk = FileNameSanitizer.sanitize("\u6587".repeat(199) + ".pdf")
+        assertTrue(cjk.encodeToByteArray().size <= FileNameSanitizer.MAX_NAME_BYTES)
+        assertTrue(cjk.endsWith(".pdf"))
     }
 }

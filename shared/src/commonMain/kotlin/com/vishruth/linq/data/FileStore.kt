@@ -63,8 +63,15 @@ interface FileStore {
     /** Format and size of a stored image, read from its header only. Null when it is not a supported image. */
     suspend fun imageInfo(path: String): ImageInfo?
 
+    /**
+     * True when the store's volume has room for [sizeBytes] plus [SPACE_MARGIN_BYTES], checked before a download
+     * starts. True when the free space cannot be determined.
+     */
+    suspend fun hasSpaceFor(sizeBytes: Long): Boolean
+
     companion object {
         const val DEFAULT_THUMBNAIL_PX = 512
         const val PREVIEW_PX = 2048
+        const val SPACE_MARGIN_BYTES = 50L * 1024 * 1024
     }
 }

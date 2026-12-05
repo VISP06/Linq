@@ -59,8 +59,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The cursor only ever moves on data received from the laptop (pull pages and events), never on the ack of
  * the phone's own POST, because lower sequence numbers may not have arrived yet.
  *
- * [incoming] emits the laptop's TEXT/LINK items that were really new on the phone (not echoes or duplicates),
- * one batch per pull page or live event. The first pull from cursor 0 (a fresh pairing) emits nothing, so
+ * [incoming] emits the laptop's items that were really new on the phone (not echoes or duplicates): TEXT/LINK
+ * one batch per pull page or live event, IMAGE/FILE one by one once their bytes are READY. The first pull from cursor 0 (a fresh pairing) emits nothing, so
  * pairing does not flood the phone with notifications for old items.
  */
 class SyncEngine(
@@ -237,7 +237,7 @@ class SyncEngine(
             .filterNotNull()
             .first()
 
-    /** Uploads pending IMAGE items one at a time, beside the text pusher, so a big upload never delays text. */
+    /** Uploads pending IMAGE and FILE items one at a time, beside the text pusher, so a big upload never delays text. */
     private suspend fun pushFiles(api: LinqApi): Outcome =
         repository.observePending()
             .conflate()

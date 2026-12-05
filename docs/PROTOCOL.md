@@ -34,13 +34,21 @@ loopback or private: `127.0.0.0/8`, `::1`, `10.0.0.0/8`, `172.16.0.0/12`, `192.1
 
 ### `ItemDto`
 `{"id","createdAt","source":"PHONE|LAPTOP","type":"TEXT|LINK|IMAGE|FILE","text"?,"deletedAt"?,"syncSeq"?,"fileName"?,"mimeType"?,"sizeBytes"?}`.
-A tombstone has `deletedAt` and no content. IMAGE items carry `fileName`, `mimeType`, `sizeBytes`; their bytes are
-fetched with `GET /items/{id}/file`. FILE items are still refused until M9 (`SyncedTypes.FILE_TYPES` is the switch).
+A tombstone has `deletedAt` and no content. IMAGE and FILE items carry `fileName`, `mimeType`, `sizeBytes`; their
+bytes are fetched with `GET /items/{id}/file`. For a FILE the `mimeType` in the metadata is the real type.
 
 ### `POST /items` rules
-- `type` must be `TEXT`, `LINK` or `IMAGE`, else `400 unsupported_type` (FILE in M9).
-- IMAGE: `fileName` (sanitized by the server), `mimeType` starting with `image/` (else `415 unsupported_media_type`),
-  `sizeBytes` 1 to 25 MB (else `413 file_too_large`), no `text`. The row is stored without a `syncSeq` and stays
+- `type` must be `TEXT`, `LINK`, `IMAGE` or `FILE`, else `400 unsupported_type`.
+- IMAGE and FILE: `fileName` required, `sizeBytes` 1 to 25 MB (`0` gives `400 empty_file`, more gives
+  `413 file_too_large`), no `text`. IMAGE needs a `mimeType` starting with `image/` (else
+  `415 unsupported_media_type`). A FILE `mimeType` is taken as sent but normalized to lower-case `type/subtype`
+  without parameters; missing, blank or invalid becomes `application/octet-stream`. FILE bytes are never sniffed.
+- File names are sanitized: path parts are dropped (`/` and `\`); control characters, `<>:"|?*` and invisible
+  direction or zero-width marks (for example U+202E) are removed; runs of dots collapse; leading dots and trailing
+  dots and spaces are trimmed; reserved Windows names (`CON`, `PRN`, `AUX`, `NUL`, `COM0`-`COM9`, `LPT0`-`LPT9`, also
+  with an extension) get a `_` prefix; the name is cut to 200 characters and 240 UTF-8 bytes, keeping the extension.
+  An empty result becomes `file`.
+- A file row is stored without a `syncSeq` and stays
   invisible (UI, `GET /items`, events) until its bytes arrive. The answer is `201 {"id","syncSeq":null}`; a repeat
   answers `200` with the current `syncSeq` (null until the upload finished).
 - `id` must be a UUID, `text` non-blank and at most 1 MB (UTF-8) else `413 payload_too_large`, `createdAt` >= 0.
@@ -55,15 +63,22 @@ fetched with `GET /items/{id}/file`. FILE items are still refused until M9 (`Syn
 - `Content-Length` over 25 MB or over the declared `sizeBytes`: `413 file_too_large` before reading. Without a length,
   the upload is aborted (partial file deleted) the moment it passes the declared size: `413 file_too_large`.
   Fewer bytes than declared: `400 incomplete_upload`.
-- The first bytes must be PNG, JPEG, WebP, GIF or BMP, and the header must say at most 100 megapixels (only the
-  header is read, never the pixels): else `415 unsupported_media_type`. The stored `mimeType` is the sniffed one.
+- Before reading, the desktop checks that its disk has room for the declared size plus 50 MB, else
+  `507 insufficient_storage`.
+- IMAGE only: the first bytes must be PNG, JPEG, WebP, GIF or BMP, and the header must say at most 100 megapixels
+  (only the header is read, never the pixels): else `415 unsupported_media_type`. The stored `mimeType` is the
+  sniffed one. FILE bytes are stored as they are.
 - On success the item becomes READY and gets the next `syncSeq` in one statement, which publishes it to events and
   `GET /items`. `200 {"id","syncSeq"}`. A PUT for an item that is already READY drains the body and answers the same.
   Unknown id: `404 not_found`. Deleted id: `410 gone`.
 
 ### `GET /items/{id}/file` rules
-`404 not_found` when the item is unknown or its bytes are not stored (READY) yet, `410 gone` when deleted. The
-`Content-Disposition` file name is reduced to safe ASCII. `X-Content-Type-Options: nosniff`.
+`404 not_found` when the item is unknown or its bytes are not stored (READY) yet, `410 gone` when deleted.
+- `Content-Type`: for IMAGE the sniffed image type; for FILE always `application/octet-stream`, except
+  `application/pdf`, which is kept.
+- `Content-Disposition: attachment; filename="<ASCII fallback>"; filename*=UTF-8''<percent-encoded name>` (RFC 6266
+  and RFC 5987). In the fallback, non-ASCII characters, `"` and `\` become `_`.
+- Always `X-Content-Type-Options: nosniff`.
 
 ### `GET /items` rules
 `afterSeq` defaults to 0, `limit` defaults to 200 and is clamped to 1..500. Items and tombstones are ordered by
@@ -103,10 +118,12 @@ exception messages.
 | `forbidden_network` | 403 | Source address is not private or loopback |
 | `payload_too_large` | 413 | Body exceeds the limit (1 MB JSON, later 25 MB files) |
 | `bad_request` | 400 | Malformed JSON or invalid fields |
-| `unsupported_type` | 400 | Item type not synced yet (FILE until M9) |
+| `unsupported_type` | 400 | Unknown item type |
 | `unsupported_media_type` | 415 | Not a supported image, or over 100 megapixels |
 | `file_too_large` | 413 | File over 25 MB or over its declared size |
 | `incomplete_upload` | 400 | Fewer bytes arrived than declared |
+| `empty_file` | 400 | A file of 0 bytes was declared |
+| `insufficient_storage` | 507 | The receiving disk has less free space than the file plus 50 MB |
 | `gone` | 410 | The item was deleted |
 | `not_found` | 404 | Unknown route |
 | `internal_error` | 500 | Unexpected server error (details are only in the desktop log) |
@@ -134,13 +151,17 @@ exception messages.
 - Reconnect: exponential backoff 1 s, 2 s, 4 s ... capped at 30 s, +-20 % jitter, reset after a successful
   connect. App resume, network available and new local items retry at once. A `401` anywhere clears the
   phone's pairing.
-- **Files** (IMAGE now, FILE in M9): the phone POSTs the metadata, then PUTs the bytes, and only then marks the item
+- **Files** (IMAGE and FILE alike): the phone POSTs the metadata, then PUTs the bytes, and only then marks the item
   SYNCED with the returned `syncSeq`. A failed PUT (network) keeps it PENDING; the next connection POSTs again
-  (idempotent) and repeats the PUT. `400`/`413`/`415` mark it FAILED. Uploads run one at a time beside the text
+  (idempotent) and repeats the PUT. `400`/`413`/`415`/`507` mark it FAILED. Uploads run one at a time beside the text
   pusher, so text is never held up by a big file.
 - The phone stores a received file item as MISSING (a placeholder), advances the cursor as usual, and downloads the
   bytes (at most 2 at a time); every connection re-queues all MISSING items. After the bytes are stored (and the
   thumbnail made) the item becomes READY; only then is it announced (notifications). `404`/`410` drop it quietly (the
-  tombstone follows), `413`/`415` mark it FAILED, network errors leave it MISSING for the next connection.
+  tombstone follows), `413`/`415` mark it FAILED, network errors leave it MISSING for the next connection. Before a
+  download starts, the phone checks its own free space (file size plus 50 MB); if it is short, the item is marked
+  FAILED with `insufficient_storage` and the other downloads go on. Retry puts it back to MISSING.
+- There are no resumable ranges in v1: a transfer cut by a network drop starts again from byte 0 on the next
+  connection.
 - Deleting an item stops its running transfer and removes the partial file.
 - File transfers have a 4 s connect timeout and a 30 s idle timeout but no total time limit.

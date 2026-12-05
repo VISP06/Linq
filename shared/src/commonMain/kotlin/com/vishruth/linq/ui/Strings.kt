@@ -49,9 +49,13 @@ object Strings {
     const val IMAGE_FAILED = "The image could not be transferred"
     const val FAILURE_TOO_LARGE = "Too large (max 25 MB)"
     const val FAILURE_NOT_AN_IMAGE = "Not a supported image"
+    const val FAILURE_NO_STORAGE = "Not enough storage"
+    const val FAILURE_EMPTY = "Empty files cannot be sent"
+    const val FILE_FAILED = "The file could not be transferred"
     const val CLOSE = "Close"
     const val SAVE_DIALOG_TITLE = "Save a copy"
     const val IMAGE_FALLBACK_NAME = "Image"
+    const val FILE_FALLBACK_NAME = "File"
     const val SAVE_PERMISSION_DENIED = "Storage permission is needed to save"
     const val PICTURES_LINQ = "Pictures/Linq"
     const val SHOW_LESS = "Show less"
@@ -184,10 +188,12 @@ object Strings {
         listOfNotNull(if (width != null && height != null) "${width}x$height" else null, size).joinToString(", ")
 
     /** User-facing text for a transfer failure code from the protocol. */
-    fun transferFailure(code: String?) = when (code) {
+    fun transferFailure(code: String?, isImage: Boolean = true) = when (code) {
         "file_too_large", "payload_too_large" -> FAILURE_TOO_LARGE
         "unsupported_media_type" -> FAILURE_NOT_AN_IMAGE
-        else -> IMAGE_FAILED
+        "insufficient_storage" -> FAILURE_NO_STORAGE
+        "empty_file" -> FAILURE_EMPTY
+        else -> if (isImage) IMAGE_FAILED else FILE_FAILED
     }
 
     fun imageTooLarge(megabytes: Long) = "Image too large to send: $megabytes MB, limit 25 MB"
@@ -199,6 +205,8 @@ object Strings {
     fun fromLaptop(laptopName: String) = "From $laptopName"
 
     fun imageFromLaptop(laptopName: String) = "Image from $laptopName"
+
+    fun fileFromLaptop(laptopName: String) = "File from $laptopName"
 
     fun newItemsFromLaptop(count: Int) = "$count new items from your laptop"
 

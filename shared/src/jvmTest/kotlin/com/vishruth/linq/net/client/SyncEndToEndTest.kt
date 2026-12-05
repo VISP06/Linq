@@ -22,6 +22,7 @@ import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.model.SyncStatus
+import com.vishruth.linq.net.ErrorCodes
 import com.vishruth.linq.net.HealthResponse
 import com.vishruth.linq.net.ItemsPage
 import com.vishruth.linq.net.MeResponse
@@ -79,6 +80,10 @@ class SyncEndToEndTest {
 
         @Volatile
         var dropTransferAfter: Long? = null
+
+        /** Usable bytes the phone's file store reports (null: unknown, always enough). */
+        @Volatile
+        var phoneFreeBytes: Long? = null
 
         /** When set, uploads wait for it before sending; downloads wait for it after their first chunk. */
         @Volatile
@@ -283,6 +288,47 @@ class SyncEndToEndTest {
             return item
         }
 
+        /** Stores [bytes] on the phone and queues a FILE (or [type]) item for upload. */
+        suspend fun phoneSends(bytes: ByteArray, name: String, mime: String, type: ItemType = ItemType.FILE): Item {
+            val id = Uuid.random().toString()
+            val stored = assertIs<AppResult.Success<StoredFile>>(phoneFiles.save(id, name, mime, Buffer().apply { write(bytes) })).value
+            val item = Item(
+                id = id,
+                createdAt = clock++,
+                source = DeviceSource.PHONE,
+                type = type,
+                fileName = name,
+                mimeType = mime,
+                sizeBytes = stored.sizeBytes,
+                localPath = stored.relativePath,
+                syncStatus = SyncStatus.PENDING,
+                fileStatus = FileStatus.READY,
+            )
+            phone.insert(item)
+            engine.kick()
+            return item
+        }
+
+        /** Stores [bytes] on the desktop as a READY FILE item (numbered at insert, like a dropped file). */
+        suspend fun desktopSends(bytes: ByteArray, name: String, mime: String): Item {
+            val id = Uuid.random().toString()
+            val stored = assertIs<AppResult.Success<StoredFile>>(desktop.files.save(id, name, mime, Buffer().apply { write(bytes) })).value
+            val item = Item(
+                id = id,
+                createdAt = clock++,
+                source = DeviceSource.LAPTOP,
+                type = ItemType.FILE,
+                fileName = name,
+                mimeType = mime,
+                sizeBytes = stored.sizeBytes,
+                localPath = stored.relativePath,
+                syncStatus = SyncStatus.SYNCED,
+                fileStatus = FileStatus.READY,
+            )
+            desktop.items.insert(item)
+            return item
+        }
+
         fun desktopFile(item: Item?): File? = item?.localPath?.let { desktop.filesDir.resolve(it) }?.takeIf { it.isFile }
 
         fun phoneFile(item: Item?): File? = item?.localPath?.let { phoneFilesDir.resolve(it) }?.takeIf { it.isFile }
@@ -359,7 +405,7 @@ class SyncEndToEndTest {
         val pin = desktop.pairing.startPairing().pin
         assertIs<AppResult.Success<*>>(pairing.pair(address, pin))
         val phoneFilesDir = dir.resolve("phone-files")
-        val phoneFiles = LocalFileStore(phoneFilesDir.absolutePath, DefaultAppDispatchers)
+        val phoneFiles = LocalFileStore(phoneFilesDir.absolutePath, DefaultAppDispatchers, freeSpace = { net.phoneFreeBytes })
         val phone = RoomItemRepository(phoneDb.itemDao(), phoneFiles, Clock { 5_000L }, zoneId = { "UTC" })
         val tracker = TransferTracker(Clock { System.currentTimeMillis() })
         val harness = Harness(desktop, phone, phoneFiles, phoneFilesDir, tracker, settings, pairing, factory, net, scope, address)
@@ -766,6 +812,161 @@ class SyncEndToEndTest {
         waitUntil { desktop.connectedPhones.ids.value == setOf(deviceId) }
         net.goOffline()
         waitUntil { desktop.connectedPhones.ids.value.isEmpty() }
+    }
+
+    @Test
+    fun aPdfGoesBothWaysByteIdenticalWithItsTypeKept() = e2e {
+        awaitConnected()
+        val up = TestImages.pseudoPdf(700_000, seed = 1)
+        val down = TestImages.pseudoPdf(900_000, seed = 2)
+        val fromPhone = phoneSends(up, "scan.pdf", "application/pdf")
+        val fromDesktop = desktopSends(down, "Quarterly report.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+        waitUntil { phone.get(fromPhone.id)?.syncStatus == SyncStatus.SYNCED }
+        waitUntil { phone.get(fromDesktop.id)?.fileStatus == FileStatus.READY }
+
+        val onDesktop = assertNotNull(desktop.items.get(fromPhone.id))
+        assertEquals(ItemType.FILE, onDesktop.type)
+        assertEquals("application/pdf", onDesktop.mimeType)
+        assertEquals(TestImages.sha256(up), TestImages.sha256(assertNotNull(desktopFile(onDesktop)).readBytes()))
+        val onPhone = assertNotNull(phone.get(fromDesktop.id))
+        assertEquals(ItemType.FILE, onPhone.type)
+        assertEquals("Quarterly report.docx", onPhone.fileName)
+        assertEquals(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            onPhone.mimeType,
+            "the metadata type wins over the octet-stream download header",
+        )
+        assertEquals(TestImages.sha256(down), TestImages.sha256(assertNotNull(phoneFile(onPhone)).readBytes()))
+        assertTrue(phoneFilesOnDisk().none { it.name.endsWith(".thumb.jpg") }, "files get no thumbnail")
+    }
+
+    @Test
+    fun aDesktopFileIsAnnouncedOnceWhenReady() = e2e {
+        awaitConnected()
+        val batches = CopyOnWriteArrayList<IncomingBatch>()
+        val collector = scope.launch { engine.incoming.collect { batches += it } }
+        delay(50)
+        val item = desktopSends(TestImages.pseudoPdf(50_000), "notes.pdf", "application/pdf")
+        waitUntil { batches.isNotEmpty() }
+        delay(200)
+        val announced = batches.single().items.single()
+        assertEquals(item.id, announced.id)
+        assertEquals(FileStatus.READY, announced.fileStatus)
+        collector.cancel()
+    }
+
+    @Test
+    fun aMixedOfflineQueueSendsTextFirstThenEverything() = e2e {
+        awaitConnected()
+        net.goOffline()
+        waitUntil { engine.state.value != ConnectionState.CONNECTED }
+        val file = phoneSends(TestImages.pseudoPdf(2 * 1024 * 1024), "big.pdf", "application/pdf")
+        val image = phoneImage(TestImages.png(60, 60), kick = false)
+        val text = phoneCreates("written last, sent first")
+        waitUntil { engine.state.value == ConnectionState.QUEUED }
+
+        val gate = CompletableDeferred<Unit>()
+        net.uploadGate = gate
+        net.online = true
+        engine.kick()
+        waitUntil { phone.get(text.id)?.syncStatus == SyncStatus.SYNCED }
+        assertEquals(SyncStatus.PENDING, phone.get(file.id)?.syncStatus)
+        assertEquals(SyncStatus.PENDING, phone.get(image.id)?.syncStatus)
+        gate.complete(Unit)
+        waitUntil { listOf(file, image).all { phone.get(it.id)?.syncStatus == SyncStatus.SYNCED } }
+        val textSeq = assertNotNull(desktop.items.get(text.id)?.syncSeq)
+        assertTrue(listOf(file, image).all { (desktop.items.get(it.id)?.syncSeq ?: 0) > textSeq })
+        assertEquals(listOf(file.id, image.id), net.uploads.distinct(), "files keep their order")
+    }
+
+    @Test
+    fun aDroppedFileUploadStartsAgainAfterReconnecting() = e2e(Transport.CIO) {
+        awaitConnected()
+        net.dropTransferAfter = 1024L * 1024
+        val bytes = TestImages.pseudoPdf(4 * 1024 * 1024, seed = 3)
+        val item = phoneSends(bytes, "manual.pdf", "application/pdf")
+        waitUntil { phone.get(item.id)?.syncStatus == SyncStatus.SYNCED }
+        assertEquals(2, net.uploads.count { it == item.id })
+        assertEquals(TestImages.sha256(bytes), TestImages.sha256(assertNotNull(desktopFile(desktop.items.get(item.id))).readBytes()))
+    }
+
+    @Test
+    fun aDroppedFileDownloadStartsAgainAfterReconnecting() = e2e(Transport.CIO) {
+        awaitConnected()
+        net.dropTransferAfter = 1024L * 1024
+        val bytes = TestImages.pseudoPdf(4 * 1024 * 1024, seed = 4)
+        val item = desktopSends(bytes, "backup.zip", "application/zip")
+        waitUntil { phone.get(item.id)?.fileStatus == FileStatus.READY }
+        assertTrue(net.downloads.count { it == item.id } >= 2)
+        assertEquals(TestImages.sha256(bytes), TestImages.sha256(assertNotNull(phoneFile(phone.get(item.id))).readBytes()))
+        assertEquals(1, phoneFilesOnDisk().size, "no partial file is left from the dropped attempt")
+    }
+
+    @Test
+    fun deletingAFileDuringItsDownloadCancelsAndRemovesThePartial() = e2e {
+        awaitConnected()
+        val gate = CompletableDeferred<Unit>()
+        net.downloadGate = gate
+        val item = desktopSends(TestImages.pseudoPdf(3 * 1024 * 1024), "slides.pptx", "application/octet-stream")
+        waitUntil { tracker.transfers.value.containsKey(item.id) }
+        desktop.items.delete(item.id)
+        waitUntil { phone.get(item.id)?.isDeleted == true }
+        waitUntil { tracker.transfers.value.isEmpty() }
+        gate.complete(Unit)
+        delay(200)
+        assertEquals(emptyList(), phoneFilesOnDisk())
+        assertTrue(phone.observeAll().first().none { it.id == item.id })
+    }
+
+    @Test
+    fun deletingAFileDuringItsUploadStopsItAndLeavesNoGhostOnTheDesktop() = e2e {
+        awaitConnected()
+        val gate = CompletableDeferred<Unit>()
+        net.uploadGate = gate
+        val item = phoneSends(TestImages.pseudoPdf(2 * 1024 * 1024), "draft.pdf", "application/pdf")
+        waitUntil { item.id in net.uploads }
+        phone.delete(item.id)
+        engine.kick()
+        gate.complete(Unit)
+        waitUntil { phone.get(item.id)?.syncStatus == SyncStatus.SYNCED }
+        delay(200)
+        assertTrue(desktop.items.observeAll().first().none { it.id == item.id })
+        assertTrue(desktop.items.get(item.id)?.let { it.isDeleted || it.fileStatus == FileStatus.MISSING } ?: true)
+        assertEquals(emptyList(), phoneFilesOnDisk())
+    }
+
+    @Test
+    fun lowStorageFailsOneDownloadWithoutBlockingTheOthers() = e2e {
+        awaitConnected()
+        net.phoneFreeBytes = 50L * 1024 * 1024 + 1024 * 1024
+        val big = desktopSends(TestImages.pseudoPdf(2 * 1024 * 1024, seed = 5), "video.mp4", "video/mp4")
+        val small = desktopSends(TestImages.pseudoPdf(100_000, seed = 6), "small.txt", "text/plain")
+        waitUntil { phone.get(small.id)?.fileStatus == FileStatus.READY }
+        waitUntil { phone.get(big.id)?.fileStatus == FileStatus.FAILED }
+        assertEquals(ErrorCodes.INSUFFICIENT_STORAGE, tracker.failures.value[big.id])
+        assertEquals(1, phoneFilesOnDisk().size)
+        net.phoneFreeBytes = null
+        assertTrue(phone.markFileMissing(big.id))
+        net.goOffline()
+        net.online = true
+        engine.kick()
+        waitUntil { phone.get(big.id)?.fileStatus == FileStatus.READY }
+    }
+
+    @Test
+    fun aPhoneFileOverTheCapFailsAndLeavesNothingOnTheDesktop() = e2e {
+        awaitConnected()
+        // The phone store itself refuses more than 25 MB, so the item only declares the bigger size.
+        val stored = phoneSends(ByteArray(1_000), "huge.bin", "application/octet-stream")
+        phone.delete(stored.id)
+        val item = stored.copy(id = Uuid.random().toString(), sizeBytes = 25L * 1024 * 1024 + 1, localPath = null)
+        val path = assertIs<AppResult.Success<StoredFile>>(phoneFiles.save(item.id, "huge.bin", null, Buffer().apply { write(ByteArray(10)) })).value
+        phone.insert(item.copy(localPath = path.relativePath))
+        engine.kick()
+        waitUntil { phone.get(item.id)?.syncStatus == SyncStatus.FAILED }
+        assertEquals(ErrorCodes.FILE_TOO_LARGE, tracker.failures.value[item.id])
+        assertEquals(null, desktop.items.get(item.id))
+        assertTrue(desktop.filesDir.walkTopDown().none { it.isFile })
     }
 }
 

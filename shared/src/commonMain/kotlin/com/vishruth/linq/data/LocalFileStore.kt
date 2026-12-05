@@ -21,12 +21,14 @@ import kotlinx.io.readByteArray
 /**
  * [FileStore] backed by the platform file system under [rootDir].
  * Files are written to a temp file first and then moved into place atomically. File content is always streamed;
- * only the small cached thumbnails are read into memory.
+ * only the small cached thumbnails are read into memory. [freeSpace] reports the usable bytes on the volume of a
+ * path (null when unknown).
  */
 class LocalFileStore(
     rootDir: String,
     private val dispatchers: AppDispatchers,
     private val maxFileBytes: Long = Constants.MAX_FILE_BYTES,
+    private val freeSpace: (String) -> Long? = ::usableSpaceBytes,
 ) : FileStore {
     private val root = Path(rootDir)
     private val tempDir = Path(root, TEMP_DIR_NAME)
@@ -138,6 +140,11 @@ class LocalFileStore(
         val file = StorePath.resolveOrNull(root, path) ?: return@withContext null
         if (!fileSystem.exists(file)) return@withContext null
         fileSystem.source(file).buffered().use { ImageHeader.read(it) }
+    }
+
+    override suspend fun hasSpaceFor(sizeBytes: Long): Boolean = withContext(dispatchers.io) {
+        val free = freeSpace(root.toString()) ?: return@withContext true
+        free >= sizeBytes + FileStore.SPACE_MARGIN_BYTES
     }
 
     /** `<id>/<id>.thumb.jpg` for a file stored at `<id>/<name>`, or null for an invalid path. */

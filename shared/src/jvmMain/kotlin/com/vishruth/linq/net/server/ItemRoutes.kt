@@ -1,8 +1,9 @@
-﻿package com.vishruth.linq.net.server
+package com.vishruth.linq.net.server
 
 import com.vishruth.linq.core.Constants
 import com.vishruth.linq.data.ApplyResult
 import com.vishruth.linq.data.FileNameSanitizer
+import com.vishruth.linq.data.MimeTypes
 import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
@@ -94,14 +95,22 @@ private fun Item.withText(text: String?): Item {
     return copy(type = LinkDetector.typeOf(text), text = text)
 }
 
+/**
+ * IMAGE and FILE metadata. The name is always required and sanitized. IMAGE needs an `image/` type (the bytes are
+ * sniffed on upload); a FILE type is taken as sent but normalized, blank or invalid becoming octet-stream.
+ */
 private fun Item.withFileMetadata(request: PostItemRequest): Item {
     val name = request.fileName?.takeIf { it.isNotBlank() } ?: throw badRequest()
-    val mime = request.mimeType?.lowercase()?.takeIf { it.isNotBlank() } ?: throw badRequest()
-    if (type == ItemType.IMAGE && !mime.startsWith("image/")) {
-        throw ApiException(HttpStatusCode.UnsupportedMediaType, ErrorCodes.UNSUPPORTED_MEDIA_TYPE)
+    val mime = if (type == ItemType.IMAGE) {
+        val sent = request.mimeType?.lowercase()?.takeIf { it.isNotBlank() } ?: throw badRequest()
+        if (!sent.startsWith("image/")) throw ApiException(HttpStatusCode.UnsupportedMediaType, ErrorCodes.UNSUPPORTED_MEDIA_TYPE)
+        sent
+    } else {
+        MimeTypes.normalize(request.mimeType)
     }
     val size = request.sizeBytes ?: throw badRequest()
-    if (size <= 0) throw badRequest()
+    if (size == 0L) throw ApiException(HttpStatusCode.BadRequest, ErrorCodes.EMPTY_FILE)
+    if (size < 0) throw badRequest()
     if (size > Constants.MAX_FILE_BYTES) throw ApiException(HttpStatusCode.PayloadTooLarge, ErrorCodes.FILE_TOO_LARGE)
     if (request.text != null) throw badRequest()
     return copy(

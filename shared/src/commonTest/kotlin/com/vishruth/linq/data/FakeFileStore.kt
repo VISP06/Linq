@@ -6,11 +6,12 @@ import kotlinx.io.Buffer
 import kotlinx.io.Source
 import kotlinx.io.readByteArray
 
-/** In-memory [FileStore] for tests. Set [failSaves] to make every save fail. */
+/** In-memory [FileStore] for tests. Set [failSaves] to make every save fail, [freeBytes] to simulate a full disk. */
 class FakeFileStore : FileStore {
     val files = mutableMapOf<String, ByteArray>()
     val deleted = mutableListOf<String>()
     var failSaves = false
+    var freeBytes: Long? = null
 
     override suspend fun save(id: String, fileName: String, mimeType: String?, source: Source): AppResult<StoredFile> {
         if (failSaves) return AppResult.Failure(AppError("save failed"))
@@ -61,6 +62,9 @@ class FakeFileStore : FileStore {
     override suspend fun thumbnailFor(path: String): ByteArray? = null
 
     override suspend fun previewFor(path: String, maxPx: Int): ByteArray? = null
+
+    override suspend fun hasSpaceFor(sizeBytes: Long): Boolean =
+        freeBytes?.let { it >= sizeBytes + FileStore.SPACE_MARGIN_BYTES } ?: true
 
     override suspend fun imageInfo(path: String): ImageInfo? =
         files[path]?.let { bytes -> ImageHeader.read(Buffer().apply { write(bytes) }) }

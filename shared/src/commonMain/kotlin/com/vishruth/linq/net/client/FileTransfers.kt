@@ -25,7 +25,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Moves the bytes of IMAGE (and in M9 FILE) items. Uploads POST the metadata (idempotent) and then PUT the bytes;
+ * Moves the bytes of IMAGE and FILE items (only images are checked by their bytes and get thumbnails). Uploads POST the metadata (idempotent) and then PUT the bytes;
  * downloads stream into the [fileStore] and only then mark the item READY. A transfer can be cancelled by item
  * id (when the item is deleted); its partial file is removed.
  */
@@ -79,6 +79,7 @@ internal class FileTransfers(
 
     private suspend fun downloadNow(api: LinqApi, item: Item): Result {
         val limit = minOf(item.sizeBytes ?: Constants.MAX_FILE_BYTES, Constants.MAX_FILE_BYTES)
+        if (!fileStore.hasSpaceFor(limit)) return permanentFailure(item, ErrorCodes.INSUFFICIENT_STORAGE, upload = false)
         val writer = fileStore.openWriter(item.id, item.fileName ?: DEFAULT_NAME, item.mimeType, limit).getOrNull()
             ?: return permanentFailure(item, ErrorCodes.INTERNAL_ERROR, upload = false)
         tracker.start(item.id, TransferDirection.DOWNLOAD, item.sizeBytes)
@@ -94,7 +95,8 @@ internal class FileTransfers(
                 }
             }
             val stored = writer.commit().getOrNull() ?: return Result.NETWORK_LOST
-            var mimeType = downloaded.mimeType ?: item.mimeType
+            // A FILE's real type is in its metadata (the laptop sends most files as octet-stream).
+            var mimeType = item.mimeType ?: downloaded.mimeType
             if (item.type == ItemType.IMAGE) {
                 val info = fileStore.imageInfo(stored.relativePath)
                 if (info == null || info.pixels > ImageHeader.MAX_PIXELS) {
@@ -176,6 +178,8 @@ internal class FileTransfers(
             ErrorCodes.FILE_TOO_LARGE,
             ErrorCodes.UNSUPPORTED_MEDIA_TYPE,
             ErrorCodes.INCOMPLETE_UPLOAD,
+            ErrorCodes.EMPTY_FILE,
+            ErrorCodes.INSUFFICIENT_STORAGE,
         )
     }
 }

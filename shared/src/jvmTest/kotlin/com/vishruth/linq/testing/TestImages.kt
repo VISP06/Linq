@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.testing
+package com.vishruth.linq.testing
 
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -29,6 +29,13 @@ object TestImages {
     fun bigPngLike(size: Int, seed: Int = 7): ByteArray {
         val bytes = Random(seed).nextBytes(size)
         pngHeader(1000, 1000, padTo = 33).copyInto(bytes)
+        return bytes
+    }
+
+    /** "%PDF-1.7" followed by random bytes: a FILE payload that is not an image. */
+    fun pseudoPdf(size: Int, seed: Int = 11): ByteArray {
+        val bytes = Random(seed).nextBytes(size)
+        "%PDF-1.7\n".encodeToByteArray().copyInto(bytes, endIndex = minOf(9, size))
         return bytes
     }
 

@@ -13,6 +13,8 @@ object ErrorCodes {
     const val UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type"
     const val FILE_TOO_LARGE = "file_too_large"
     const val INCOMPLETE_UPLOAD = "incomplete_upload"
+    const val EMPTY_FILE = "empty_file"
+    const val INSUFFICIENT_STORAGE = "insufficient_storage"
     const val GONE = "gone"
     const val RATE_LIMITED = "rate_limited"
     const val NOT_FOUND = "not_found"
