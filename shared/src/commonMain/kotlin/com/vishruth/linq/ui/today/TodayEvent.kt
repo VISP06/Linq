@@ -47,4 +47,7 @@ sealed interface TodayEvent {
 
     /** Debug: move the app clock forward by one day. */
     data object ShiftClock : TodayEvent
+
+    /** Phone: "Find my laptop again" in the connection banner. */
+    data object FindLaptop : TodayEvent
 }

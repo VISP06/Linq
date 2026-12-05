@@ -14,6 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.model.ConnectionState
@@ -30,7 +34,15 @@ fun ConnectionChip(state: ConnectionState, role: AppRole, modifier: Modifier = M
         ConnectionState.SEARCHING, ConnectionState.QUEUED -> colors.tertiaryContainer to colors.onTertiaryContainer
         ConnectionState.OFFLINE -> colors.surfaceVariant to colors.onSurfaceVariant
     }
-    Surface(modifier = modifier, shape = CircleShape, color = container, contentColor = content) {
+    Surface(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = Strings.connectionStatus(label)
+            liveRegion = LiveRegionMode.Polite
+        },
+        shape = CircleShape,
+        color = container,
+        contentColor = content,
+    ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,

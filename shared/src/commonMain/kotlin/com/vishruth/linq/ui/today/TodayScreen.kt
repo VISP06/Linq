@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.core.Clock
-import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.theme.Spacing
 import kotlinx.coroutines.delay
 
@@ -91,6 +90,9 @@ fun TodayScreen(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(modifier = Modifier.widthIn(max = Spacing.maxContentWidth).fillMaxSize()) {
+                state.visibleConnectionError?.let { error ->
+                    ConnectionBanner(error, onFindLaptop = if (state.canFindLaptop) ({ onEvent(TodayEvent.FindLaptop) }) else null)
+                }
                 FilterRow(selected = state.filter, onSelected = { onEvent(TodayEvent.FilterSelected(it)) })
                 FeedList(
                     items = state.items,

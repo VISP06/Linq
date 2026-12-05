@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,7 +109,7 @@ private fun Preview(thumbnail: LoadedThumbnail?, state: FileCardState, onOpen: (
                 bitmap = thumbnail.bitmap,
                 contentDescription = Strings.IMAGE_PREVIEW,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().heightIn(max = Spacing.thumbnailMaxHeight).clickable(onClick = onOpen),
+                modifier = Modifier.fillMaxWidth().heightIn(max = Spacing.thumbnailMaxHeight).clickable(onClickLabel = Strings.OPEN_PREVIEW, role = Role.Button, onClick = onOpen),
             )
         } else {
             Box(Modifier.fillMaxWidth().height(Spacing.thumbnailPlaceholderHeight), Alignment.Center) {

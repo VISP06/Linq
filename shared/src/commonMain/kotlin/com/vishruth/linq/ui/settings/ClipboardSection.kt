@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,12 +25,8 @@ fun ClipboardSection(state: ClipboardSettingsState, onEvent: (SettingsEvent) -> 
                 TextButton(onClick = { onEvent(SettingsEvent.ResumeCapture) }) { Text(Strings.RESUME) }
             }
         }
-        ToggleRow(Strings.CAPTURE_CLIPBOARD, Strings.CAPTURE_CLIPBOARD_HELP) {
-            Switch(checked = state.captureEnabled, onCheckedChange = { onEvent(SettingsEvent.CaptureClipboardChanged(it)) })
-        }
-        ToggleRow(Strings.AUTO_COPY, Strings.AUTO_COPY_HELP) {
-            Switch(checked = state.autoCopyEnabled, onCheckedChange = { onEvent(SettingsEvent.AutoCopyChanged(it)) })
-        }
+        SwitchRow(Strings.CAPTURE_CLIPBOARD, Strings.CAPTURE_CLIPBOARD_HELP, state.captureEnabled, { onEvent(SettingsEvent.CaptureClipboardChanged(it)) })
+        SwitchRow(Strings.AUTO_COPY, Strings.AUTO_COPY_HELP, state.autoCopyEnabled, { onEvent(SettingsEvent.AutoCopyChanged(it)) })
     }
 }
 

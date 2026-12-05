@@ -37,6 +37,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -133,7 +134,7 @@ private fun DiscoveredLaptops(servers: List<DiscoveredServer>, onEvent: (Pairing
                 headlineContent = { Text(server.name) },
                 supportingContent = { Text(Strings.hostAndPort(server.host, server.port)) },
                 leadingContent = { Icon(LinqIcons.Laptop, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth().clickable { onEvent(PairingUiEvent.UseDiscovered(server)) },
+                modifier = Modifier.fillMaxWidth().clickable(onClickLabel = Strings.USE_THIS_LAPTOP, role = Role.Button) { onEvent(PairingUiEvent.UseDiscovered(server)) },
             )
         }
     }

@@ -11,6 +11,9 @@ sealed interface SaveResult {
     /** Android 7 to 9: the storage permission was refused. */
     data object PermissionDenied : SaveResult
 
+    /** Desktop: the operating system refused to write in the chosen folder. */
+    data object AccessDenied : SaveResult
+
     /** The target has less free space than the file plus a 50 MB margin. */
     data object NoSpace : SaveResult
 

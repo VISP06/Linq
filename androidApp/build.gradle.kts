@@ -31,7 +31,7 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
-        versionName = "1.0"
+        versionName = providers.gradleProperty("linq.version").get()
     }
     packaging {
         resources {
@@ -40,11 +40,14 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Debug-signed for now so the release APK installs on the emulator; a real keystore comes with publishing.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -53,5 +56,31 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+}
+
+// Release smoke check of the R8 rules: the classes that are only reached by reflection or JNI must survive
+// minification under their own names. Runs after R8: .\gradlew.bat :androidApp:verifyReleaseKeepRules
+val verifyReleaseKeepRules by tasks.registering {
+    group = "verification"
+    description = "Checks that R8 kept the serializers, the Room database and the SQLite JNI classes."
+    dependsOn("minifyReleaseWithR8", "mergeReleaseComposeMapping")
+    val mapping = layout.buildDirectory.file("outputs/mapping/release/mapping.txt")
+    inputs.file(mapping)
+    doLast {
+        val text = mapping.get().asFile.readText()
+        val required = listOf(
+            "com.vishruth.linq.net.ItemDto\$\$serializer",
+            "com.vishruth.linq.net.HealthResponse\$\$serializer",
+            "com.vishruth.linq.net.PairResponse\$\$serializer",
+            "com.vishruth.linq.net.ErrorResponse\$\$serializer",
+            "com.vishruth.linq.data.LinqDatabase_Impl",
+            "androidx.sqlite.driver.bundled.BundledSQLiteDriverKt",
+        )
+        val missing = required.filterNot { name ->
+            Regex("^${Regex.escape(name)} -> ${Regex.escape(name)}:", RegexOption.MULTILINE).containsMatchIn(text)
+        }
+        check(missing.isEmpty()) { "R8 removed or renamed classes the app needs at runtime: $missing" }
+        logger.lifecycle("R8 keep rules OK (${required.size} classes checked)")
     }
 }

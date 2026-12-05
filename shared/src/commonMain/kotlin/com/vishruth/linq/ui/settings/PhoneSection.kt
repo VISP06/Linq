@@ -13,7 +13,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,8 +23,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.model.ConnectionState
-import com.vishruth.linq.net.ConnectionError
 import com.vishruth.linq.ui.Strings
+import com.vishruth.linq.ui.text
 import com.vishruth.linq.ui.icons.LinqIcons
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.theme.Spacing
@@ -86,12 +85,8 @@ fun PhoneSection(state: PhoneSettingsState, onEvent: (SettingsEvent) -> Unit, mo
             }
         }
 
-        SettingRow(title = Strings.START_ON_BOOT, help = Strings.START_ON_BOOT_HELP) {
-            Switch(
-                checked = state.startOnBoot,
-                onCheckedChange = { onEvent(SettingsEvent.StartOnBootChanged(it)) },
-            )
-        }
+        SwitchRow(Strings.START_ON_BOOT, Strings.START_ON_BOOT_HELP, state.startOnBoot, { onEvent(SettingsEvent.StartOnBootChanged(it)) })
+
 
         SettingRow(title = Strings.BATTERY_OPTIMIZATION, help = Strings.BATTERY_OPTIMIZATION_HELP) {
             TextButton(onClick = { onEvent(SettingsEvent.OpenBatterySettings) }) { Text(Strings.OPEN_SETTINGS) }
@@ -161,11 +156,4 @@ private fun PhoneSectionPreview() {
             onEvent = {},
         )
     }
-}
-
-private fun ConnectionError.text(): String = when (this) {
-    ConnectionError.HOST_UNREACHABLE -> Strings.ERROR_HOST_UNREACHABLE
-    ConnectionError.WRONG_SERVER -> Strings.ERROR_WRONG_SERVER
-    ConnectionError.NETWORK_LOST -> Strings.ERROR_NETWORK_LOST
-    ConnectionError.NOT_PAIRED -> Strings.ERROR_NOT_PAIRED
 }

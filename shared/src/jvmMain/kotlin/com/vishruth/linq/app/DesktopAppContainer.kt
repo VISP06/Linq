@@ -3,6 +3,7 @@ package com.vishruth.linq.app
 import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
+import com.vishruth.linq.core.Logger
 import com.vishruth.linq.core.DebugClock
 import com.vishruth.linq.core.DefaultAppDispatchers
 import com.vishruth.linq.core.SystemClock
@@ -61,7 +62,7 @@ object DesktopAppContainer {
     private const val RESUME_HEALTH_TIMEOUT_MILLIS = 2_000L
     private const val LOOPBACK = "127.0.0.1"
 
-    fun create(debugTools: Boolean): DesktopAppGraph {
+    fun create(debugTools: Boolean, logger: Logger = ConsoleLogger): DesktopAppGraph {
         val dispatchers = DefaultAppDispatchers
         val debugClock = if (debugTools) DebugClock(SystemClock) else null
         val clock: Clock = debugClock ?: SystemClock
@@ -73,7 +74,7 @@ object DesktopAppContainer {
         val repository = RoomItemRepository(database.itemDao(), fileStore, clock, assignsSeq = true)
         val devices = RoomPairedDeviceRepository(database.pairedDeviceDao())
 
-        val pairingManager = PairingManager(clock, devices, ConsoleLogger)
+        val pairingManager = PairingManager(clock, devices, logger)
         val connectedPhones = ConnectedPhones()
         val phoneItems = PhoneItemEvents()
         val dependencies = ServerDependencies(
@@ -85,10 +86,10 @@ object DesktopAppContainer {
             connectedPhones = connectedPhones,
             phoneItems = phoneItems,
             clock = clock,
-            logger = ConsoleLogger,
+            logger = logger,
             serverId = { settings.serverId.first() },
         )
-        val server = ServerController(settings, dependencies, ConsoleLogger)
+        val server = ServerController(settings, dependencies, logger)
 
         val ownWrites = OwnWriteRegistry(clock)
         val windowsClipboard = WindowsPrivateClipboardDetector()
@@ -103,7 +104,7 @@ object DesktopAppContainer {
             clock = clock,
             scope = scope,
             readDispatcher = dispatchers.io,
-            logger = ConsoleLogger,
+            logger = logger,
         )
         val applier = IncomingClipboardApplier(
             incoming = phoneItems.incomingFromPhone,
@@ -114,7 +115,7 @@ object DesktopAppContainer {
             clock = clock,
             scope = scope,
             writeDispatcher = dispatchers.io,
-            logger = ConsoleLogger,
+            logger = logger,
         )
         val window = DesktopWindowRef()
         val transfers = TransferTracker(clock)
@@ -125,12 +126,12 @@ object DesktopAppContainer {
             clock = clock,
             scope = scope,
             ioDispatcher = dispatchers.io,
-            logger = ConsoleLogger,
+            logger = logger,
             picker = AwtOpenFilesDialog { window.frame },
             paste = AwtPasteSource(),
             alreadyCaptured = watcher::hasCapturedImage,
         )
-        val opener = DesktopFileOpener(fileStore, DesktopFileOpener.defaultOpenRoot(), dispatchers.io, ConsoleLogger)
+        val opener = DesktopFileOpener(fileStore, DesktopFileOpener.defaultOpenRoot(), dispatchers.io, logger)
         val addressMonitor = AddressMonitor(scope, dispatchers.io)
         val advertiser = MdnsAdvertiser(
             enabled = settings.discoverable,
@@ -141,7 +142,7 @@ object DesktopAppContainer {
             registrar = JmdnsRegistrar(),
             scope = scope,
             dispatcher = dispatchers.io,
-            logger = ConsoleLogger,
+            logger = logger,
         )
         val resumeDetector = SystemResumeDetector(clock, { System.nanoTime() / NANOS_PER_MILLI }, scope)
         val healthClient = linqHttpClient()
@@ -159,9 +160,9 @@ object DesktopAppContainer {
             },
             rebaselineClipboard = watcher::retakeBaseline,
             scope = scope,
-            logger = ConsoleLogger,
+            logger = logger,
         )
-        val cleanup = CleanupService(repository, fileStore, clock, scope, ConsoleLogger)
+        val cleanup = CleanupService(repository, fileStore, clock, scope, logger)
         val container = AppContainer(
             database = database,
             fileStore = fileStore,
@@ -181,7 +182,7 @@ object DesktopAppContainer {
             ),
             clipboardCapture = watcher,
             imageClipboard = DesktopImageClipboard(fileStore, awtClipboard, ownWrites, dispatchers.io),
-            fileSaver = DesktopFileSaver(fileStore, AwtSaveDialog({ window.frame }), dispatchers.io, ConsoleLogger),
+            fileSaver = DesktopFileSaver(fileStore, AwtSaveDialog({ window.frame }), dispatchers.io, logger),
             fileOpener = opener,
             fileImporter = importer,
             transfers = transfers,
@@ -191,14 +192,14 @@ object DesktopAppContainer {
                 StartupShortcutAutostart.packagedExecutable(),
                 PowerShellShortcutWriter(),
                 dispatchers.io,
-                ConsoleLogger,
+                logger,
             ),
             debugClock = debugClock,
             cleanup = cleanup,
             databaseBytes = { databaseFilesSize(dataDir) },
             services = listOf(
                 SeqBackfillService(repository),
-                UnfinishedImportCleanup(repository, ConsoleLogger),
+                UnfinishedImportCleanup(repository, logger),
                 cleanup,
                 opener,
                 server,

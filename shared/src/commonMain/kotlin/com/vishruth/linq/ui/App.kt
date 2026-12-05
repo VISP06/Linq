@@ -1,6 +1,5 @@
 package com.vishruth.linq.ui
 
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -8,14 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -42,10 +35,11 @@ import kotlinx.coroutines.flow.merge
 
 /**
  * Root composable shared by Android and desktop. Each emission of [todayRequests] returns to the Today screen
- * (the phone uses it when a notification is tapped).
+ * (the phone uses it when a notification is tapped). Each emission of [backRequests] leaves History or Settings
+ * (the desktop window sends one for every Esc, wherever the keyboard focus is).
  */
 @Composable
-fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow()) {
+fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow(), backRequests: Flow<Unit> = emptyFlow()) {
     LinqTheme {
         val appViewModel = viewModel { AppViewModel(container.role, container.phonePairing?.pairingState) }
         val todayViewModel = viewModel(key = Feed.TODAY.name) { feedViewModel(container, Feed.TODAY) }
@@ -104,25 +98,11 @@ fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow()) {
         val canGoBack = screen == Screen.History || screen == Screen.Settings
         SystemBackHandler(enabled = canGoBack) { appViewModel.back() }
 
-        val focusRequester = remember { FocusRequester() }
-        LaunchedEffect(screen) {
-            if (canGoBack) focusRequester.requestFocus()
+        val currentCanGoBack by rememberUpdatedState(canGoBack)
+        LaunchedEffect(backRequests) {
+            backRequests.collect { if (currentCanGoBack) appViewModel.back() }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .onPreviewKeyEvent { event ->
-                    val isEscape = event.key == Key.Escape && event.type == KeyEventType.KeyDown
-                    if (isEscape && canGoBack) {
-                        appViewModel.back()
-                        true
-                    } else {
-                        false
-                    }
-                }
-                .focusRequester(focusRequester)
-                .focusable(),
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             when (screen) {
                 Screen.Starting -> Surface(modifier = Modifier.fillMaxSize()) {}
                 Screen.Pairing -> PairingRoute(container, appViewModel)
@@ -206,4 +186,6 @@ private fun feedViewModel(container: AppContainer, feed: Feed) = TodayViewModel(
     fileImporter = container.fileImporter,
     feed = feed,
     shiftClock = container.debugClock?.let { container::shiftDebugClock },
+    connectionError = container.reconnect?.lastError.takeIf { feed == Feed.TODAY },
+    findLaptop = container.reconnect?.let { reconnect -> reconnect::findLaptopNow },
 )

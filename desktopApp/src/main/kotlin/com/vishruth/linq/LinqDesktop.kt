@@ -29,7 +29,9 @@ import com.vishruth.linq.ui.App
 import com.vishruth.linq.ui.FileDropArea
 import com.vishruth.linq.ui.Strings
 import java.awt.Dimension
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 private const val MIN_WINDOW_WIDTH = 420
 private const val MIN_WINDOW_HEIGHT = 600
@@ -56,6 +58,7 @@ fun ApplicationScope.LinqDesktop(
     val windowState = rememberWindowState(size = DEFAULT_WINDOW_SIZE)
     val captureState by capture.state.collectAsState()
     val connection by container.connection.state.collectAsState()
+    val backRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST) }
 
     val show: () -> Unit = {
         windowVisible = true
@@ -66,7 +69,7 @@ fun ApplicationScope.LinqDesktop(
 
     if (trayAvailable) {
         Tray(
-            icon = remember { linqTrayIcon() },
+            icon = remember { AppIcons.tray() },
             tooltip = Strings.trayTooltip(trayStatus(connection, captureState)),
             onAction = show,
             menu = {
@@ -87,8 +90,12 @@ fun ApplicationScope.LinqDesktop(
         visible = windowVisible,
         state = windowState,
         title = Strings.APP_NAME,
+        icon = remember { AppIcons.window() },
         onPreviewKeyEvent = { event ->
-            val isPaste = event.type == KeyEventType.KeyDown && event.key == Key.V && event.isCtrlPressed && !event.isAltPressed
+            val keyDown = event.type == KeyEventType.KeyDown
+            // Esc goes back from History/Settings wherever the focus is; it is not consumed, so an open dialog closes too.
+            if (keyDown && event.key == Key.Escape) backRequests.tryEmit(Unit)
+            val isPaste = keyDown && event.key == Key.V && event.isCtrlPressed && !event.isAltPressed
             isPaste && graph.importer.pasteFromClipboard()
         },
     ) {
@@ -102,7 +109,7 @@ fun ApplicationScope.LinqDesktop(
                 window.requestFocus()
             }
         }
-        FileDropArea(onFilesDropped = graph.importer::importPaths) { App(container) }
+        FileDropArea(onFilesDropped = graph.importer::importPaths) { App(container, backRequests = backRequests) }
     }
 }
 

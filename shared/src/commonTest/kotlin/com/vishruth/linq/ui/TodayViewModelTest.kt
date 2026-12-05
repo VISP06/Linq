@@ -14,6 +14,7 @@ import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.model.SyncStatus
+import com.vishruth.linq.net.ConnectionError
 import com.vishruth.linq.net.client.TransferDirection
 import com.vishruth.linq.net.client.TransferProgress
 import com.vishruth.linq.net.client.TransferTracker
@@ -47,6 +48,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -105,6 +107,8 @@ class TodayViewModelTest {
         fileImporter: FileImporter? = null,
         feed: Feed = Feed.TODAY,
         shiftClock: (() -> Unit)? = null,
+        connectionError: StateFlow<ConnectionError?>? = null,
+        findLaptop: (() -> Unit)? = null,
     ) = TodayViewModel(
         repository = repository,
         clipboard = clipboard,
@@ -124,6 +128,8 @@ class TodayViewModelTest {
         feed = feed,
         zoneId = { "UTC" },
         shiftClock = shiftClock,
+        connectionError = connectionError,
+        findLaptop = findLaptop,
         newId = { "id-${ids++}" },
     )
 
@@ -721,5 +727,33 @@ class TodayViewModelTest {
         assertFalse(plain.uiState.value.canShiftClock)
         plain.onEvent(TodayEvent.ShiftClock)
         assertEquals(1, shifts)
+    }
+
+    @Test
+    fun aDeniedFolderIsReportedWhenSaving() = runTest {
+        val vm = viewModel(fileSaver = { SaveResult.AccessDenied })
+        vm.onEvent(TodayEvent.Save(fileItem("f", "a.pdf")))
+        assertEquals(Strings.SAVE_ACCESS_DENIED, vm.uiState.value.message?.text())
+    }
+
+    @Test
+    fun theConnectionProblemShowsOnlyWhileDisconnectedAndCanSearchAgain() = runTest {
+        val error = MutableStateFlow<ConnectionError?>(ConnectionError.HOST_UNREACHABLE)
+        var searches = 0
+        val vm = viewModel(source = DeviceSource.PHONE, connectionError = error, findLaptop = { searches++ })
+        assertEquals(ConnectionError.HOST_UNREACHABLE, vm.uiState.value.visibleConnectionError)
+        assertTrue(vm.uiState.value.canFindLaptop)
+        vm.onEvent(TodayEvent.FindLaptop)
+        assertEquals(1, searches)
+
+        connection.value = ConnectionState.CONNECTED
+        assertNull(vm.uiState.value.visibleConnectionError)
+        connection.value = ConnectionState.OFFLINE
+        error.value = null
+        assertNull(vm.uiState.value.visibleConnectionError)
+
+        val desktop = viewModel()
+        assertNull(desktop.uiState.value.visibleConnectionError)
+        assertFalse(desktop.uiState.value.canFindLaptop)
     }
 }

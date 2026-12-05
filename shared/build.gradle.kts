@@ -73,7 +73,6 @@ kotlin {
             implementation(libs.ktor.server.contentNegotiation)
             implementation(libs.jmdns)
             implementation(libs.jna)
-            implementation(libs.zxing.core)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -103,4 +102,5 @@ dependencies {
 // Opt-in tests that need real multicast on this machine: `.\gradlew.bat :shared:jvmTest -Plinq.mdns.tests=true`.
 tasks.withType<Test>().configureEach {
     systemProperty("linq.mdns.tests", providers.gradleProperty("linq.mdns.tests").getOrElse("false"))
+    systemProperty("linq.version", providers.gradleProperty("linq.version").get())
 }

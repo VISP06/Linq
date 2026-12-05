@@ -13,9 +13,7 @@
 - [x] M9 Files/PDFs (2026-12-05)
 - [x] M10 mDNS discovery + resilience (2026-12-05)
 - [x] M11 History + rollover + cleanup, with M12 autostart and settings merged in (2026-12-05)
-- [x] M12 Autostart, settings (merged into M11; QR pairing skipped at the user's request)
-- [ ] M13 Hardening
-- [ ] M14 Packaging/release
+- [x] M12 Hardening, accessibility, Android release and Windows packaging (the old M13 and M14, merged at the user's request) (2026-12-06). The old M12 (autostart, settings) was done in M11; QR pairing was skipped.
 
 ## Verified commands
 ```powershell
@@ -24,13 +22,22 @@
 .\gradlew.bat :desktopApp:build
 .\gradlew.bat :androidApp:assembleDebug
 ```
-All four pass at the end of M0 to M10 with no compiler warnings. At the end of M7: 321 JVM tests and 141 Android host tests pass. At the end of M8: 394 JVM tests and 165 Android host tests pass. At the end of M9: 441 JVM tests and 179 Android host tests pass. At the end of M10: 482 JVM tests (1 opt-in test skipped) and 202 Android host tests pass. At the end of M11: 515 JVM tests (1 opt-in test skipped) and 217 Android host tests pass.
+All four pass at the end of M0 to M10 with no compiler warnings. At the end of M7: 321 JVM tests and 141 Android host tests pass. At the end of M8: 394 JVM tests and 165 Android host tests pass. At the end of M9: 441 JVM tests and 179 Android host tests pass. At the end of M10: 482 JVM tests (1 opt-in test skipped) and 202 Android host tests pass. At the end of M11: 515 JVM tests (1 opt-in test skipped) and 217 Android host tests pass. At the end of M12: 525 JVM tests (1 opt-in test skipped) and 219 Android host tests pass.
 
 Opt-in real-multicast test (M10): `.\gradlew.bat :shared:jvmTest --tests *JmdnsLoopbackTest -Plinq.mdns.tests=true`.
 
 Desktop run with arguments: `.\gradlew.bat :desktopApp:run --args="--minimized"`.
 
-Android lint (run in M6, M8, M9, M10 and M11): `.\gradlew.bat :androidApp:lintDebug`. No errors. Remaining warnings: `InsecureBaseConfiguration` (intentional cleartext, see M4), `DataExtractionRules` hint for pre-12 `fullBackupContent` (moot: `allowBackup="false"`), template launcher icon (`MonochromeLauncherIcon`, `ObsoleteSdkInt` for `drawable-v24`, M14) and newer-version notices.
+Android lint (run in M6, M8 to M12): `.\gradlew.bat :androidApp:lintDebug`. No errors. Remaining warnings: `InsecureBaseConfiguration` (intentional cleartext, see M4), `DataExtractionRules` hint for pre-12 `fullBackupContent` (moot: `allowBackup="false"`) and newer-version notices. The template launcher icon warnings are gone since M12.
+
+Release and packaging (M12, all pass):
+```powershell
+.\gradlew.bat :androidApp:assembleRelease          # minified, debug-signed APK
+.\gradlew.bat :androidApp:verifyReleaseKeepRules   # R8 kept the serializers, Room's database, the SQLite JNI classes
+.\gradlew.bat :desktopApp:packageReleaseExe        # desktopApp\build\compose\binaries\main-release\exe\Linq-1.0.0.exe
+.\gradlew.bat :desktopApp:packageReleaseMsi        # ...\msi\Linq-1.0.0.msi
+.\gradlew.bat :desktopApp:createReleaseDistributable
+```
 
 Merged Android manifest (checked after `:androidApp:assembleDebug`): `androidApp\build\intermediates\merged_manifest\debug\processDebugMainManifest\AndroidManifest.xml`.
 
@@ -225,6 +232,18 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
 - M11: A folder is "owned" while a row has a `localPath` in it or is a live MISSING file (bytes on the way). The 1-day age guard keeps a file that is being written right now safe from the sweep.
 - M11: "Start with Windows" is a `Linq.lnk` shortcut in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup` that runs the installed exe with `--minimized`, written by `WScript.Shell` through a hidden PowerShell (paths passed in environment variables, no string pasting). Chosen over an `HKCU\...\Run` value because it is visible to the user and removable from Explorer. The exe path comes from jpackage's `jpackage.app-path` system property; under Gradle/IDE there is none, so the switch is disabled with an explanation. The shortcut itself is the state (the unused `SettingsStore.startWithWindows` key from M0 stays unused). All of it is behind the `Autostart` interface and `ShortcutWriter`, and tests use a temp folder and a fake writer.
 - M11: Settings "Storage" (both platforms): database files (`linq.db*`) plus stored files, and "Clear all items" with a confirmation dialog. Clear all deletes every row (tombstones too) and every stored file on this device only; nothing is sent to the other device.
+- M12: Scope: the user merged the old M13 (hardening) and M14 (packaging) into M12. The PRD M13/M14 sections carry a note.
+- M12: Desktop log file: `RotatingFileLogger` (jvmMain, no new dependency) writes `%APPDATA%\Linq\logs\linq.log` and rolls to `linq.1.log` ... `linq.4.log` at 1 MB (5 files at most). Main wires `CompositeLogger(ConsoleLogger, file)` through `DesktopAppContainer.create(logger)` and logs uncaught exceptions. Throwables go to the file as class name plus stack frames only, never their message (exception messages can quote request bodies), and line breaks are flattened. Rejected: java.util.logging's FileHandler (lock files, its own formatting) and a logging library (not needed).
+- M12: Error messages: the phone's Today screen shows a banner with the reconnect reason (laptop not at the saved address, wrong server, no network) and "Find my laptop again" while not connected; before, it was only in Settings. A desktop save into a folder Windows refuses (`AccessDeniedException`, now raised because the temp file is opened with NIO) shows "Windows did not allow saving in that folder. Pick another folder." instead of the generic failure. The other cases (not paired, too large, storage full, Android permissions) already had their own text; checked in docs/QA.md.
+- M12: Retry: works for text, links, images and files (the phone's FAILED items; the desktop never uploads). A new end-to-end test fails an image and a file with `insufficient_storage` on the laptop, frees space, retries and gets both through. The test exposed a real race: the file pusher worked on a conflated snapshot, so a file that had just failed could be uploaded again from the stale list (and its failure reason flickered). `pushFiles` now re-reads each item and skips it unless it is still PENDING.
+- M12: Debug tools in release: Android uses `FLAG_DEBUGGABLE` (false in release); the desktop uses the `linq.debug` system property, which only the Gradle `run` task sets. The packaged `Linq.cfg` was checked: it has no `linq.debug`. Without it there is no debug menu, no sample data and no debug clock.
+- M12: Accessibility: every icon button already had a content description. Settings switches are now `SwitchRow`s (the whole row is one `toggleable` with Role.Switch and a 48 dp minimum height), so TalkBack reads title and state and a tap anywhere toggles. The connection chip is one node "Connection: <state>" with a polite live region (the banner too). Thumbnails and discovered laptops have click labels. Material 3 buttons, chips and switches already enforce 48 dp touch targets. Desktop keyboard: Tab now leaves the multi-line input (it used to type a tab and trap focus), Enter/Space activate focused controls (Compose default), and Esc is handled at window level so it leaves History/Settings wherever the focus is (fixes the M2 known issue; the old focus trick on a focusable Box is gone).
+- M12: Version: `linq.version=1.0.0` in gradle.properties feeds the desktop installer and the Android `versionName`; `Constants.APP_VERSION` (used by `/health`) is 1.0.0 too and `AppVersionTest` fails if they differ (the Test task passes the property). Rejected: generating a Kotlin source file from Gradle (more build logic for one string).
+- M12: Android release: R8 with resource shrinking, `proguard-rules.pro` with rules for the protocol serializers, Room's generated database, the bundled SQLite JNI classes and `-dontwarn` for Ktor's optional slf4j/management references. Signed with the debug key (as allowed) so it installs over the debug build. `verifyReleaseKeepRules` checks `mapping.txt` that the classes reached by reflection or JNI kept their names; the full runtime check is a manual step in docs/QA.md (no device or instrumented tests). The APK is about 7 MB.
+- M12: Removed the unused ZXing (jvmMain) and play-services-code-scanner (catalog) dependencies, since QR pairing was dropped.
+- M12: Icons: one design (blue rounded square, white "L"). `tools/generate-icons.ps1` (System.Drawing only) writes the Android legacy PNGs, `desktopApp/icons/linq.ico` (16 to 256 px) and the tray (32 px) and window (256 px) PNGs. The Android adaptive icon is a vector with a monochrome layer; the template `drawable-v24` foreground is gone. The code-drawn tray placeholder (`TrayIcon.kt`) is replaced by `AppIcons`.
+- M12: Windows packaging: Exe and Msi only, package name "Linq" (so the exe is `Linq.exe` and jpackage sets `jpackage.app-path`, which enables "Start with Windows"), per-user install (no admin), Start menu and desktop shortcuts, fixed upgrade UUID. The runtime image has only the modules from `suggestRuntimeModules` plus the reflective ones (java.naming, java.logging, java.sql, jdk.charsets, jdk.crypto.ec). Desktop ProGuard is off for the release build: Ktor, Room, JmDNS and JNA use reflection, service loading and JNI, and shrinking would need a second, untestable rule set for a small size gain. WiX 3.11 is downloaded by the Compose plugin into `build\wix311` (internet once).
+- M12: Packaged smoke check: Windows Application Control on this machine blocks the unsigned `Linq.exe` ("An Application Control policy has blocked this file"), and changing that policy is off limits. So the app jars were run on the same JDK 21 with `--limit-modules` set to exactly the packaged runtime's module list, the packaged resources and `jpackage.app-path`: `/health` answered version 1.0.0, the server and mDNS started, and the log file was written. Then the process was killed.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -362,22 +381,28 @@ M10 (emulator unless marked; the emulator cannot see mDNS, so it relies on the s
 Use a debug build (`.\gradlew.bat :desktopApp:run` on the desktop, the debug APK on the emulator).
 1. History grouping: add a note "A". Open the overflow menu (three dots) and choose "Shift clock +1 day". Within about 10 s Today is empty and History shows "A" under "Yesterday". Add a note "B", then shift once more: History shows "B" under "Yesterday" and "A" under a date header such as "Dec 4". Cards in History have the same actions as Today (Copy, Open, Save, Delete with Undo). Restarting the app resets the shift.
 2. 7-day cleanup: each shift also runs the cleanup at once. Shift until "A" is more than 7 days old (8 shifts in total): "A" disappears from History, and for a file or image item its folder under `%APPDATA%\Linq\files\` (desktop) or `files/linq/` (emulator, Device Explorer) is gone. The other device keeps its copy.
-3. Start with Windows (desktop): under `.\gradlew.bat :desktopApp:run` the switch in Settings is disabled and says it is only available in the installed app. In an installed build (M14 packaging, or `.\gradlew.bat :desktopApp:runDistributable` then run `desktopApp\build\compose\binaries\main\app\Linq\Linq.exe`), turn it on: `Linq.lnk` appears in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup` (press Win+R, type `shell:startup`). Its target is `Linq.exe` with `--minimized`. Sign out and in: Linq starts in the tray. Turn it off: the shortcut is gone.
+3. Start with Windows (desktop): under `.\gradlew.bat :desktopApp:run` the switch in Settings is disabled and says it is only available in the installed app. In the installed app (the M12 installer `Linq-1.0.0.exe`), turn it on: `Linq.lnk` appears in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup` (press Win+R, type `shell:startup`). Its target is `Linq.exe` with `--minimized`. Sign out and in: Linq starts in the tray. Turn it off: the shortcut is gone.
 4. Clear all (both platforms): Settings > Storage shows the space used. Tap "Clear all items", cancel once (nothing happens), then confirm: Today and History are empty, "All items cleared" shows, and the storage line drops to about the database size. The other device still has its items.
+### M12
+The complete, deduplicated checklist for all milestones is now `docs/QA.md`; its "M12" section covers this milestone:
+1. Build and run the installer `Linq-1.0.0.exe` (per user, no admin). If Windows Application Control blocks it as it does on this machine, see README "Troubleshooting". In the installed app: no debug menu, Firewall asks about "Linq", "Start with Windows" works (M11 check 3).
+2. Install the release APK over the debug one (`adb install -r androidApp\build\outputs\apk\release\androidApp-release.apk`), check the "L" launcher icon, then pair and send text, a link, an image and a PDF both ways (the R8 smoke test).
+3. Open `%APPDATA%\Linq\logs\linq.log`: events only, no texts, PINs or tokens.
+4. Desktop keyboard: Tab through the window, Esc from History/Settings with focus anywhere. Android TalkBack: icon buttons, the chip and the Settings switches are announced.
 ## Known issues
-- M0: `desktopApp` `targetFormats` still lists Dmg/Msi/Deb from the template. Trim to Windows formats in M14.
+- M0 (resolved in M12): `targetFormats` is now Exe and Msi only.
 - M1: Android createThumbnail and AndroidData are not covered by automated tests (no instrumented tests yet). First real use is in M2/M8.
 - M1 (resolved in M11): Stale files in <root>/.tmp after a crash are now removed by the cleanup run once they are older than 1 day.
 - M1: Path validation is lexical (no symlink resolution). Symlinks cannot be created through the app, so this is accepted. Revisit in M13.
 - M2: I could not look at the UI. The only runtime check was a 60 s desktop start with no exception. Visual details (spacing, hand-drawn icon shapes, `TextOverflow.MiddleEllipsis`, IME insets on Android) need the manual checks above. Report anything that looks off.
 - M2 (updated in M3): If the process is killed inside the 5 s undo window, the item is simply not deleted (the delete only happens after the window). No orphan files are left by undo any more.
-- M2: Escape on desktop works while the History/Settings screen has keyboard focus (focus is requested when the screen opens). Clicking on a non-focusable area may drop focus until the next Tab or click on the back button.
+- M2 (resolved in M12): Esc is handled by the window, so it leaves History/Settings wherever the keyboard focus is.
 - M2: `ThumbnailLoader` keeps 64 decoded thumbnails in memory and regenerates them from the file otherwise. Thumbnails are not written to disk (M8 may add that).
 - M2: The connection chip is static ("Offline"). Real state arrives in M4/M5. The `ConnectionState` enum (`CONNECTED`, `SEARCHING`, `OFFLINE`, `QUEUED`) is ready.
 - M2: Running the desktop app creates `%APPDATA%\Linq` (the app's data directory) on the dev machine.
 - M3: Pairing state (PIN, failed-attempt counter, lockout) is in memory. Restarting the desktop app clears a lockout. Acceptable for a LAN app; revisit in M13 if needed.
 - M3: The `/pair` rate limiter and the `lastSeenAt` throttle are in memory and per process, same as above.
-- M3: The server reports its version from `Constants.APP_VERSION` ("0.1.0"), not from Gradle. Wire it up in M14.
+- M3 (resolved in M12): the version is `linq.version` in gradle.properties; `Constants.APP_VERSION` is checked against it by a test.
 - M3: Tokens are compared against every stored hash (linear scan). Fine for one or a few phones (PRD non-goal: multiple phones).
 - M3: Address detection uses name/description hints to skip VPN/VM adapters. An unusual adapter name could slip through or a real adapter could be hidden. The emulator hint is always shown.
 - M4: I could not run the Android app. Everything Android-specific (OkHttp engine, cleartext config, emulator detection, IME/rotation behaviour, `LifecycleResumeEffect` wiring) is only compile-checked and must be confirmed with the manual checks above.
@@ -400,7 +425,7 @@ Use a debug build (`.\gradlew.bat :desktopApp:run` on the desktop, the debug APK
 - M7: Private clipboard detection is best effort (see README); it is not tested against real password managers. Content from tools that do not set the Windows formats is captured unless capture is paused or off.
 - M7: Auto-copy compares the phone's `createdAt` with the laptop clock. If the two clocks differ by more than 2 minutes, fresh items may not be copied (or old ones may be). Emulators normally use the host clock.
 - M7: Windows may focus-steal-protect: "Open" and a second launch call `toFront()`/`requestFocus()`, but Windows can still show the window behind the active one or only flash its taskbar button.
-- M7: The tray icon is a placeholder drawn in code (M14 adds the real icon).
+- M7 (resolved in M12): the tray and window use the real Linq icon.
 - M8: Android image features (share import, FileProvider copy, MediaStore and legacy save, storage permission prompt, Copy image notification action) are only compile- and lint-checked by the agent; the pure parts (share parsing, import, naming, notification planning) are unit tested. Please run the M8 manual checks.
 - M8 (resolved in M9): HEIC/HEIF photos (default on some phones) are not a supported image format and show "This image format is not supported" when shared. They are now sent as FILE items.
 - M8: The Android "Saved to Pictures/Linq" text is the same on all API levels; on API 24 to 28 a name clash gets " (1)" appended, on 29+ MediaStore picks the unique name itself.
@@ -424,3 +449,9 @@ Use a debug build (`.\gradlew.bat :desktopApp:run` on the desktop, the debug APK
 - M11: Clear all is local only. Items cleared here can come back on the phone only if the laptop sends them again, which it does not for items it already sent (the phone's cursor is past them).
 - M11: Android cleanup, storage size and Clear all are only compile- and lint-checked on Android; the shared logic is unit tested on the JVM and the Android host.
 - M11: Once during verification the Gradle test worker dropped its connection (MessageIOException: Connection reset by peer) after 327 JVM tests, with no failing test and no JVM crash log. Two reruns (one with --rerun-tasks) passed fully. Rerun if it happens again.
+- M12: The installer is not code-signed. On this machine Windows Application Control blocks the unsigned `Linq.exe` and installer, so the installed app was not run by the agent (see the packaged smoke check in Decisions). SmartScreen on other PCs shows "Windows protected your PC" (More info > Run anyway). Signing needs a certificate.
+- M12: The release APK was built and its R8 output checked (`verifyReleaseKeepRules`), but not run on the emulator by the agent. Please do M12 check 2; a missing keep rule would show as a crash or a sync that never completes.
+- M12: Esc in History or Settings while a dialog (image preview, Clear all, Unpair) is open closes the dialog and also leaves the screen.
+- M12: Android logs still go to logcat only (`System.out`); there is no log file on the phone (not required).
+- M12: The Ktor server prints "SLF4J: No SLF4J providers were found" at start. Harmless: Ktor's own logging is off; Linq logs through its own logger.
+- M12: The template's `compose.uiTooling` dependency is in `androidMain` and ends up in the release APK (R8 strips most of it). Left as set up by the template.

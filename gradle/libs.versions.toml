@@ -24,8 +24,6 @@ ksp = "2.3.15"
 ktor = "3.6.2"
 kotlinx-io = "0.9.3"
 kotlinx-serialization = "1.13.0"
-play-services-code-scanner = "16.1.0"
-zxing = "3.5.4"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -72,8 +70,6 @@ ktor-server-contentNegotiation = { module = "io.ktor:ktor-server-content-negotia
 ktor-server-testHost = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
 jmdns = { module = "org.jmdns:jmdns", version.ref = "jmdns" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
-zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
-play-services-codeScanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "play-services-code-scanner" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

@@ -9,6 +9,7 @@ import com.vishruth.linq.data.usableSpaceBytes
 import com.vishruth.linq.model.Item
 import java.io.File
 import java.io.IOException
+import java.nio.file.AccessDeniedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.CoroutineDispatcher
@@ -38,22 +39,24 @@ class DesktopFileSaver(
         val source = (fileStore.open(path) as? AppResult.Success)?.value ?: return@withContext SaveResult.Failed
         val temp = File(folder, ".${target.name}.linq-part")
         try {
-            source.use { input -> temp.outputStream().use { output -> input.asInputStream().copyTo(output) } }
+            source.use { input -> Files.newOutputStream(temp.toPath()).use { output -> input.asInputStream().copyTo(output) } }
             Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
             val marked = markDownloaded(target)
             logger.info(TAG, "Saved item id=${item.id}, zone mark ${if (marked) "written" else "not written"}")
             SaveResult.Saved(folder.path, target.name)
+        } catch (e: AccessDeniedException) {
+            failed(item, temp, e, SaveResult.AccessDenied)
         } catch (e: IOException) {
             failed(item, temp, e)
         } catch (e: SecurityException) {
-            failed(item, temp, e)
+            failed(item, temp, e, SaveResult.AccessDenied)
         }
     }
 
-    private fun failed(item: Item, temp: File, error: Exception): SaveResult {
+    private fun failed(item: Item, temp: File, error: Exception, result: SaveResult = SaveResult.Failed): SaveResult {
         temp.delete()
         logger.warn(TAG, "Save failed for item id=${item.id}: ${error::class.simpleName}")
-        return SaveResult.Failed
+        return result
     }
 
     private companion object {

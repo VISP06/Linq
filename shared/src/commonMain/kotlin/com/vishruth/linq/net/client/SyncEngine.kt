@@ -366,7 +366,12 @@ class SyncEngine(
             .conflate()
             .map { pending ->
                 pending.filter { transfers.needsUpload(it) && it.type in SyncedTypes.FILE_TYPES }
-                    .firstNotNullOfOrNull { transfers.upload(api, it).toOutcome() }
+                    .firstNotNullOfOrNull { candidate ->
+                        // The list can be stale (conflated): an item may have failed or been sent meanwhile.
+                        val current = repository.get(candidate.id)
+                            ?.takeIf { it.syncStatus == SyncStatus.PENDING && transfers.needsUpload(it) }
+                        current?.let { transfers.upload(api, it).toOutcome() }
+                    }
             }
             .filterNotNull()
             .first()

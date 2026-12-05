@@ -85,9 +85,12 @@ object Strings {
     const val IMAGE_FALLBACK_NAME = "Image"
     const val FILE_FALLBACK_NAME = "File"
     const val SAVE_PERMISSION_DENIED = "Storage permission is needed to save"
+    const val SAVE_ACCESS_DENIED = "Windows did not allow saving in that folder. Pick another folder."
     const val PICTURES_LINQ = "Pictures/Linq"
     const val SHOW_LESS = "Show less"
     const val IMAGE_PREVIEW = "Image preview"
+    const val OPEN_PREVIEW = "Open preview"
+    const val USE_THIS_LAPTOP = "Use this laptop"
     const val FILE_ICON = "File"
 
     const val JUST_NOW = "just now"
@@ -257,6 +260,8 @@ object Strings {
     fun imageTooLarge(megabytes: Long) = "Image too large to send: $megabytes MB, limit 25 MB"
 
     fun imageTooManyPixels(megapixels: Long) = "Image too large to send: $megapixels megapixels, limit 100"
+
+    fun connectionStatus(label: String) = "Connection: $label"
 
     fun trayTooltip(status: String) = "$APP_NAME - $status"
 

@@ -253,6 +253,7 @@ Each milestone ends with: build green, tests listed pass, `PROGRESS.md` updated,
 - **DoD:** autostart toggle verifiably writes/removes the entry; QR round-trips in a unit test (encode -> parse); the PIN path still works.
 
 ### M13: Hardening and quality
+> Done together with M14 as M12 (2026-12-06), at the user's request.
 - Server-side limits (body size, text size, request rate on `/pair`), path-traversal tests, filename sanitization tests, token revocation tests.
 - Robust error states and user-facing messages; retry for `FAILED` items; crash-safe file writes (temp file + atomic move).
 - Structured logging (no secrets); log file in `%APPDATA%/Linq/logs` on desktop.
@@ -261,6 +262,7 @@ Each milestone ends with: build green, tests listed pass, `PROGRESS.md` updated,
 - **DoD:** `./gradlew allTests` green; manual QA checklist in `docs/QA.md` completed for every feature.
 
 ### M14: Packaging and release
+> Done together with M13 as M12 (2026-12-06), at the user's request.
 - Desktop: Compose `nativeDistributions` for Windows (`Exe`/`Msi`), app icon, version, the tray icon. Document how to build (`packageReleaseExe`). Note external requirements (e.g. WiX for MSI) in the README.
 - Android: release build config with minify/R8 rules for Ktor/Room/serialization, adaptive launcher icon, `assembleRelease` (debug-signed is fine for now).
 - Final README: features, screenshots placeholder, pairing guide, firewall note, troubleshooting.

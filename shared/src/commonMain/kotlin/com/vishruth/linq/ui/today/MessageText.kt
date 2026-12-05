@@ -20,6 +20,7 @@ internal fun MessageType.text(): String = when (this) {
     MessageType.SAVED -> Strings.savedTo("")
     MessageType.SAVE_FAILED -> Strings.SAVE_FAILED
     MessageType.SAVE_PERMISSION_DENIED -> Strings.SAVE_PERMISSION_DENIED
+    MessageType.SAVE_ACCESS_DENIED -> Strings.SAVE_ACCESS_DENIED
     MessageType.SAVE_NO_SPACE -> Strings.SAVE_NO_SPACE
     MessageType.OPEN_FILE_NO_APP -> Strings.OPEN_FILE_NO_APP
     MessageType.OPEN_FILE_BLOCKED -> Strings.OPEN_FILE_BLOCKED

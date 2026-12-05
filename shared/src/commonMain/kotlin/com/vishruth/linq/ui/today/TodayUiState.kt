@@ -3,6 +3,7 @@ package com.vishruth.linq.ui.today
 import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.model.FeedFilter
 import com.vishruth.linq.model.Item
+import com.vishruth.linq.net.ConnectionError
 import com.vishruth.linq.net.client.TransferProgress
 import com.vishruth.linq.ui.history.DayGroup
 
@@ -18,6 +19,7 @@ enum class MessageType {
     SAVED,
     SAVE_FAILED,
     SAVE_PERMISSION_DENIED,
+    SAVE_ACCESS_DENIED,
     SAVE_NO_SPACE,
     OPEN_FILE_NO_APP,
     OPEN_FILE_BLOCKED,
@@ -60,4 +62,11 @@ data class TodayUiState(
     val groups: List<DayGroup> = emptyList(),
     /** Debug builds: the "Shift clock +1 day" menu entry. */
     val canShiftClock: Boolean = false,
-)
+    /** Phone: why the laptop cannot be reached right now (shown above the feed while not connected). */
+    val connectionError: ConnectionError? = null,
+    /** Phone: the banner offers "Find my laptop again". */
+    val canFindLaptop: Boolean = false,
+) {
+    /** The banner shows only while disconnected, so a stale error never sits above a working feed. */
+    val visibleConnectionError: ConnectionError? get() = connectionError.takeIf { connection != ConnectionState.CONNECTED }
+}

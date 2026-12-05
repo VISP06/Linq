@@ -971,6 +971,29 @@ class SyncEndToEndTest {
         assertEquals(null, desktop.items.get(item.id))
         assertTrue(desktop.filesDir.walkTopDown().none { it.isFile })
     }
+
+    @Test
+    fun retryAfterTheLaptopRanOutOfStorageSendsImagesAndFilesAgain() = e2e {
+        awaitConnected()
+        desktop.freeBytes = 0L
+        val image = phoneImage(TestImages.png(), name = "shot.png")
+        val file = phoneSends(TestImages.pseudoPdf(50_000, seed = 9), "doc.pdf", "application/pdf")
+        waitUntil { phone.get(image.id)?.syncStatus == SyncStatus.FAILED }
+        waitUntil { phone.get(file.id)?.syncStatus == SyncStatus.FAILED }
+        assertEquals(ErrorCodes.INSUFFICIENT_STORAGE, tracker.failures.value[file.id])
+
+        // What the Retry button does: clear the failure, set the item back to PENDING and kick the engine.
+        desktop.freeBytes = null
+        listOf(image.id, file.id).forEach { id ->
+            tracker.clearFailure(id)
+            assertTrue(phone.markPending(id))
+        }
+        engine.kick()
+        waitUntil { phone.get(image.id)?.syncStatus == SyncStatus.SYNCED }
+        waitUntil { phone.get(file.id)?.syncStatus == SyncStatus.SYNCED }
+        assertNotNull(desktopFile(desktop.items.get(file.id)))
+        assertNotNull(desktopFile(desktop.items.get(image.id)))
+    }
 }
 
 private suspend fun waitUntil(condition: suspend () -> Boolean) = withTimeout(10_000) {

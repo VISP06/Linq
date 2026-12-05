@@ -12,6 +12,7 @@ object DesktopData {
     private const val APP_DIR = "Linq"
     private const val FALLBACK_DIR = ".linq"
     const val DATABASE_FILE_NAME = "linq.db"
+    private const val LOGS_DIR = "logs"
 
     /** `%APPDATA%\Linq`, or `<user.home>\.linq` when `APPDATA` is missing or blank. */
     fun resolveDataDir(
@@ -19,6 +20,9 @@ object DesktopData {
         userHome: String = System.getProperty("user.home"),
     ): File =
         if (appData.isNullOrBlank()) File(userHome, FALLBACK_DIR) else File(appData, APP_DIR)
+
+    /** %APPDATA%\Linq\logs, where the desktop writes its rotating log file. */
+    fun logsDir(dataDir: File = resolveDataDir()): File = File(dataDir, LOGS_DIR)
 
     fun createDatabase(dataDir: File = resolveDataDir()): LinqDatabase {
         dataDir.mkdirs()

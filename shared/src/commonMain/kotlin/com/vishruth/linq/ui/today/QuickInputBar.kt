@@ -18,6 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -52,6 +55,7 @@ fun QuickInputBar(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
+        val focusManager = LocalFocusManager.current
         onAddFiles?.let { onClick ->
             IconButton(onClick = onClick) { Icon(LinqIcons.AttachFile, contentDescription = Strings.ADD_FILES) }
         }
@@ -62,11 +66,19 @@ fun QuickInputBar(
                 .weight(1f)
                 .onPreviewKeyEvent { event ->
                     val isPlainEnter = event.key == Key.Enter || event.key == Key.NumPadEnter
-                    if (sendOnEnter && isPlainEnter && !event.isShiftPressed) {
-                        if (event.type == KeyEventType.KeyDown) onSend()
-                        true
-                    } else {
-                        false
+                    when {
+                        sendOnEnter && isPlainEnter && !event.isShiftPressed -> {
+                            if (event.type == KeyEventType.KeyDown) onSend()
+                            true
+                        }
+                        // Tab leaves the multi-line field (instead of typing a tab), so keyboard users are never stuck.
+                        event.key == Key.Tab && !event.isCtrlPressed -> {
+                            if (event.type == KeyEventType.KeyDown) {
+                                focusManager.moveFocus(if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next)
+                            }
+                            true
+                        }
+                        else -> false
                     }
                 },
             placeholder = { Text(Strings.INPUT_HINT) },

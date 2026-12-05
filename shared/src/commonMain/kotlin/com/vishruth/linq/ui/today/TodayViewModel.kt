@@ -12,7 +12,6 @@ import com.vishruth.linq.debug.SampleData
 import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.model.FileStatus
-import com.vishruth.linq.model.FeedFilter
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.model.LinkDetector
@@ -29,6 +28,7 @@ import com.vishruth.linq.platform.OpenResult
 import com.vishruth.linq.platform.SaveResult
 import com.vishruth.linq.platform.UriOpener
 import com.vishruth.linq.ui.history.groupByDay
+import com.vishruth.linq.net.ConnectionError
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -75,6 +75,8 @@ class TodayViewModel(
     private val feed: Feed = Feed.TODAY,
     private val zoneId: () -> String = ::systemZoneId,
     private val shiftClock: (() -> Unit)? = null,
+    private val connectionError: StateFlow<ConnectionError?>? = null,
+    private val findLaptop: (() -> Unit)? = null,
     private val undoWindowMillis: Long = UNDO_WINDOW_MILLIS,
     private val newId: () -> String = { Uuid.random().toString() },
 ) : ViewModel() {
@@ -84,6 +86,7 @@ class TodayViewModel(
             showSyncStatus = localSource == DeviceSource.PHONE,
             canAddFiles = fileImporter != null && feed == Feed.TODAY,
             canShiftClock = shiftClock != null,
+            canFindLaptop = findLaptop != null,
         ),
     )
     val uiState: StateFlow<TodayUiState> = mutableState.asStateFlow()
@@ -95,6 +98,9 @@ class TodayViewModel(
     init {
         viewModelScope.launch {
             connection.collect { state -> mutableState.update { it.copy(connection = state) } }
+        }
+        connectionError?.let { errors ->
+            viewModelScope.launch { errors.collect { error -> mutableState.update { it.copy(connectionError = error) } } }
         }
         viewModelScope.launch { notices.collect { text -> post(MessageType.NOTICE, detail = text) } }
         transfers?.let { tracker ->
@@ -141,6 +147,7 @@ class TodayViewModel(
             TodayEvent.AddSampleItems -> runDebug { sampleData?.addSamples() }
             TodayEvent.ClearAll -> runDebug { clearAll() }
             TodayEvent.ShiftClock -> shiftClock?.invoke()
+            TodayEvent.FindLaptop -> findLaptop?.invoke()
         }
     }
 
@@ -244,6 +251,7 @@ class TodayViewModel(
                     is SaveResult.Saved -> post(MessageType.SAVED, detail = saved.location, fileName = saved.fileName)
                     SaveResult.Cancelled -> Unit
                     SaveResult.PermissionDenied -> post(MessageType.SAVE_PERMISSION_DENIED)
+            SaveResult.AccessDenied -> post(MessageType.SAVE_ACCESS_DENIED)
                     SaveResult.NoSpace -> post(MessageType.SAVE_NO_SPACE)
                     SaveResult.Failed -> post(MessageType.SAVE_FAILED)
                 }

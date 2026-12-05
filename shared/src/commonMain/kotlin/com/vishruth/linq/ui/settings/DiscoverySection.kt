@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -19,9 +18,8 @@ import com.vishruth.linq.ui.theme.Spacing
 fun DiscoverySection(state: DiscoverySettingsState, onEvent: (SettingsEvent) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Text(Strings.DISCOVERY, style = MaterialTheme.typography.titleMedium)
-        ToggleRow(Strings.DISCOVERABLE, Strings.DISCOVERABLE_HELP) {
-            Switch(checked = state.enabled, onCheckedChange = { onEvent(SettingsEvent.DiscoverableChanged(it)) })
-        }
+        SwitchRow(Strings.DISCOVERABLE, Strings.DISCOVERABLE_HELP, state.enabled, { onEvent(SettingsEvent.DiscoverableChanged(it)) })
+
         val status = state.status
         Text(
             text = when (status) {
