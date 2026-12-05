@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Linq talks only to the laptop it is paired with, over plain HTTP on the local network
+    (the laptop's address is typed in by the user, for example 192.168.1.5 or 10.0.2.2 on the emulator).
+    Android cannot allow cleartext for IP ranges, only for named domains, so cleartext is permitted for the
+    whole app here. Every request is authenticated with the pairing token, and the laptop rejects
+    non-private source addresses. TLS with certificate pinning is planned as stretch goal S1.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.core
+package com.vishruth.linq.core
 
 /** Outcome of an operation that can fail, without using exceptions for control flow. */
 sealed interface AppResult<out T> {
@@ -7,8 +7,18 @@ sealed interface AppResult<out T> {
     data class Failure(val error: AppError) : AppResult<Nothing>
 }
 
-/** A failure description that is safe to log and show to the user. It never carries secrets. */
-data class AppError(val message: String, val cause: Throwable? = null)
+/**
+ * A failure description that is safe to log. It never carries secrets.
+ * Subclasses (for example the network errors in `net.client.ApiError`) add a typed reason.
+ */
+open class AppError(val message: String, val cause: Throwable? = null) {
+    override fun equals(other: Any?): Boolean =
+        other is AppError && other::class == this::class && other.message == message && other.cause == cause
+
+    override fun hashCode(): Int = 31 * message.hashCode() + (cause?.hashCode() ?: 0)
+
+    override fun toString(): String = "AppError(message=$message)"
+}
 
 inline fun <T, R> AppResult<T>.map(transform: (T) -> R): AppResult<R> = when (this) {
     is AppResult.Success -> AppResult.Success(transform(value))

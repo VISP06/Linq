@@ -5,7 +5,7 @@
 - [x] M1 Data layer (2026-12-05)
 - [x] M2 Feed UI with local data (2026-12-05)
 - [x] M3 Desktop server + pairing backend (2026-12-05)
-- [ ] M4 Android pairing + connection
+- [x] M4 Android pairing + connection (2026-12-05)
 - [ ] M5 Text/link sync E2E
 - [ ] M6 Share menu + background service
 - [ ] M7 Desktop clipboard + tray
@@ -24,7 +24,9 @@
 .\gradlew.bat :desktopApp:build
 .\gradlew.bat :androidApp:assembleDebug
 ```
-All four pass at the end of M0 to M3 with no compiler warnings. At the end of M3: 163 JVM tests and 65 Android host tests pass.
+All four pass at the end of M0 to M4 with no compiler warnings. At the end of M4: 217 JVM tests and 109 Android host tests pass.
+
+Merged Android manifest (checked after `:androidApp:assembleDebug`): `androidApp\build\intermediates\merged_manifest\debug\processDebugMainManifest\AndroidManifest.xml`.
 
 Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `Start-Process .\gradlew.bat :desktopApp:run` hidden, poll `http://127.0.0.1:48721/api/v1/health` for up to 60 s, then stop the `com.vishruth.linq.MainKt` java process and the Gradle wrapper.
 
@@ -91,6 +93,18 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
 - M3: `PairingController` (commonMain, `net`) is implemented by `DesktopPairingController` (jvmMain). Android passes no controller and Settings then shows "Pairing is done from Linq on your computer" (M4 replaces this with the phone pairing screen).
 - M3: Address list: IPv4 of interfaces that are up, non-loopback, non-virtual and whose name/description does not contain a VPN/VM hint (Hyper-V, vEthernet, WSL, Docker, VirtualBox, VMware, Tailscale, ZeroTier, WireGuard, OpenVPN, TAP, ...). Sorted 192.168.* first, then 10.*, then 172.16/12. Settings also shows the emulator hint `10.0.2.2:<port>`.
 - M3: `Constants.APP_VERSION = "0.1.0"` is reported by `/health` (single place to bump; M14 can wire it to the Gradle version).
+- M4: Cleartext HTTP on Android: `androidApp/src/main/res/xml/network_security_config.xml` sets `<base-config cleartextTrafficPermitted="true">` for the whole app. Android can only allow cleartext per domain name, not per IP range, and the laptop is reached by an IP the user types. The app only talks to the paired laptop on the LAN, every request carries the pairing token, and the server rejects non-private sources. TLS with certificate pinning is stretch goal S1. Verified in the merged manifest (`android:networkSecurityConfig`).
+- M4: Permissions: `INTERNET` (used now) and `ACCESS_NETWORK_STATE` (requested by the human for M4; it is first used by the network-change callback in M10).
+- M4: `android:allowBackup` changed to `false`: the DataStore file holds the pairing token, and Android auto-backup would copy it to the user's cloud backup (AGENTS: nothing leaves the LAN, no secrets in backups).
+- M4: `AppError` changed from a `data class` to an `open class` (with value `equals`) so that `net.client.ApiError` can extend it. Results stay `AppResult<T>`; `AppResult.apiErrorOrNull()` gives the typed `ApiError`. `ApiError` messages are fixed codes, safe to log.
+- M4: `ApiError` has the requested cases; `RateLimited` also carries `retryAfterSeconds?`. Mapping: protocol codes as in `docs/PROTOCOL.md`; other known codes (`forbidden_network`, `payload_too_large`, `bad_request`, `internal_error`, ...) become `Server(code)`; an error status without a JSON body is `NotLinq` (except a bare 401, which is `Unauthorized`); a 2xx with a body that does not parse is `Unknown` (`NotLinq` for `/health`). Timeouts (`HttpRequestTimeoutException`, `ConnectTimeoutException`, `SocketTimeoutException`) map to `Timeout`, other `IOException`s to `Unreachable`.
+- M4: `LinqApiClient(address, httpClient, tokenProvider)` encodes and decodes JSON itself (with `ApiJson`), so it works with any `HttpClient` (MockEngine, the `testApplication` client, the real one). The real client comes from `linqHttpClient(engine)`: `expectSuccess = false`, no redirects, `HttpTimeout` connect 4 s / request 8 s. `expect fun platformHttpEngine()`: OkHttp on Android, CIO on JVM. Added `ktor-client-mock` (commonTest only).
+- M4: Address parsing (`ServerAddressParser`) accepts IPv4 and host names, an optional `http://`, an optional `:port` (wins over the port field) and a trailing `/`. It rejects `https://` (the server is plain HTTP), paths, user info, IPv6 literals and IPv4 with leading zeros. Host names are lowercased.
+- M4: `PairingRepository` (commonMain, `data`) with `DefaultPairingRepository`. `unpair()` calls `DELETE /pair` and ignores the result, then always clears. `onRevoked(token)` only clears if the stored token is still the one that got the 401 (so an old check cannot wipe a new pairing) and raises an in-memory `revokedNotice`.
+- M4: `ConnectionStatus` interface (`net`) on `AppContainer.connection`. Phone: `ConnectionMonitor` (commonMain, `net.client`, also an `AppService`) runs `GET /me` while foreground and paired: immediately, then every 15 s when connected, every 5 s when offline; 401 means revoked. Foreground is reported by `App()` through `LifecycleResumeEffect` (resume = check now, pause = stop). Desktop: `ServerConnectionStatus` maps the server state (Running = Connected, Starting = Searching, Stopped/Failed = Offline), because the laptop is the server.
+- M4: `AppRole { PHONE, LAPTOP }` replaces `AppContainer.localSource` as the constructor input (`localSource` is now derived from the role). `AppViewModel(role, pairingState)` gates the phone: `Starting` (blank, until the pairing state is read) then `Pairing` when unpaired; the laptop never sees `Pairing`. Successful pairing goes to Today with a one-time `notice` snackbar "Paired with <laptop>".
+- M4: Pairing screen: the emulator chip shows when `debugTools` (debuggable build) or `AndroidEmulatorDetector` says emulator (`Build.FINGERPRINT`/`PRODUCT`/`HARDWARE` checks). The PIN field stores digits only and shows them as `123 456` with a `VisualTransformation`. Last host and port are saved (`SettingsStore.lastServerInput`) when Test connection or Pair is pressed, never the PIN.
+- M4: Phone Settings: paired laptop name, address, live connection chip, "Unpair this phone" (confirmation dialog), device name (non-blank, max 40, saved with a Save button). The name is sent to the laptop the next time the phone pairs (there is no rename endpoint).
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -133,6 +147,19 @@ M3 (Desktop):
 M3 (Android emulator, desktop app running on the host):
 1. In the emulator, open Chrome and go to `http://10.0.2.2:48721/api/v1/health`. You should see `{"app":"linq","version":"0.1.0","deviceName":"<your PC name>"}`. If it does not load, check the firewall rule from step 1 above (the emulator's traffic arrives through the host, so normally it already works even without a firewall rule).
 2. The Linq app on the emulator still works as in M2. Its Settings screen now says "Pairing is done from Linq on your computer." (phone pairing UI is M4).
+M4 smoke run result (done by the agent): desktop app started in the background, `/health` returned `{"app":"linq","version":"0.1.0","deviceName":"LAPTOP-0K77NHP5"}`, `/me` with a bogus token returned `401 {"error":"unauthorized"}`, the process was killed and port 48721 closed.
+
+M4 (desktop + Android emulator). Before you start: if Linq was installed on the emulator before M4, the old install is fine (the database migrates), but you may uninstall it for a clean start.
+1. Run `.\gradlew.bat :desktopApp:run`. Open Settings, click "Start pairing". Note the 6-digit PIN.
+2. Run `androidApp` on the emulator from Android Studio. The "Connect to your laptop" screen shows. Tap "Use emulator address" (fills `10.0.2.2`, port `48721`). Tap "Test connection": expect "Found Linq on LAPTOP-0K77NHP5" in blue. Type the PIN (it shows as `123 456`, numeric keyboard). Tap "Pair": a small spinner shows, then Today opens with a snackbar "Paired with LAPTOP-..." and the chip "Connected". On the desktop the PIN closes with "Paired with <emulator model>" and the phone appears under "Paired phones".
+3. Swipe the app away from recents and open it again: Today shows directly (no pairing screen), the chip goes from "Searching" to "Connected" within a few seconds.
+4. Close the desktop window (quits the app). Within about 15 s the emulator chip turns "Offline". Start the desktop app again: within about 5 s the chip is "Connected" again.
+5. On the desktop, Settings, "Unpair" the emulator and confirm. Within about 15 s the emulator shows the pairing screen with a red banner "This phone was unpaired from the laptop" (OK dismisses it). The address and port are still filled in.
+6. Pair again (Start pairing on the desktop, enter the new PIN). On the emulator open Settings (gear): it shows "Paired laptop" with the name, `10.0.2.2:48721` and the chip; tap "Unpair this phone", confirm. The emulator returns to the pairing screen, and the desktop "Paired phones" list no longer shows it.
+7. Start pairing on the desktop, enter a wrong PIN on the emulator 5 times (each shows "Wrong PIN..."). The 6th try shows "Too many wrong PINs. Try again in 60 s." counting down, and Pair stays disabled until it reaches 0. On the desktop the PIN disappeared (start pairing again after the minute).
+8. Rotate the emulator while on the pairing screen with values typed, and again with the keyboard open: the address, port and PIN stay, and the form scrolls so the buttons can be reached above the keyboard.
+9. Other errors: type `10.0.2.3` and Test connection: after about 4 to 8 s "Cannot reach the laptop..." or "did not answer in time". Type `https://10.0.2.2`: "Use the plain address, without https://". Wait 2 minutes after Start pairing, then Pair: "The PIN has expired. Tap Start pairing again on the laptop."
+10. Settings on the emulator: change "Device name", Save shows "Name saved". Blank or over 40 characters shows an error and Save is disabled.
 ## Known issues
 - M0: `desktopApp` `targetFormats` still lists Dmg/Msi/Deb from the template. Trim to Windows formats in M14.
 - M1: Android createThumbnail and AndroidData are not covered by automated tests (no instrumented tests yet). First real use is in M2/M8.
@@ -148,5 +175,9 @@ M3 (Android emulator, desktop app running on the host):
 - M3: The `/pair` rate limiter and the `lastSeenAt` throttle are in memory and per process, same as above.
 - M3: The server reports its version from `Constants.APP_VERSION` ("0.1.0"), not from Gradle. Wire it up in M14.
 - M3: Tokens are compared against every stored hash (linear scan). Fine for one or a few phones (PRD non-goal: multiple phones).
-- M3: The Settings screen on Android is a placeholder text until M4 adds phone pairing.
 - M3: Address detection uses name/description hints to skip VPN/VM adapters. An unusual adapter name could slip through or a real adapter could be hidden. The emulator hint is always shown.
+- M4: I could not run the Android app. Everything Android-specific (OkHttp engine, cleartext config, emulator detection, IME/rotation behaviour, `LifecycleResumeEffect` wiring) is only compile-checked and must be confirmed with the manual checks above.
+- M4: The revoked notice is kept in memory: if the app process dies between the 401 and the pairing screen, the phone still shows the pairing screen but without the banner.
+- M4: The connection check only runs while the app is in the foreground. Background connectivity arrives with the foreground service in M6 (and the WebSocket in M5).
+- M4: A new device name only reaches the laptop on the next pairing (no rename endpoint). Revisit in M12 (settings) if wanted.
+- M4: `Queued` is never shown yet. It needs the M5 offline queue.

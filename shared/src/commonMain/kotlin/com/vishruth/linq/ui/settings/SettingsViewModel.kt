@@ -3,6 +3,9 @@ package com.vishruth.linq.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vishruth.linq.core.Clock
+import com.vishruth.linq.data.PairingRepository
+import com.vishruth.linq.data.PairingState
+import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.PairingEvent
 import com.vishruth.linq.net.ServerState
@@ -10,6 +13,7 @@ import com.vishruth.linq.platform.ClipboardManager
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.format.formatPin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,25 +22,43 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+/** What the phone's Settings section needs. */
+class PhoneSettingsDependencies(
+    val pairing: PairingRepository,
+    val connection: StateFlow<ConnectionState>,
+    val deviceName: Flow<String>,
+    val saveDeviceName: suspend (String) -> Unit,
+)
+
 /**
- * State holder for the Settings screen. When [pairing] is null (Android) the pairing section is hidden.
+ * State holder for the Settings screen. [pairing] is the laptop's "pair a phone" controller (null on the phone);
+ * [phone] is the phone's own section (null on the laptop).
  * While a PIN is shown, the countdown is recomputed from [clock] every [tickMillis].
  */
 class SettingsViewModel(
     private val pairing: PairingController?,
     private val clipboard: ClipboardManager,
     private val clock: Clock,
+    private val phone: PhoneSettingsDependencies? = null,
     private val tickMillis: Long = TICK_MILLIS,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(SettingsUiState(pairingAvailable = pairing != null))
+    private val mutableState = MutableStateFlow(
+        SettingsUiState(pairingAvailable = pairing != null, phone = phone?.let { PhoneSettingsState() }),
+    )
     val uiState: StateFlow<SettingsUiState> = mutableState.asStateFlow()
     private var nextKey = 0L
 
     init {
         if (pairing != null) observe(pairing)
+        if (phone != null) observePhone(phone)
     }
 
     fun onEvent(event: SettingsEvent) {
+        if (event is SettingsEvent.MessageShown) {
+            mutableState.update { if (it.message?.key == event.key) it.copy(message = null) else it }
+            return
+        }
+        phone?.let { if (onPhoneEvent(it, event)) return }
         val controller = pairing ?: return
         when (event) {
             SettingsEvent.StartPairing -> controller.startPairing()
@@ -48,10 +70,62 @@ class SettingsViewModel(
                 mutableState.update { it.copy(confirmUnpair = null) }
             }
             SettingsEvent.DismissUnpair -> mutableState.update { it.copy(confirmUnpair = null) }
-            is SettingsEvent.MessageShown -> mutableState.update {
-                if (it.message?.key == event.key) it.copy(message = null) else it
+            else -> Unit
+        }
+    }
+
+    /** Handles the phone section's events. Returns true if [event] belonged to it. */
+    private fun onPhoneEvent(deps: PhoneSettingsDependencies, event: SettingsEvent): Boolean {
+        when (event) {
+            is SettingsEvent.DeviceNameChanged -> updatePhone {
+                it.copy(deviceName = event.text, deviceNameError = validateDeviceName(event.text))
+            }
+            SettingsEvent.SaveDeviceName -> {
+                val current = mutableState.value.phone ?: return true
+                if (!current.canSaveName) return true
+                val name = current.deviceName.trim()
+                viewModelScope.launch {
+                    deps.saveDeviceName(name)
+                    post { SettingsMessage.NameSaved(it) }
+                }
+            }
+            SettingsEvent.RequestUnpairPhone -> updatePhone { it.copy(confirmUnpair = true) }
+            SettingsEvent.DismissUnpairPhone -> updatePhone { it.copy(confirmUnpair = false) }
+            SettingsEvent.ConfirmUnpairPhone -> {
+                updatePhone { it.copy(confirmUnpair = false) }
+                viewModelScope.launch { deps.pairing.unpair() }
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun observePhone(deps: PhoneSettingsDependencies) {
+        viewModelScope.launch {
+            deps.pairing.pairingState.collect { state ->
+                val info = (state as? PairingState.Paired)?.info
+                updatePhone { it.copy(laptopName = info?.peerName, laptopAddress = info?.let { p -> "${p.host}:${p.port}" }) }
             }
         }
+        viewModelScope.launch {
+            deps.connection.collect { connection -> updatePhone { it.copy(connection = connection) } }
+        }
+        viewModelScope.launch {
+            deps.deviceName.collect { saved ->
+                updatePhone { current ->
+                    val untouched = current.deviceName == current.savedDeviceName
+                    current.copy(
+                        savedDeviceName = saved,
+                        deviceName = if (untouched) saved else current.deviceName,
+                        deviceNameError = if (untouched) null else current.deviceNameError,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun updatePhone(change: (PhoneSettingsState) -> PhoneSettingsState) {
+        mutableState.update { state -> state.phone?.let { state.copy(phone = change(it)) } ?: state }
     }
 
     private fun observe(controller: PairingController) {
@@ -110,10 +184,17 @@ class SettingsViewModel(
         mutableState.update { it.copy(message = build(key)) }
     }
 
+    private fun validateDeviceName(text: String): DeviceNameError? = when {
+        text.isBlank() -> DeviceNameError.BLANK
+        text.trim().length > MAX_DEVICE_NAME_LENGTH -> DeviceNameError.TOO_LONG
+        else -> null
+    }
+
     private fun ServerState.portOrNull(): Int? = (this as? ServerState.Running)?.port
 
     companion object {
         const val TICK_MILLIS = 1_000L
+        const val MAX_DEVICE_NAME_LENGTH = 40
         private const val MILLIS_PER_SECOND = 1_000L
     }
 }

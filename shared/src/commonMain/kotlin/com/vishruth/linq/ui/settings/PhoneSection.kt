@@ -1,0 +1,109 @@
+﻿package com.vishruth.linq.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import com.vishruth.linq.model.ConnectionState
+import com.vishruth.linq.ui.Strings
+import com.vishruth.linq.ui.icons.LinqIcons
+import com.vishruth.linq.ui.theme.LinqTheme
+import com.vishruth.linq.ui.theme.Spacing
+import com.vishruth.linq.ui.today.ConnectionChip
+
+/** The phone's Settings: the paired laptop with an Unpair button, and this phone's name. */
+@Composable
+fun PhoneSection(state: PhoneSettingsState, onEvent: (SettingsEvent) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(Strings.PAIRED_LAPTOP, style = MaterialTheme.typography.titleMedium)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            ) {
+                Row(
+                    modifier = Modifier.padding(Spacing.lg),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                ) {
+                    Icon(LinqIcons.Laptop, contentDescription = null)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = state.laptopName.orEmpty(),
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = state.laptopAddress.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    ConnectionChip(state.connection)
+                }
+            }
+            OutlinedButton(onClick = { onEvent(SettingsEvent.RequestUnpairPhone) }) { Text(Strings.UNPAIR_THIS_PHONE) }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(Strings.DEVICE_NAME, style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                OutlinedTextField(
+                    value = state.deviceName,
+                    onValueChange = { onEvent(SettingsEvent.DeviceNameChanged(it)) },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    isError = state.deviceNameError != null,
+                    supportingText = { Text(state.deviceNameError?.text() ?: Strings.DEVICE_NAME_HELP) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onEvent(SettingsEvent.SaveDeviceName) }),
+                )
+                TextButton(
+                    onClick = { onEvent(SettingsEvent.SaveDeviceName) },
+                    enabled = state.canSaveName,
+                    modifier = Modifier.padding(top = Spacing.sm),
+                ) { Text(Strings.SAVE_NAME) }
+            }
+        }
+    }
+}
+
+private fun DeviceNameError.text(): String = when (this) {
+    DeviceNameError.BLANK -> Strings.DEVICE_NAME_BLANK
+    DeviceNameError.TOO_LONG -> Strings.deviceNameTooLong(SettingsViewModel.MAX_DEVICE_NAME_LENGTH)
+}
+
+@Preview
+@Composable
+private fun PhoneSectionPreview() {
+    LinqTheme {
+        PhoneSection(
+            state = PhoneSettingsState(
+                laptopName = "LAPTOP-0K77NHP5",
+                laptopAddress = "10.0.2.2:48721",
+                connection = ConnectionState.CONNECTED,
+                deviceName = "Pixel 8",
+                savedDeviceName = "Pixel 8",
+            ),
+            onEvent = {},
+        )
+    }
+}

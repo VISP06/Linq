@@ -18,4 +18,5 @@ object Spacing {
     val badgeIcon = 16.dp
     val emptyStateIcon = 64.dp
     val chipDot = 8.dp
+    val progressStroke = 2.dp
 }

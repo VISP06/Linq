@@ -1,6 +1,7 @@
 package com.vishruth.linq.ui
 
 import com.vishruth.linq.core.Constants
+import com.vishruth.linq.model.ConnectionState
 
 /** All user-facing strings live here so they are easy to change. */
 object Strings {
@@ -57,6 +58,7 @@ object Strings {
     const val PAIR_INTRO = "Start pairing, then enter the PIN and one of the addresses below in Linq on your phone."
     const val START_PAIRING = "Start pairing"
     const val CANCEL = "Cancel"
+    const val OK = "OK"
     const val PIN_LABEL = "PIN"
     const val CONNECTION_ADDRESS = "Address"
     const val NO_ADDRESSES = "No Wi-Fi address found. Check that this computer is connected to a network."
@@ -69,7 +71,42 @@ object Strings {
     const val UNPAIR_CONFIRM_TITLE = "Unpair this phone?"
     const val SERVER_STARTING = "Server is starting"
     const val SERVER_STOPPED = "Server is stopped"
-    const val PAIRING_UNAVAILABLE = "Pairing is done from Linq on your computer."
+    const val PAIRING_TITLE = "Connect to your laptop"
+    const val PAIRING_EXPLANATION =
+        "Open Linq on your laptop, go to Settings -> Pair a phone, then enter the address and PIN shown there."
+    const val LAPTOP_ADDRESS = "Laptop address"
+    const val LAPTOP_ADDRESS_HINT = "e.g. 192.168.1.5 or 10.0.2.2 on the emulator"
+    const val PORT = "Port"
+    const val PIN_FIELD = "6-digit PIN"
+    const val USE_EMULATOR_ADDRESS = "Use emulator address"
+    const val TEST_CONNECTION = "Test connection"
+    const val PAIR = "Pair"
+    const val SCAN_QR_LATER = "Scan QR code (coming later)"
+    const val REVOKED_NOTICE = "This phone was unpaired from the laptop"
+    const val ADDRESS_BLANK = "Enter the laptop address"
+    const val ADDRESS_INVALID = "This does not look like an address. Use something like 192.168.1.5"
+    const val ADDRESS_SCHEME = "Use the plain address, without https://"
+    const val PORT_INVALID = "Port must be a number from 1 to 65535"
+    const val ERROR_UNREACHABLE =
+        "Cannot reach the laptop. Check that Linq is running there and both devices are on the same Wi-Fi."
+    const val ERROR_TIMEOUT = "The laptop did not answer in time. Check the address and the Wi-Fi."
+    const val ERROR_WRONG_PIN = "Wrong PIN. Check the PIN on the laptop and try again."
+    const val ERROR_PIN_EXPIRED = "The PIN has expired. Tap Start pairing again on the laptop."
+    const val ERROR_UNAUTHORIZED = "The laptop no longer accepts this phone. Pair again."
+    const val ERROR_RATE_LIMITED = "Too many attempts. Wait a minute and try again."
+    const val ERROR_NOT_LINQ = "Something answered at this address, but it is not Linq."
+    const val ERROR_SERVER = "The laptop reported an error. Try again."
+    const val ERROR_UNKNOWN = "Something went wrong. Try again."
+
+    const val PAIRED_LAPTOP = "Paired laptop"
+    const val UNPAIR_THIS_PHONE = "Unpair this phone"
+    const val UNPAIR_PHONE_CONFIRM_TITLE = "Unpair this phone?"
+    const val UNPAIR_PHONE_CONFIRM_TEXT = "Items stay on this phone, but nothing syncs until you pair again."
+    const val DEVICE_NAME = "Device name"
+    const val DEVICE_NAME_HELP = "Shown on the laptop. Used the next time you pair."
+    const val DEVICE_NAME_BLANK = "Enter a name"
+    const val DEVICE_NAME_SAVED = "Name saved"
+    const val SAVE_NAME = "Save"
 
     fun minutesAgo(minutes: Long) = "$minutes min ago"
 
@@ -88,6 +125,19 @@ object Strings {
     fun unpairConfirmText(deviceName: String) = "$deviceName will need to pair again to sync."
 
     fun lastSeen(relative: String) = "Last seen $relative"
+
+    fun foundLinq(deviceName: String) = "Found Linq on $deviceName"
+
+    fun lockedOut(seconds: Int) = "Too many wrong PINs. Try again in $seconds s."
+
+    fun deviceNameTooLong(max: Int) = "Use at most $max characters"
+
+    fun connectionLabel(state: ConnectionState) = when (state) {
+        ConnectionState.CONNECTED -> CONNECTED
+        ConnectionState.SEARCHING -> SEARCHING
+        ConnectionState.OFFLINE -> OFFLINE
+        ConnectionState.QUEUED -> QUEUED
+    }
 
     fun pinAndAddress(pin: String, address: String) = "PIN $pin, address $address"
 }

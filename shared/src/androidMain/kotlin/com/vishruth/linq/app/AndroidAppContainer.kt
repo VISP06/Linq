@@ -1,39 +1,61 @@
-package com.vishruth.linq.app
+﻿package com.vishruth.linq.app
 
 import android.content.Context
+import com.vishruth.linq.core.ConsoleLogger
 import com.vishruth.linq.core.DefaultAppDispatchers
 import com.vishruth.linq.core.SystemClock
 import com.vishruth.linq.data.AndroidData
+import com.vishruth.linq.data.DefaultPairingRepository
 import com.vishruth.linq.data.RoomItemRepository
 import com.vishruth.linq.data.SettingsStore
-import com.vishruth.linq.model.DeviceSource
+import com.vishruth.linq.net.client.ConnectionMonitor
+import com.vishruth.linq.net.client.LinqApiClient
+import com.vishruth.linq.net.client.LinqApiFactory
+import com.vishruth.linq.net.client.linqHttpClient
 import com.vishruth.linq.platform.AndroidClipboardManager
+import com.vishruth.linq.platform.AndroidEmulatorDetector
 import com.vishruth.linq.platform.AndroidUriOpener
 import com.vishruth.linq.platform.defaultDeviceName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
 object AndroidAppContainer {
-    /** Builds the container. Call from `Application.onCreate` and pass the application context. */
+    /**
+     * Builds the container. Call from `Application.onCreate` with the application context, then call
+     * [AppContainer.start] to start the connection monitor.
+     */
     fun create(context: Context, debugTools: Boolean): AppContainer {
         val dispatchers = DefaultAppDispatchers
+        val clock = SystemClock
         val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
         val appContext = context.applicationContext
         val database = AndroidData.createDatabase(appContext)
         val fileStore = AndroidData.createFileStore(appContext, dispatchers)
+        val settings = SettingsStore(AndroidData.createSettingsDataStore(appContext, scope), defaultDeviceName())
+
+        val httpClient = linqHttpClient()
+        val apiFactory = LinqApiFactory { address, token ->
+            LinqApiClient(address, httpClient, token?.let { value -> { value } })
+        }
+        val pairing = DefaultPairingRepository(settings, apiFactory, ConsoleLogger)
+        val monitor = ConnectionMonitor(pairing, apiFactory, scope)
         return AppContainer(
             database = database,
             fileStore = fileStore,
-            repository = RoomItemRepository(database.itemDao(), fileStore, SystemClock),
-            settings = SettingsStore(AndroidData.createSettingsDataStore(appContext, scope), defaultDeviceName()),
+            repository = RoomItemRepository(database.itemDao(), fileStore, clock),
+            settings = settings,
             clipboard = AndroidClipboardManager(appContext),
             uriOpener = AndroidUriOpener(appContext),
-            clock = SystemClock,
+            clock = clock,
             dispatchers = dispatchers,
             scope = scope,
-            localSource = DeviceSource.PHONE,
+            role = AppRole.PHONE,
             debugTools = debugTools,
             sendOnEnter = false,
+            connection = monitor,
+            phonePairing = pairing,
+            showEmulatorShortcut = debugTools || AndroidEmulatorDetector().isEmulator(),
+            services = listOf(monitor),
         )
     }
 }

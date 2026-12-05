@@ -38,6 +38,11 @@ class SettingsStore(
     /** The port the desktop server last bound to, or null if it never started. */
     val serverPort: Flow<Int?> = dataStore.data.map { it[SERVER_PORT] }.distinctUntilChanged()
 
+    /** The laptop address and port last typed on the pairing screen (never the PIN), or null. */
+    val lastServerInput: Flow<Pair<String, String>?> = dataStore.data
+        .map { prefs -> prefs[LAST_HOST_INPUT]?.let { it to (prefs[LAST_PORT_INPUT] ?: "") } }
+        .distinctUntilChanged()
+
     /** Highest server `syncSeq` this device has received. */
     val lastSyncCursor: Flow<Long> = dataStore.data.map { it[LAST_SYNC_CURSOR] ?: 0L }.distinctUntilChanged()
 
@@ -84,6 +89,13 @@ class SettingsStore(
         }
     }
 
+    suspend fun setLastServerInput(host: String, port: String) {
+        dataStore.edit {
+            it[LAST_HOST_INPUT] = host
+            it[LAST_PORT_INPUT] = port
+        }
+    }
+
     suspend fun setServerPort(port: Int) {
         dataStore.edit { it[SERVER_PORT] = port }
     }
@@ -124,6 +136,8 @@ class SettingsStore(
         val PAIRING_TOKEN = stringPreferencesKey("pairing_token")
         val PAIRING_PEER_NAME = stringPreferencesKey("pairing_peer_name")
         val SERVER_PORT = intPreferencesKey("server_port")
+        val LAST_HOST_INPUT = stringPreferencesKey("last_host_input")
+        val LAST_PORT_INPUT = stringPreferencesKey("last_port_input")
         val LAST_SYNC_CURSOR = longPreferencesKey("last_sync_cursor")
         val AUTO_COPY_INCOMING = booleanPreferencesKey("auto_copy_incoming")
         val CAPTURE_CLIPBOARD = booleanPreferencesKey("capture_clipboard")

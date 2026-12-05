@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.today
+package com.vishruth.linq.ui.today
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +38,8 @@ fun TodayScreen(
     sendOnEnter: Boolean,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
+    notice: String?,
+    onNoticeShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -46,6 +48,12 @@ fun TodayScreen(
             delay(CLOCK_TICK_MILLIS)
             value = clock.nowMillis()
         }
+    }
+
+    LaunchedEffect(notice) {
+        if (notice == null) return@LaunchedEffect
+        snackbarHostState.showSnackbar(notice)
+        onNoticeShown()
     }
 
     val message = state.message

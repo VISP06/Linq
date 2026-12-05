@@ -26,6 +26,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -59,6 +60,7 @@ class TodayViewModelTest {
     private val clipboard = FakeClipboard()
     private val opener = FakeUriOpener()
     private var ids = 0
+    private val connection = MutableStateFlow(ConnectionState.OFFLINE)
 
     @BeforeTest
     fun setUp() {
@@ -78,6 +80,7 @@ class TodayViewModelTest {
         localSource = DeviceSource.LAPTOP,
         sampleData = sampleData,
         purgeScope = backgroundScope,
+        connection = connection,
         newId = { "id-${ids++}" },
     )
 
@@ -100,6 +103,16 @@ class TodayViewModelTest {
         assertEquals(ConnectionState.OFFLINE, state.connection)
         assertEquals(FeedFilter.ALL, state.filter)
         assertFalse(state.debugToolsEnabled)
+    }
+
+    @Test
+    fun connectionChipFollowsTheConnectionStatus() = runTest {
+        val vm = viewModel()
+        assertEquals(ConnectionState.OFFLINE, vm.uiState.value.connection)
+        connection.value = ConnectionState.CONNECTED
+        assertEquals(ConnectionState.CONNECTED, vm.uiState.value.connection)
+        connection.value = ConnectionState.SEARCHING
+        assertEquals(ConnectionState.SEARCHING, vm.uiState.value.connection)
     }
 
     @Test

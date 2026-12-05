@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.settings
+package com.vishruth.linq.ui.settings
 
 import com.vishruth.linq.net.PairedDeviceInfo
 
@@ -16,4 +16,14 @@ sealed interface SettingsEvent {
     data object DismissUnpair : SettingsEvent
 
     data class MessageShown(val key: Long) : SettingsEvent
+
+    data class DeviceNameChanged(val text: String) : SettingsEvent
+
+    data object SaveDeviceName : SettingsEvent
+
+    data object RequestUnpairPhone : SettingsEvent
+
+    data object ConfirmUnpairPhone : SettingsEvent
+
+    data object DismissUnpairPhone : SettingsEvent
 }

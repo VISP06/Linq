@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq
+package com.vishruth.linq
 
 import android.app.Application
 import android.content.pm.ApplicationInfo
@@ -13,5 +13,6 @@ class LinqApplication : Application() {
         super.onCreate()
         val isDebuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         container = AndroidAppContainer.create(this, debugTools = isDebuggable)
+        container.start()
     }
 }

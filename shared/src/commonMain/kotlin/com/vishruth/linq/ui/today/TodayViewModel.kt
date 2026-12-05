@@ -8,6 +8,7 @@ import com.vishruth.linq.core.Constants
 import com.vishruth.linq.core.appResultOf
 import com.vishruth.linq.data.ItemRepository
 import com.vishruth.linq.debug.SampleData
+import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.model.FeedFilter
 import com.vishruth.linq.model.Item
@@ -46,6 +47,7 @@ class TodayViewModel(
     private val localSource: DeviceSource,
     private val sampleData: SampleData?,
     private val purgeScope: CoroutineScope,
+    private val connection: StateFlow<ConnectionState>,
     private val undoWindowMillis: Long = UNDO_WINDOW_MILLIS,
     private val newId: () -> String = { Uuid.random().toString() },
 ) : ViewModel() {
@@ -57,6 +59,9 @@ class TodayViewModel(
     private var nextMessageKey = 0L
 
     init {
+        viewModelScope.launch {
+            connection.collect { state -> mutableState.update { it.copy(connection = state) } }
+        }
         viewModelScope.launch {
             mutableState.map { it.filter }.distinctUntilChanged().collectLatest { filter ->
                 combine(repository.observeToday().map { it.filteredBy(filter) }, hiddenIds) { items, hidden ->

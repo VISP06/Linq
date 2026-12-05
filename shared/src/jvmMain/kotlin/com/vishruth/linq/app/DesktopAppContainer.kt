@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.app
+package com.vishruth.linq.app
 
 import com.vishruth.linq.core.ConsoleLogger
 import com.vishruth.linq.core.DefaultAppDispatchers
@@ -7,10 +7,10 @@ import com.vishruth.linq.data.DesktopData
 import com.vishruth.linq.data.RoomItemRepository
 import com.vishruth.linq.data.RoomPairedDeviceRepository
 import com.vishruth.linq.data.SettingsStore
-import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.net.server.DesktopPairingController
 import com.vishruth.linq.net.server.PairingManager
 import com.vishruth.linq.net.server.SeqBackfillService
+import com.vishruth.linq.net.server.ServerConnectionStatus
 import com.vishruth.linq.net.server.ServerController
 import com.vishruth.linq.net.server.ServerDependencies
 import com.vishruth.linq.platform.DesktopClipboardManager
@@ -54,9 +54,10 @@ object DesktopAppContainer {
             clock = clock,
             dispatchers = dispatchers,
             scope = scope,
-            localSource = DeviceSource.LAPTOP,
+            role = AppRole.LAPTOP,
             debugTools = debugTools,
             sendOnEnter = true,
+            connection = ServerConnectionStatus(server.state, scope),
             pairing = DesktopPairingController(server, pairingManager, devices, scope, dispatchers),
             services = listOf(SeqBackfillService(repository), server),
         )

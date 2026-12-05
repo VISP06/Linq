@@ -17,7 +17,8 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 
@@ -65,15 +66,13 @@ class PairingManagerTest {
     @Test
     fun correctPinStoresOnlyTheHashAndEmitsAnEvent() = runTest(UnconfinedTestDispatcher()) {
         val manager = manager()
-        val events = mutableListOf<PairingEvent>()
-        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { manager.events.collect { events += it } }
+        val event = async(UnconfinedTestDispatcher(testScheduler)) { manager.events.first() }
         val result = manager.pair(manager.startPairing().pin, "d1", "Pixel")
         val token = assertIs<PairResult.Success>(result).token
 
         assertEquals(TokenHasher.sha256Hex(token), devices.getAll().single().tokenHash)
-        assertEquals(listOf<PairingEvent>(PairingEvent.Paired("Pixel")), events)
+        assertEquals(PairingEvent.Paired("Pixel"), event.await())
         assertNull(manager.session.value)
-        job.cancel()
     }
 
     @Test

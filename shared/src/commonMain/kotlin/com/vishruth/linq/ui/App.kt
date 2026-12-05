@@ -3,6 +3,7 @@ package com.vishruth.linq.ui
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,10 +16,14 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vishruth.linq.app.AppContainer
 import com.vishruth.linq.platform.SystemBackHandler
+import com.vishruth.linq.ui.pairing.PairingScreen
+import com.vishruth.linq.ui.pairing.PairingViewModel
+import com.vishruth.linq.ui.settings.PhoneSettingsDependencies
 import com.vishruth.linq.ui.settings.SettingsScreen
 import com.vishruth.linq.ui.settings.SettingsViewModel
 import com.vishruth.linq.ui.theme.LinqTheme
@@ -30,7 +35,7 @@ import com.vishruth.linq.ui.today.TodayViewModel
 @Composable
 fun App(container: AppContainer) {
     LinqTheme {
-        val appViewModel = viewModel { AppViewModel() }
+        val appViewModel = viewModel { AppViewModel(container.role, container.phonePairing?.pairingState) }
         val todayViewModel = viewModel {
             TodayViewModel(
                 repository = container.repository,
@@ -40,27 +45,47 @@ fun App(container: AppContainer) {
                 localSource = container.localSource,
                 sampleData = container.sampleData,
                 purgeScope = container.scope,
+                connection = container.connection.state,
             )
         }
         val settingsViewModel = viewModel {
-            SettingsViewModel(pairing = container.pairing, clipboard = container.clipboard, clock = container.clock)
+            SettingsViewModel(
+                pairing = container.pairing,
+                clipboard = container.clipboard,
+                clock = container.clock,
+                phone = container.phonePairing?.let { pairing ->
+                    PhoneSettingsDependencies(
+                        pairing = pairing,
+                        connection = container.connection.state,
+                        deviceName = container.settings.deviceName,
+                        saveDeviceName = container.settings::setDeviceName,
+                    )
+                },
+            )
         }
         val thumbnailLoader = remember(container) { ThumbnailLoader(container.fileStore, container.dispatchers) }
         val screen by appViewModel.screen.collectAsStateWithLifecycle()
+        val notice by appViewModel.notice.collectAsStateWithLifecycle()
+
+        LifecycleResumeEffect(container) {
+            container.connection.setForeground(true)
+            onPauseOrDispose { container.connection.setForeground(false) }
+        }
         val todayState by todayViewModel.uiState.collectAsStateWithLifecycle()
 
-        SystemBackHandler(enabled = screen != Screen.Today) { appViewModel.back() }
+        val canGoBack = screen == Screen.History || screen == Screen.Settings
+        SystemBackHandler(enabled = canGoBack) { appViewModel.back() }
 
         val focusRequester = remember { FocusRequester() }
         LaunchedEffect(screen) {
-            if (screen != Screen.Today) focusRequester.requestFocus()
+            if (canGoBack) focusRequester.requestFocus()
         }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .onPreviewKeyEvent { event ->
                     val isEscape = event.key == Key.Escape && event.type == KeyEventType.KeyDown
-                    if (isEscape && screen != Screen.Today) {
+                    if (isEscape && canGoBack) {
                         appViewModel.back()
                         true
                     } else {
@@ -71,6 +96,8 @@ fun App(container: AppContainer) {
                 .focusable(),
         ) {
             when (screen) {
+                Screen.Starting -> Surface(modifier = Modifier.fillMaxSize()) {}
+                Screen.Pairing -> PairingRoute(container, appViewModel)
                 Screen.Today -> TodayScreen(
                     state = todayState,
                     onEvent = todayViewModel::onEvent,
@@ -79,6 +106,8 @@ fun App(container: AppContainer) {
                     sendOnEnter = container.sendOnEnter,
                     onOpenHistory = { appViewModel.openScreen(Screen.History) },
                     onOpenSettings = { appViewModel.openScreen(Screen.Settings) },
+                    notice = notice,
+                    onNoticeShown = appViewModel::noticeShown,
                 )
                 Screen.History -> PlaceholderScreen(Strings.HISTORY, Strings.HISTORY_PLACEHOLDER, appViewModel::back)
                 Screen.Settings -> {
@@ -93,4 +122,19 @@ fun App(container: AppContainer) {
             }
         }
     }
+}
+
+@Composable
+private fun PairingRoute(container: AppContainer, appViewModel: AppViewModel) {
+    val repository = container.phonePairing ?: return
+    val pairingViewModel = viewModel {
+        PairingViewModel(
+            repository = repository,
+            clock = container.clock,
+            showEmulatorShortcut = container.showEmulatorShortcut,
+            onPaired = { info -> appViewModel.onPaired(Strings.pairedWith(info.peerName)) },
+        )
+    }
+    val state by pairingViewModel.uiState.collectAsStateWithLifecycle()
+    PairingScreen(state = state, onEvent = pairingViewModel::onEvent)
 }

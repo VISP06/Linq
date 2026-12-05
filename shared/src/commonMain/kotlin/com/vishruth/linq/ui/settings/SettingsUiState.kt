@@ -1,5 +1,6 @@
-﻿package com.vishruth.linq.ui.settings
+package com.vishruth.linq.ui.settings
 
+import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.net.PairedDeviceInfo
 import com.vishruth.linq.net.ServerState
 
@@ -19,9 +20,28 @@ sealed interface SettingsMessage {
     data class Copied(override val key: Long) : SettingsMessage
 
     data class PinExpired(override val key: Long) : SettingsMessage
+
+    data class NameSaved(override val key: Long) : SettingsMessage
 }
 
-/** [pairingAvailable] is false on Android: the phone side does not pair other devices. */
+enum class DeviceNameError { BLANK, TOO_LONG }
+
+/** The phone's own section: which laptop it is paired with, and its device name. */
+data class PhoneSettingsState(
+    val laptopName: String? = null,
+    val laptopAddress: String? = null,
+    val connection: ConnectionState = ConnectionState.OFFLINE,
+    val deviceName: String = "",
+    val savedDeviceName: String = "",
+    val deviceNameError: DeviceNameError? = null,
+    val confirmUnpair: Boolean = false,
+) {
+    val canSaveName: Boolean get() = deviceNameError == null && deviceName.trim() != savedDeviceName
+}
+
+/**
+ * [pairingAvailable] is true on the laptop (it pairs phones). [phone] is set on the phone (it pairs with a laptop).
+ */
 data class SettingsUiState(
     val pairingAvailable: Boolean = false,
     val server: ServerState = ServerState.Stopped,
@@ -29,4 +49,5 @@ data class SettingsUiState(
     val devices: List<PairedDeviceInfo> = emptyList(),
     val confirmUnpair: PairedDeviceInfo? = null,
     val message: SettingsMessage? = null,
+    val phone: PhoneSettingsState? = null,
 )

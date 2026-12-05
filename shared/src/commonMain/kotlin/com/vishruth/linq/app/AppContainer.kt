@@ -5,9 +5,11 @@ import com.vishruth.linq.core.Clock
 import com.vishruth.linq.data.FileStore
 import com.vishruth.linq.data.ItemRepository
 import com.vishruth.linq.data.LinqDatabase
+import com.vishruth.linq.data.PairingRepository
 import com.vishruth.linq.data.SettingsStore
 import com.vishruth.linq.debug.SampleData
 import com.vishruth.linq.model.DeviceSource
+import com.vishruth.linq.net.ConnectionStatus
 import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.platform.ClipboardManager
 import com.vishruth.linq.platform.UriOpener
@@ -18,11 +20,14 @@ import kotlinx.coroutines.launch
 /**
  * Holds the app's long-lived dependencies. Each app shell builds one with platform inputs and passes it to `App`.
  *
- * @property localSource which device this app is (PHONE on Android, LAPTOP on desktop).
+ * @property role which side this app is (PHONE on Android, LAPTOP on desktop).
  * @property debugTools when true, sample-data actions are available in the UI.
  * @property sendOnEnter when true, Enter in the input field sends (desktop).
  * @property scope application-lifetime scope, cancelled by [close].
+ * @property connection the state shown in the connection chip.
  * @property pairing lets this device pair phones. Only the desktop has one, so it is null on Android.
+ * @property phonePairing pairs this phone with a laptop. Only the phone has one, so it is null on desktop.
+ * @property showEmulatorShortcut when true, the pairing screen offers to fill in `10.0.2.2`.
  * @property services started in order by [start] and stopped by [close].
  */
 class AppContainer(
@@ -35,12 +40,17 @@ class AppContainer(
     val clock: Clock,
     val dispatchers: AppDispatchers,
     val scope: CoroutineScope,
-    val localSource: DeviceSource,
+    val role: AppRole,
     val debugTools: Boolean,
     val sendOnEnter: Boolean,
+    val connection: ConnectionStatus,
     val pairing: PairingController? = null,
+    val phonePairing: PairingRepository? = null,
+    val showEmulatorShortcut: Boolean = false,
     val services: List<AppService> = emptyList(),
 ) {
+    val localSource: DeviceSource get() = role.source
+
     val sampleData: SampleData? = if (debugTools) SampleData(repository, fileStore, clock) else null
 
     /** Starts the [services] one after another in the background. */

@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.settings
+package com.vishruth.linq.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,9 +107,8 @@ fun SettingsScreen(
                         nowMillis = nowMillis,
                         onUnpair = { onEvent(SettingsEvent.RequestUnpair(it)) },
                     )
-                } else {
-                    Text(Strings.PAIRING_UNAVAILABLE, style = MaterialTheme.typography.bodyLarge)
                 }
+                state.phone?.let { PhoneSection(it, onEvent) }
                 Text(
                     text = Strings.SETTINGS_MORE_LATER,
                     style = MaterialTheme.typography.bodySmall,
@@ -117,6 +116,18 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    if (state.phone?.confirmUnpair == true) {
+        AlertDialog(
+            onDismissRequest = { onEvent(SettingsEvent.DismissUnpairPhone) },
+            title = { Text(Strings.UNPAIR_PHONE_CONFIRM_TITLE) },
+            text = { Text(Strings.UNPAIR_PHONE_CONFIRM_TEXT) },
+            confirmButton = {
+                TextButton(onClick = { onEvent(SettingsEvent.ConfirmUnpairPhone) }) { Text(Strings.UNPAIR) }
+            },
+            dismissButton = { TextButton(onClick = { onEvent(SettingsEvent.DismissUnpairPhone) }) { Text(Strings.CANCEL) } },
+        )
     }
 
     state.confirmUnpair?.let { device ->
@@ -134,6 +145,7 @@ private fun SettingsMessage.text(): String = when (this) {
     is SettingsMessage.Paired -> Strings.pairedWith(deviceName)
     is SettingsMessage.Copied -> Strings.COPIED
     is SettingsMessage.PinExpired -> Strings.PIN_EXPIRED_MESSAGE
+    is SettingsMessage.NameSaved -> Strings.DEVICE_NAME_SAVED
 }
 
 private fun ServerState.label(): String = when (this) {

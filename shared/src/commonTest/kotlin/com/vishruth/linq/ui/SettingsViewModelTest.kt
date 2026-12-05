@@ -1,12 +1,17 @@
-﻿package com.vishruth.linq.ui
+package com.vishruth.linq.ui
 
 import com.vishruth.linq.core.Clock
+import com.vishruth.linq.data.FakePairingRepository
+import com.vishruth.linq.data.PairingInfo
+import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.net.PairedDeviceInfo
 import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.PairingEvent
 import com.vishruth.linq.net.PairingSession
 import com.vishruth.linq.net.ServerState
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.ui.settings.DeviceNameError
+import com.vishruth.linq.ui.settings.PhoneSettingsDependencies
 import com.vishruth.linq.ui.settings.SettingsEvent
 import com.vishruth.linq.ui.settings.SettingsMessage
 import com.vishruth.linq.ui.settings.SettingsViewModel
@@ -16,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
@@ -171,5 +177,79 @@ class SettingsViewModelTest {
         vm.onEvent(SettingsEvent.ConfirmUnpair)
         assertEquals(listOf("d1"), controller.unpaired)
         assertNull(vm.uiState.value.confirmUnpair)
+    }
+
+    private fun phoneDeps(pairing: FakePairingRepository, names: MutableStateFlow<String>, connection: MutableStateFlow<ConnectionState>) =
+        PhoneSettingsDependencies(
+            pairing = pairing,
+            connection = connection,
+            deviceName = names,
+            saveDeviceName = { names.value = it },
+        )
+
+    @Test
+    fun phoneSectionShowsTheLaptopAndConnection() = runTest {
+        val pairing = FakePairingRepository(PairingInfo("10.0.2.2", 48721, "t", "LAPTOP-1"))
+        val connection = MutableStateFlow(ConnectionState.SEARCHING)
+        val vm = SettingsViewModel(null, RecordingClipboard(), Clock { 0 }, phoneDeps(pairing, MutableStateFlow("Pixel"), connection))
+        val phone = assertNotNull(vm.uiState.value.phone)
+        assertFalse(vm.uiState.value.pairingAvailable)
+        assertEquals("LAPTOP-1", phone.laptopName)
+        assertEquals("10.0.2.2:48721", phone.laptopAddress)
+        assertEquals(ConnectionState.SEARCHING, phone.connection)
+        connection.value = ConnectionState.CONNECTED
+        assertEquals(ConnectionState.CONNECTED, vm.uiState.value.phone?.connection)
+    }
+
+    @Test
+    fun laptopHasNoPhoneSection() = runTest {
+        val vm = SettingsViewModel(FakePairingController(nowFromScheduler()), RecordingClipboard(), Clock { 0 })
+        assertNull(vm.uiState.value.phone)
+    }
+
+    @Test
+    fun unpairThisPhoneNeedsConfirmation() = runTest {
+        val pairing = FakePairingRepository(PairingInfo("10.0.2.2", 48721, "t", "LAPTOP-1"))
+        val vm = SettingsViewModel(
+            null, RecordingClipboard(), Clock { 0 },
+            phoneDeps(pairing, MutableStateFlow("Pixel"), MutableStateFlow(ConnectionState.CONNECTED)),
+        )
+        vm.onEvent(SettingsEvent.RequestUnpairPhone)
+        assertTrue(vm.uiState.value.phone?.confirmUnpair == true)
+        vm.onEvent(SettingsEvent.DismissUnpairPhone)
+        assertEquals(0, pairing.unpairCalls)
+
+        vm.onEvent(SettingsEvent.RequestUnpairPhone)
+        vm.onEvent(SettingsEvent.ConfirmUnpairPhone)
+        assertEquals(1, pairing.unpairCalls)
+        assertFalse(vm.uiState.value.phone?.confirmUnpair == true)
+        assertNull(vm.uiState.value.phone?.laptopName)
+    }
+
+    @Test
+    fun deviceNameIsValidatedAndSaved() = runTest {
+        val names = MutableStateFlow("Pixel")
+        val vm = SettingsViewModel(
+            null, RecordingClipboard(), Clock { 0 },
+            phoneDeps(FakePairingRepository(), names, MutableStateFlow(ConnectionState.OFFLINE)),
+        )
+        assertEquals("Pixel", vm.uiState.value.phone?.deviceName)
+        assertFalse(vm.uiState.value.phone?.canSaveName == true)
+
+        vm.onEvent(SettingsEvent.DeviceNameChanged("   "))
+        assertEquals(DeviceNameError.BLANK, vm.uiState.value.phone?.deviceNameError)
+        vm.onEvent(SettingsEvent.SaveDeviceName)
+        assertEquals("Pixel", names.value)
+
+        vm.onEvent(SettingsEvent.DeviceNameChanged("x".repeat(41)))
+        assertEquals(DeviceNameError.TOO_LONG, vm.uiState.value.phone?.deviceNameError)
+
+        vm.onEvent(SettingsEvent.DeviceNameChanged("  My Pixel  "))
+        assertNull(vm.uiState.value.phone?.deviceNameError)
+        assertTrue(vm.uiState.value.phone?.canSaveName == true)
+        vm.onEvent(SettingsEvent.SaveDeviceName)
+        assertEquals("My Pixel", names.value)
+        assertIs<SettingsMessage.NameSaved>(vm.uiState.value.message)
+        assertFalse(vm.uiState.value.phone?.canSaveName == true)
     }
 }
