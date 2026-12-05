@@ -2,6 +2,7 @@ package com.vishruth.linq.data
 
 import com.vishruth.linq.model.Item
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
 
 /**
  * Single access point for items.
@@ -13,9 +14,28 @@ interface ItemRepository {
     /**
      * Inserts [item]. Returns true if it was new, false if an item with the same id already existed.
      * On the sync authority (desktop) a null `syncSeq` is replaced by the next sequence number, unless the item
-     * is `localOnly`.
+     * is `localOnly` or a file whose bytes are still MISSING (it is numbered by [markFileReady]).
      */
     suspend fun insert(item: Item): Boolean
+
+    /**
+     * The bytes of a MISSING file are now stored at [localPath]. On the desktop this also assigns the item's
+     * sequence number, which publishes it. Returns the item's `syncSeq` after the change, or null if the item is
+     * not a live MISSING item (deleted meanwhile, already READY, unknown).
+     */
+    suspend fun markFileReady(id: String, localPath: String, sizeBytes: Long, mimeType: String?): Long?
+
+    /** The file of [id] cannot be transferred (permanent error). */
+    suspend fun markFileFailed(id: String): Boolean
+
+    /** Sets a FAILED file back to MISSING so it is downloaded again. */
+    suspend fun markFileMissing(id: String): Boolean
+
+    /** Live, numbered items whose bytes still have to be downloaded, in sequence order. */
+    suspend fun getMissingFiles(): List<Item>
+
+    /** Ids of items that were just deleted (locally or by the other device), so running transfers can stop. */
+    val deletedIds: SharedFlow<String>
 
     /** Live items created today (device-local midnight to midnight), newest first. */
     fun observeToday(): Flow<List<Item>>

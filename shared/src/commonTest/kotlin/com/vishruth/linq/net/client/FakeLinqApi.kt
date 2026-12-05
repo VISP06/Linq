@@ -9,6 +9,8 @@ import com.vishruth.linq.net.PostItemRequest
 import com.vishruth.linq.net.PostItemResponse
 import com.vishruth.linq.net.WsEvent
 import kotlinx.coroutines.channels.Channel
+import kotlinx.io.Source
+import kotlinx.io.readByteArray
 
 /** Scriptable [LinqApi]. Each call returns the matching `next...` value and is recorded. */
 class FakeLinqApi : LinqApi {
@@ -53,6 +55,36 @@ class FakeLinqApi : LinqApi {
     override suspend fun deleteItem(id: String): AppResult<PostItemResponse> {
         calls += "delete:$id"
         return nextDelete(id)
+    }
+
+    /** Bytes served by [downloadFile], by item id. */
+    val downloads = mutableMapOf<String, ByteArray>()
+    var nextUpload: (String) -> AppResult<PostItemResponse> = { AppResult.Success(PostItemResponse(it, 1)) }
+    val uploaded = mutableMapOf<String, ByteArray>()
+
+    override suspend fun uploadFile(
+        id: String,
+        size: Long,
+        open: suspend () -> Source?,
+        onProgress: (bytesSent: Long) -> Unit,
+    ): AppResult<PostItemResponse> {
+        calls += "upload:$id"
+        val bytes = open()?.use { it.readByteArray() } ?: return AppResult.Failure(ApiError.Unknown)
+        uploaded[id] = bytes
+        onProgress(bytes.size.toLong())
+        return nextUpload(id)
+    }
+
+    override suspend fun downloadFile(
+        id: String,
+        onProgress: (bytesReceived: Long, totalBytes: Long?) -> Unit,
+        write: suspend (bytes: ByteArray, length: Int) -> Unit,
+    ): AppResult<DownloadedFile> {
+        calls += "download:$id"
+        val bytes = downloads[id] ?: return AppResult.Failure(ApiError.Server("not_found"))
+        write(bytes, bytes.size)
+        onProgress(bytes.size.toLong(), bytes.size.toLong())
+        return AppResult.Success(DownloadedFile(null, bytes.size.toLong()))
     }
 
     override suspend fun openEvents(deviceName: String?): AppResult<EventStream> {

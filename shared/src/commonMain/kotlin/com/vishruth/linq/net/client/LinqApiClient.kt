@@ -1,6 +1,7 @@
 package com.vishruth.linq.net.client
 
 import com.vishruth.linq.core.AppResult
+import com.vishruth.linq.data.FileTooLargeException
 import com.vishruth.linq.net.ApiJson
 import com.vishruth.linq.net.ApiPaths
 import com.vishruth.linq.net.ErrorCodes
@@ -16,6 +17,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.pluginOrNull
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -23,15 +28,27 @@ import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
+import io.ktor.client.request.prepareGet
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.contentLength
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import kotlinx.io.Source
 import kotlinx.io.IOException
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
@@ -92,6 +109,61 @@ class LinqApiClient(
         parse(httpClient.delete(url(ApiPaths.item(id))) { authorize() }, PostItemResponse.serializer())
     }
 
+    override suspend fun uploadFile(
+        id: String,
+        size: Long,
+        open: suspend () -> Source?,
+        onProgress: (bytesSent: Long) -> Unit,
+    ): AppResult<PostItemResponse> = call {
+        val source = open() ?: return@call failure(ApiError.Unknown)
+        val response = httpClient.put(url(ApiPaths.itemFile(id))) {
+            authorize()
+            fileTimeouts()
+            setBody(SourceBody(source, size, onProgress))
+        }
+        parse(response, PostItemResponse.serializer())
+    }
+
+    override suspend fun downloadFile(
+        id: String,
+        onProgress: (bytesReceived: Long, totalBytes: Long?) -> Unit,
+        write: suspend (bytes: ByteArray, length: Int) -> Unit,
+    ): AppResult<DownloadedFile> = call {
+        httpClient.prepareGet(url(ApiPaths.itemFile(id))) {
+            authorize()
+            fileTimeouts()
+        }.execute { response ->
+            if (!response.status.isSuccess()) return@execute failure(errorOf(response))
+            val total = response.contentLength()
+            val channel = response.bodyAsChannel()
+            val buffer = ByteArray(CHUNK_BYTES)
+            var received = 0L
+            while (true) {
+                val read = channel.readAvailable(buffer, 0, buffer.size)
+                if (read == -1) break
+                if (read == 0) continue
+                write(buffer, read)
+                received += read
+                onProgress(received, total)
+            }
+            if (total != null && received != total) {
+                failure(ApiError.Unreachable)
+            } else {
+                AppResult.Success(DownloadedFile(response.contentType()?.withoutParameters()?.toString(), received))
+            }
+        }
+    }
+
+    /** No total timeout for file transfers, only connect and idle limits (when the client has HttpTimeout). */
+    private fun HttpRequestBuilder.fileTimeouts() {
+        if (httpClient.pluginOrNull(HttpTimeout) == null) return
+        timeout {
+            connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
+            socketTimeoutMillis = FILE_SOCKET_TIMEOUT_MILLIS
+            requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+        }
+    }
+
     /**
      * Opens `WS /ws`. A refused upgrade does not tell why, so the client then asks `/me`: a 401 there becomes
      * [ApiError.Unauthorized], anything else [ApiError.Unreachable] or the `/me` error.
@@ -150,6 +222,8 @@ class LinqApiClient(
             block()
         } catch (e: CancellationException) {
             throw e
+        } catch (_: FileTooLargeException) {
+            failure(ApiError.Server(ErrorCodes.FILE_TOO_LARGE))
         } catch (_: HttpRequestTimeoutException) {
             failure(ApiError.Timeout)
         } catch (_: ConnectTimeoutException) {
@@ -166,7 +240,33 @@ class LinqApiClient(
 
     private fun failure(error: ApiError): AppResult.Failure = AppResult.Failure(error)
 
+    /** A request body streamed from [source] in chunks, closing it at the end. */
+    private class SourceBody(
+        private val source: Source,
+        override val contentLength: Long,
+        private val onProgress: (Long) -> Unit,
+    ) : OutgoingContent.WriteChannelContent() {
+        override val contentType: ContentType = ContentType.Application.OctetStream
+
+        override suspend fun writeTo(channel: ByteWriteChannel) {
+            val buffer = ByteArray(CHUNK_BYTES)
+            var sent = 0L
+            try {
+                while (true) {
+                    val read = withContext(Dispatchers.IO) { source.readAtMostTo(buffer, 0, buffer.size) }
+                    if (read == -1) break
+                    channel.writeFully(buffer, 0, read)
+                    sent += read
+                    onProgress(sent)
+                }
+            } finally {
+                source.close()
+            }
+        }
+    }
+
     private companion object {
         const val DEFAULT_LOCKOUT_SECONDS = 60
+        const val CHUNK_BYTES = 64 * 1024
     }
 }

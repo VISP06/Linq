@@ -82,6 +82,7 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(libs.ktor.server.testHost)
+            implementation(libs.ktor.client.okhttp)
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)

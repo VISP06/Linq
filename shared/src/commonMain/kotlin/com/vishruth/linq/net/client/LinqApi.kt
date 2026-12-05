@@ -8,6 +8,7 @@ import com.vishruth.linq.net.PairResponse
 import com.vishruth.linq.net.PostItemRequest
 import com.vishruth.linq.net.PostItemResponse
 import com.vishruth.linq.net.WsEvent
+import kotlinx.io.Source
 
 /** The laptop's HTTP API as seen by the phone. Failures carry an [ApiError]. */
 interface LinqApi {
@@ -28,9 +29,33 @@ interface LinqApi {
     /** Tombstones the item on the laptop. An unknown id fails with `ApiError.Server("not_found")`. */
     suspend fun deleteItem(id: String): AppResult<PostItemResponse>
 
+    /**
+     * Streams [size] bytes from the source returned by [open] to `PUT /items/{id}/file`. [onProgress] gets the
+     * number of bytes sent so far. File transfers have no total timeout, only a 30 s idle timeout.
+     */
+    suspend fun uploadFile(
+        id: String,
+        size: Long,
+        open: suspend () -> Source?,
+        onProgress: (bytesSent: Long) -> Unit,
+    ): AppResult<PostItemResponse>
+
+    /**
+     * Streams `GET /items/{id}/file` chunk by chunk into [write]. A [write] that throws `FileTooLargeException`
+     * ends the download with `ApiError.Server("file_too_large")`.
+     */
+    suspend fun downloadFile(
+        id: String,
+        onProgress: (bytesReceived: Long, totalBytes: Long?) -> Unit,
+        write: suspend (bytes: ByteArray, length: Int) -> Unit,
+    ): AppResult<DownloadedFile>
+
     /** Opens the event WebSocket, sending [deviceName] so the laptop shows the current name. */
     suspend fun openEvents(deviceName: String?): AppResult<EventStream>
 }
+
+/** What the server said about a downloaded file. */
+data class DownloadedFile(val mimeType: String?, val sizeBytes: Long)
 
 /** An open event WebSocket. */
 interface EventStream {

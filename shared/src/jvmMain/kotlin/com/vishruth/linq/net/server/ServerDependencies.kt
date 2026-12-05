@@ -3,6 +3,7 @@ package com.vishruth.linq.net.server
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
 import com.vishruth.linq.core.Logger
+import com.vishruth.linq.data.FileStore
 import com.vishruth.linq.data.ItemRepository
 import com.vishruth.linq.data.PairedDeviceRepository
 
@@ -15,6 +16,7 @@ class ServerDependencies(
     val pairing: PairingManager,
     val devices: PairedDeviceRepository,
     val items: ItemRepository,
+    val files: FileStore,
     val connectedPhones: ConnectedPhones,
     val phoneItems: PhoneItemEvents = PhoneItemEvents(),
     val clock: Clock,

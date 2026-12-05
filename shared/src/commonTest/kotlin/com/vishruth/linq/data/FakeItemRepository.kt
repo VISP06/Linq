@@ -1,9 +1,12 @@
 package com.vishruth.linq.data
 
+import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.SyncStatus
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
@@ -17,6 +20,32 @@ class FakeItemRepository : ItemRepository {
     var failDeletes = false
 
     val live: List<Item> get() = items.value.filterNot { it.isDeleted }
+
+    private val mutableDeletedIds = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    override val deletedIds: SharedFlow<String> = mutableDeletedIds
+
+    override suspend fun markFileReady(id: String, localPath: String, sizeBytes: Long, mimeType: String?): Long? {
+        val found = get(id)?.takeIf { !it.isDeleted && it.fileStatus == FileStatus.MISSING } ?: return null
+        replace(found.copy(fileStatus = FileStatus.READY, localPath = localPath, sizeBytes = sizeBytes, mimeType = mimeType))
+        return found.syncSeq
+    }
+
+    override suspend fun markFileFailed(id: String): Boolean = setFileStatus(id, FileStatus.FAILED)
+
+    override suspend fun markFileMissing(id: String): Boolean = setFileStatus(id, FileStatus.MISSING)
+
+    override suspend fun getMissingFiles(): List<Item> =
+        items.value.filter { it.fileStatus == FileStatus.MISSING && !it.isDeleted && it.syncSeq != null }
+
+    private fun setFileStatus(id: String, status: FileStatus): Boolean {
+        val found = items.value.firstOrNull { it.id == id } ?: return false
+        replace(found.copy(fileStatus = status))
+        return true
+    }
+
+    private fun replace(item: Item) {
+        items.update { list -> list.map { if (it.id == item.id) item else it } }
+    }
 
     override suspend fun insert(item: Item): Boolean {
         check(!failInserts) { "insert failed" }
@@ -41,6 +70,7 @@ class FakeItemRepository : ItemRepository {
             list.map { if (it.id == id) found.copy(deletedAt = 1L, text = null, localPath = null, syncStatus = SyncStatus.PENDING) else it }
         }
         deleted += id
+        mutableDeletedIds.tryEmit(id)
         return true
     }
 

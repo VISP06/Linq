@@ -1,7 +1,9 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import java.io.ByteArrayOutputStream
 
 internal actual fun createThumbnail(absolutePath: String, maxPx: Int): ByteArray? {
@@ -24,10 +26,16 @@ internal actual fun createThumbnail(absolutePath: String, maxPx: Int): ByteArray
     } else {
         decoded
     }
-    val output = ByteArrayOutputStream()
-    val written = scaled.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, output)
+    val opaque = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
+    Canvas(opaque).apply {
+        drawColor(Color.WHITE)
+        drawBitmap(scaled, 0f, 0f, null)
+    }
     if (scaled !== decoded) scaled.recycle()
     decoded.recycle()
+    val output = ByteArrayOutputStream()
+    val written = opaque.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_JPEG_QUALITY, output)
+    opaque.recycle()
     return if (written) output.toByteArray() else null
 }
 

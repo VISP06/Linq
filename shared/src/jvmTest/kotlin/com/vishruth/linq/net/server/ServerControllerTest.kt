@@ -2,6 +2,7 @@ package com.vishruth.linq.net.server
 
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
+import com.vishruth.linq.data.FakeFileStore
 import com.vishruth.linq.data.FakeItemRepository
 import com.vishruth.linq.data.PairedDeviceRepository
 import com.vishruth.linq.net.ServerState
@@ -50,6 +51,7 @@ class ServerControllerTest {
             pairing = PairingManager(clock, devices, ConsoleLogger),
             devices = devices,
             items = FakeItemRepository(),
+            files = FakeFileStore(),
             connectedPhones = ConnectedPhones(),
             clock = clock,
         )

@@ -1,7 +1,9 @@
 package com.vishruth.linq.net.client
 
 import com.vishruth.linq.core.AppResult
+import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
+import com.vishruth.linq.data.FakeFileStore
 import com.vishruth.linq.data.FakeItemRepository
 import com.vishruth.linq.data.FakePairingRepository
 import com.vishruth.linq.data.FakeSyncSettings
@@ -35,11 +37,13 @@ class SyncEngineTest {
     private val repository = FakeItemRepository()
     private val settings = FakeSyncSettings()
     private val pairing = FakePairingRepository(initial = info)
+    private val files = FakeFileStore()
 
     private suspend fun TestScope.started(): SyncEngine {
         api.now = { testScheduler.currentTime }
         val engine = SyncEngine(
-            pairing, factory, repository, settings, backgroundScope, ConsoleLogger,
+            pairing, factory, repository, settings, files, TransferTracker(Clock { testScheduler.currentTime }),
+            backgroundScope, ConsoleLogger,
             backoff = BackoffPolicy(jitterRatio = 0.0),
         )
         engine.start()

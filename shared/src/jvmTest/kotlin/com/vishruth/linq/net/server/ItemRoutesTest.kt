@@ -117,7 +117,7 @@ class ItemRoutesTest {
             PostItemRequest(uuid(), 1, "TEXT", "   ") to ErrorCodes.BAD_REQUEST,
             PostItemRequest("not-a-uuid", 1, "TEXT", "x") to ErrorCodes.BAD_REQUEST,
             PostItemRequest(uuid(), -1, "TEXT", "x") to ErrorCodes.BAD_REQUEST,
-            PostItemRequest(uuid(), 1, "IMAGE", "x") to ErrorCodes.UNSUPPORTED_TYPE,
+            PostItemRequest(uuid(), 1, "IMAGE", "x") to ErrorCodes.BAD_REQUEST,
             PostItemRequest(uuid(), 1, "FILE", "x") to ErrorCodes.UNSUPPORTED_TYPE,
         )
         for ((request, code) in cases) {
@@ -272,6 +272,7 @@ class ItemRoutesTest {
                 pairing = PairingManager(fixture.clock, fixture.devices, ConsoleLogger),
                 devices = fixture.devices,
                 items = RoomItemRepository(fixture.database.itemDao(), fixture.files, fixture.clock, assignsSeq = true),
+                files = fixture.files,
                 connectedPhones = ConnectedPhones(),
                 clock = fixture.clock,
                 isAddressAllowed = { true },

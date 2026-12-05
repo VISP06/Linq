@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import com.vishruth.linq.core.AppResult
 import kotlinx.io.IOException
@@ -10,7 +10,25 @@ data class StoredFile(val relativePath: String, val sizeBytes: Long)
 /** Thrown (wrapped in [AppResult.Failure.error]) when a stream exceeds the size cap. */
 class FileTooLargeException(val limitBytes: Long) : IOException("File exceeds the limit of $limitBytes bytes")
 
-/** Local storage for item files. All paths are relative to a fixed root and validated against traversal. */
+/**
+ * Writes one file chunk by chunk (for network streams). The data goes to a temp file; [commit] moves it into
+ * place atomically, [abort] deletes it. [write] throws [FileTooLargeException] once the limit is passed (the temp
+ * file is then already deleted).
+ */
+interface FileWriter {
+    val bytesWritten: Long
+
+    suspend fun write(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size)
+
+    suspend fun commit(): AppResult<StoredFile>
+
+    suspend fun abort()
+}
+
+/**
+ * Local storage for item files. All paths are relative to a fixed root and validated against traversal.
+ * Thumbnails are cached next to the file as `<id>/<id>.thumb.jpg` and deleted with it.
+ */
 interface FileStore {
     /**
      * Streams [source] into the store as `<id>/<sanitized fileName>`. The write is atomic and is aborted
@@ -18,10 +36,13 @@ interface FileStore {
      */
     suspend fun save(id: String, fileName: String, mimeType: String?, source: Source): AppResult<StoredFile>
 
+    /** Starts writing `<id>/<sanitized fileName>` chunk by chunk, with at most [maxBytes] bytes. */
+    suspend fun openWriter(id: String, fileName: String, mimeType: String?, maxBytes: Long): AppResult<FileWriter>
+
     /** Opens the stored file for reading. The caller must close the returned source. */
     suspend fun open(path: String): AppResult<Source>
 
-    /** Deletes the file. Returns true when a file was removed. */
+    /** Deletes the file and its cached thumbnail. Returns true when a file was removed. */
     suspend fun delete(path: String): AppResult<Boolean>
 
     /** Size in bytes, or null when the file does not exist or the path is invalid. */
@@ -30,8 +51,14 @@ interface FileStore {
     /** Total size of all stored files in bytes. */
     suspend fun totalSize(): Long
 
-    /** PNG bytes of a thumbnail that fits in [maxPx] x [maxPx], or null when the file is not a readable image. */
-    suspend fun thumbnailFor(path: String, maxPx: Int = DEFAULT_THUMBNAIL_PX): ByteArray?
+    /**
+     * JPEG bytes of the cached thumbnail (at most [DEFAULT_THUMBNAIL_PX] px, white behind transparency), created on
+     * first use. Null when the file is missing or not a readable image.
+     */
+    suspend fun thumbnailFor(path: String): ByteArray?
+
+    /** Format and size of a stored image, read from its header only. Null when it is not a supported image. */
+    suspend fun imageInfo(path: String): ImageInfo?
 
     companion object {
         const val DEFAULT_THUMBNAIL_PX = 512

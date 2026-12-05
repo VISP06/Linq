@@ -7,8 +7,9 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Queries used by the UI exclude tombstones (`deletedAt IS NOT NULL`). Sync queries include them, and never
- * return `localOnly` rows.
+ * Queries used by the UI exclude tombstones (`deletedAt IS NOT NULL`) and, on the desktop, phone files whose
+ * bytes have not arrived yet (`fileStatus = MISSING` without a `syncSeq`). Sync queries include tombstones, and
+ * never return `localOnly` rows or unnumbered rows.
  * The `...WithNextSeq` statements assign `max(syncSeq) + 1` inside the same SQL statement, so the number is
  * allocated atomically with the write (SQLite serializes writers).
  */
@@ -20,9 +21,9 @@ interface ItemDao {
 
     @Query(
         "INSERT OR IGNORE INTO items (id, createdAt, source, type, text, fileName, mimeType, sizeBytes, localPath, " +
-            "syncStatus, syncSeq, deletedAt, localOnly) VALUES (:id, :createdAt, :source, :type, :text, :fileName, " +
-            ":mimeType, :sizeBytes, :localPath, :syncStatus, (SELECT COALESCE(MAX(syncSeq), 0) + 1 FROM items), " +
-            ":deletedAt, 0)",
+            "syncStatus, syncSeq, deletedAt, localOnly, fileStatus) VALUES (:id, :createdAt, :source, :type, :text, " +
+            ":fileName, :mimeType, :sizeBytes, :localPath, :syncStatus, " +
+            "(SELECT COALESCE(MAX(syncSeq), 0) + 1 FROM items), :deletedAt, 0, :fileStatus)",
     )
     suspend fun insertWithNextSeq(
         id: String,
@@ -36,6 +37,7 @@ interface ItemDao {
         localPath: String?,
         syncStatus: String,
         deletedAt: Long?,
+        fileStatus: String,
     ): Long
 
     @Query("SELECT COALESCE(MAX(syncSeq), 0) + 1 FROM items")
@@ -49,11 +51,11 @@ interface ItemDao {
 
     @Query(
         "SELECT * FROM items WHERE deletedAt IS NULL AND createdAt >= :startMillis AND createdAt < :endMillis " +
-            "ORDER BY createdAt DESC",
+            "AND NOT (fileStatus = 'MISSING' AND syncSeq IS NULL) ORDER BY createdAt DESC",
     )
     fun observeRange(startMillis: Long, endMillis: Long): Flow<List<ItemEntity>>
 
-    @Query("SELECT * FROM items WHERE deletedAt IS NULL ORDER BY createdAt DESC")
+    @Query("SELECT * FROM items WHERE deletedAt IS NULL AND NOT (fileStatus = 'MISSING' AND syncSeq IS NULL) ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<ItemEntity>>
 
     @Query("SELECT * FROM items WHERE deletedAt IS NULL")
@@ -98,7 +100,8 @@ interface ItemDao {
     @Query("SELECT * FROM items WHERE syncSeq > :seq AND localOnly = 0 ORDER BY syncSeq ASC LIMIT :limit")
     suspend fun getAfterSeq(seq: Long, limit: Int): List<ItemEntity>
 
-    @Query("SELECT id FROM items WHERE syncSeq IS NULL AND localOnly = 0 ORDER BY createdAt ASC, id ASC")
+    @Query("SELECT id FROM items WHERE syncSeq IS NULL AND localOnly = 0 AND fileStatus != 'MISSING' " +
+            "ORDER BY createdAt ASC, id ASC")
     suspend fun getUnnumberedIds(): List<String>
 
     @Query("UPDATE items SET syncSeq = (SELECT COALESCE(MAX(syncSeq), 0) + 1 FROM items) WHERE id = :id AND syncSeq IS NULL")
@@ -110,6 +113,41 @@ interface ItemDao {
             "OR (deletedAt IS NOT NULL AND deletedAt < :cutoffMillis)",
     )
     suspend fun getExpired(cutoffMillis: Long): List<ItemEntity>
+
+    /** Desktop: the bytes of a phone file arrived. Numbers it in the same statement. Returns 0 unless it was MISSING. */
+    @Query(
+        "UPDATE items SET fileStatus = :ready, localPath = :localPath, sizeBytes = :sizeBytes, mimeType = :mimeType, " +
+            "syncSeq = (SELECT COALESCE(MAX(syncSeq), 0) + 1 FROM items) " +
+            "WHERE id = :id AND deletedAt IS NULL AND fileStatus = :missing",
+    )
+    suspend fun markFileReadyWithNextSeq(
+        id: String,
+        localPath: String,
+        sizeBytes: Long,
+        mimeType: String?,
+        ready: String,
+        missing: String,
+    ): Int
+
+    /** Phone: the bytes of a laptop file arrived. Returns 0 unless it was MISSING and live. */
+    @Query(
+        "UPDATE items SET fileStatus = :ready, localPath = :localPath, sizeBytes = :sizeBytes, mimeType = :mimeType " +
+            "WHERE id = :id AND deletedAt IS NULL AND fileStatus = :missing",
+    )
+    suspend fun markFileReady(
+        id: String,
+        localPath: String,
+        sizeBytes: Long,
+        mimeType: String?,
+        ready: String,
+        missing: String,
+    ): Int
+
+    @Query("UPDATE items SET fileStatus = :fileStatus WHERE id = :id")
+    suspend fun setFileStatus(id: String, fileStatus: String): Int
+
+    @Query("SELECT * FROM items WHERE fileStatus = :missing AND deletedAt IS NULL AND syncSeq IS NOT NULL ORDER BY syncSeq ASC")
+    suspend fun getMissingFiles(missing: String): List<ItemEntity>
 
     @Query("DELETE FROM items WHERE id = :id")
     suspend fun delete(id: String): Int

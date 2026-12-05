@@ -11,6 +11,7 @@ import com.vishruth.linq.data.SettingsStore
 import com.vishruth.linq.net.client.LinqApiClient
 import com.vishruth.linq.net.client.LinqApiFactory
 import com.vishruth.linq.net.client.SyncEngine
+import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.net.client.linqHttpClient
 import com.vishruth.linq.platform.AndroidClipboardManager
 import com.vishruth.linq.platform.AndroidEmulatorDetector
@@ -44,7 +45,8 @@ object AndroidAppContainer {
         }
         val pairing = DefaultPairingRepository(settings, apiFactory, ConsoleLogger)
         val repository = RoomItemRepository(database.itemDao(), fileStore, clock)
-        val sync = SyncEngine(pairing, apiFactory, repository, settings, scope, ConsoleLogger)
+        val transfers = TransferTracker(clock)
+        val sync = SyncEngine(pairing, apiFactory, repository, settings, fileStore, transfers, scope, ConsoleLogger)
         val container = AppContainer(
             database = database,
             fileStore = fileStore,
@@ -61,6 +63,7 @@ object AndroidAppContainer {
             connection = sync,
             phonePairing = pairing,
             phoneSystem = AndroidPhoneSystemSettings(appContext),
+            transfers = transfers,
             showEmulatorShortcut = debugTools || AndroidEmulatorDetector().isEmulator(),
             services = listOf(sync, AndroidNetworkWatcher(appContext, sync::kick)),
         )

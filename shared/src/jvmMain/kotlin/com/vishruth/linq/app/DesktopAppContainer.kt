@@ -50,6 +50,7 @@ object DesktopAppContainer {
             pairing = pairingManager,
             devices = devices,
             items = repository,
+            files = fileStore,
             connectedPhones = connectedPhones,
             phoneItems = phoneItems,
             clock = clock,

@@ -3,9 +3,13 @@ package com.vishruth.linq.data
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.dayRangeContaining
 import com.vishruth.linq.core.systemZoneId
+import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.SyncStatus
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,9 +29,12 @@ class RoomItemRepository(
     private val assignsSeq: Boolean = false,
 ) : ItemRepository {
     private val writeMutex = Mutex()
+    private val mutableDeletedIds = MutableSharedFlow<String>(extraBufferCapacity = DELETED_BUFFER)
+
+    override val deletedIds: SharedFlow<String> = mutableDeletedIds.asSharedFlow()
 
     override suspend fun insert(item: Item): Boolean =
-        if (assignsSeq && item.syncSeq == null && !item.localOnly) {
+        if (assignsSeq && item.syncSeq == null && !item.localOnly && item.fileStatus != FileStatus.MISSING) {
             insertWithNextSeq(item)
         } else {
             dao.insert(item.toEntity()) != NOT_INSERTED
@@ -57,8 +64,27 @@ class RoomItemRepository(
         }
         if (changed == 0) return false
         entity.localPath?.let { fileStore.delete(it) }
+        mutableDeletedIds.tryEmit(id)
         true
     }
+
+    override suspend fun markFileReady(id: String, localPath: String, sizeBytes: Long, mimeType: String?): Long? =
+        writeMutex.withLock {
+            val ready = FileStatus.READY.name
+            val missing = FileStatus.MISSING.name
+            val changed = if (assignsSeq) {
+                dao.markFileReadyWithNextSeq(id, localPath, sizeBytes, mimeType, ready, missing)
+            } else {
+                dao.markFileReady(id, localPath, sizeBytes, mimeType, ready, missing)
+            }
+            if (changed == 0) null else dao.get(id)?.syncSeq
+        }
+
+    override suspend fun markFileFailed(id: String): Boolean = dao.setFileStatus(id, FileStatus.FAILED.name) > 0
+
+    override suspend fun markFileMissing(id: String): Boolean = dao.setFileStatus(id, FileStatus.MISSING.name) > 0
+
+    override suspend fun getMissingFiles(): List<Item> = dao.getMissingFiles(FileStatus.MISSING.name).map { it.toDomain() }
 
     override suspend fun deleteAll(): Int {
         val live = dao.getLive()
@@ -136,6 +162,7 @@ class RoomItemRepository(
         localPath = item.localPath,
         syncStatus = item.syncStatus.name,
         deletedAt = item.deletedAt,
+        fileStatus = item.fileStatus.name,
     ) != NOT_INSERTED
 
     private suspend fun insertRemote(incoming: Item) {
@@ -150,6 +177,7 @@ class RoomItemRepository(
             dao.tombstone(existing.id, deletedAt, SyncStatus.SYNCED.name, incoming.syncSeq ?: existing.syncSeq)
         }
         existing.localPath?.let { fileStore.delete(it) }
+        mutableDeletedIds.tryEmit(existing.id)
     }
 
     /**
@@ -189,6 +217,7 @@ class RoomItemRepository(
 
     private companion object {
         const val NOT_INSERTED = -1L
+        const val DELETED_BUFFER = 64
         const val MILLIS_PER_DAY = 24L * 60 * 60 * 1000
     }
 }

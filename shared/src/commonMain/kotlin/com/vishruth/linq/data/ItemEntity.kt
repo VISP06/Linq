@@ -23,4 +23,5 @@ data class ItemEntity(
     val syncSeq: Long?,
     val deletedAt: Long?,
     @ColumnInfo(defaultValue = "0") val localOnly: Boolean,
+    @ColumnInfo(defaultValue = "NONE") val fileStatus: String,
 )

@@ -3,8 +3,9 @@ package com.vishruth.linq.net.server
 import androidx.room.Room
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
-import com.vishruth.linq.data.FakeFileStore
+import com.vishruth.linq.core.TestDispatchers
 import com.vishruth.linq.data.LinqDatabase
+import com.vishruth.linq.data.LocalFileStore
 import com.vishruth.linq.data.PairedDeviceRepository
 import com.vishruth.linq.data.RoomItemRepository
 import com.vishruth.linq.data.RoomPairedDeviceRepository
@@ -24,6 +25,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import java.io.File
+import java.nio.file.Files
 
 /** A server wired to an in-memory database and a settable clock. */
 class ServerTestFixture(devicesOverride: ((PairedDeviceRepository) -> PairedDeviceRepository)? = null) {
@@ -33,7 +36,8 @@ class ServerTestFixture(devicesOverride: ((PairedDeviceRepository) -> PairedDevi
     val realDevices: PairedDeviceRepository = RoomPairedDeviceRepository(database.pairedDeviceDao())
     val devices: PairedDeviceRepository = devicesOverride?.invoke(realDevices) ?: realDevices
     val pairing = PairingManager(clock, devices, ConsoleLogger)
-    val files = FakeFileStore()
+    val filesDir: File = Files.createTempDirectory("linq-server-files").toFile()
+    val files = LocalFileStore(filesDir.absolutePath, TestDispatchers)
     val items = RoomItemRepository(database.itemDao(), files, clock, zoneId = { "UTC" }, assignsSeq = true)
     val connectedPhones = ConnectedPhones()
 
@@ -46,6 +50,7 @@ class ServerTestFixture(devicesOverride: ((PairedDeviceRepository) -> PairedDevi
         pairing = pairing,
         devices = devices,
         items = items,
+        files = files,
         connectedPhones = connectedPhones,
         clock = clock,
         isAddressAllowed = { address ->
@@ -56,6 +61,7 @@ class ServerTestFixture(devicesOverride: ((PairedDeviceRepository) -> PairedDevi
 
     fun close() {
         database.close()
+        filesDir.deleteRecursively()
     }
 
     fun advanceSeconds(seconds: Long) {

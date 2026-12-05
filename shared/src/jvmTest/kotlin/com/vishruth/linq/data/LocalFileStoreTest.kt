@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.core.Constants
@@ -13,6 +13,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -174,7 +175,7 @@ class LocalFileStoreTest {
     @Test
     fun smallImageThumbnailKeepsSize() = runTest {
         store.save("img2", "small.png", "image/png", sourceOf(pngBytes(40, 30)))
-        val decoded = assertNotNull(ImageIO.read(ByteArrayInputStream(assertNotNull(store.thumbnailFor("img2/small.png", 512)))))
+        val decoded = assertNotNull(ImageIO.read(ByteArrayInputStream(assertNotNull(store.thumbnailFor("img2/small.png")))))
         assertEquals(40, decoded.width)
         assertEquals(30, decoded.height)
     }
@@ -184,5 +185,50 @@ class LocalFileStoreTest {
         store.save("txt", "note.txt", "text/plain", sourceOf("hello".encodeToByteArray()))
         assertNull(store.thumbnailFor("txt/note.txt"))
         assertNull(store.thumbnailFor("txt/missing.png"))
+    }
+
+    @Test
+    fun aWriterCommitsAtomicallyAndAbortLeavesNothing() = runTest {
+        val writer = assertIs<AppResult.Success<FileWriter>>(store.openWriter("w1", "a.bin", null, 100)).value
+        writer.write(ByteArray(40) { 1 })
+        writer.write(ByteArray(60) { 2 })
+        assertFalse(File(rootDir, "w1/a.bin").exists())
+        val stored = assertIs<AppResult.Success<StoredFile>>(writer.commit()).value
+        assertEquals(StoredFile("w1/a.bin", 100), stored)
+        assertEquals(100, File(rootDir, "w1/a.bin").length())
+        assertEquals(emptyList(), tempFiles())
+
+        val aborted = assertIs<AppResult.Success<FileWriter>>(store.openWriter("w2", "b.bin", null, 100)).value
+        aborted.write(ByteArray(10))
+        aborted.abort()
+        assertFalse(File(rootDir, "w2/b.bin").exists())
+        assertEquals(emptyList(), tempFiles())
+    }
+
+    @Test
+    fun aWriterStopsAtItsLimitAndDeletesThePartialFile() = runTest {
+        val writer = assertIs<AppResult.Success<FileWriter>>(store.openWriter("w3", "c.bin", null, 10)).value
+        writer.write(ByteArray(10))
+        assertFailsWith<FileTooLargeException> { writer.write(ByteArray(1)) }
+        assertEquals(emptyList(), tempFiles())
+        assertFalse(File(rootDir, "w3/c.bin").exists())
+    }
+
+    @Test
+    fun theThumbnailIsAJpegCachedNextToTheFileAndDeletedWithIt() = runTest {
+        store.save("img3", "alpha.png", "image/png", sourceOf(pngBytes(1200, 600)))
+        val first = assertNotNull(store.thumbnailFor("img3/alpha.png"))
+        val cached = File(rootDir, "img3/img3.thumb.jpg")
+        assertTrue(cached.isFile)
+        assertEquals(0xFF.toByte(), first[0])
+        assertEquals(0xD8.toByte(), first[1])
+        val decoded = assertNotNull(ImageIO.read(ByteArrayInputStream(first)))
+        assertEquals(512, decoded.width)
+        assertContentEquals(first, store.thumbnailFor("img3/alpha.png"))
+
+        assertEquals(ImageInfo(ImageFormat.PNG, 1200, 600), store.imageInfo("img3/alpha.png"))
+        store.delete("img3/alpha.png")
+        assertFalse(cached.exists())
+        assertFalse(File(rootDir, "img3").exists())
     }
 }

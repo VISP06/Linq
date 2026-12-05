@@ -20,6 +20,30 @@ class FakeFileStore : FileStore {
         return AppResult.Success(StoredFile(path, bytes.size.toLong()))
     }
 
+    override suspend fun openWriter(id: String, fileName: String, mimeType: String?, maxBytes: Long): AppResult<FileWriter> {
+        if (failSaves) return AppResult.Failure(AppError("save failed"))
+        val path = "$id/$fileName"
+        return AppResult.Success(
+            object : FileWriter {
+                private val buffer = Buffer()
+                override var bytesWritten: Long = 0
+
+                override suspend fun write(bytes: ByteArray, offset: Int, length: Int) {
+                    if (bytesWritten + length > maxBytes) throw FileTooLargeException(maxBytes)
+                    buffer.write(bytes, offset, offset + length)
+                    bytesWritten += length
+                }
+
+                override suspend fun commit(): AppResult<StoredFile> {
+                    files[path] = buffer.readByteArray()
+                    return AppResult.Success(StoredFile(path, bytesWritten))
+                }
+
+                override suspend fun abort() = Unit
+            },
+        )
+    }
+
     override suspend fun open(path: String): AppResult<Source> {
         val bytes = files[path] ?: return AppResult.Failure(AppError("missing"))
         return AppResult.Success(Buffer().apply { write(bytes) })
@@ -34,5 +58,8 @@ class FakeFileStore : FileStore {
 
     override suspend fun totalSize(): Long = files.values.sumOf { it.size.toLong() }
 
-    override suspend fun thumbnailFor(path: String, maxPx: Int): ByteArray? = null
+    override suspend fun thumbnailFor(path: String): ByteArray? = null
+
+    override suspend fun imageInfo(path: String): ImageInfo? =
+        files[path]?.let { bytes -> ImageHeader.read(Buffer().apply { write(bytes) }) }
 }

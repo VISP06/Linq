@@ -9,9 +9,15 @@ import kotlin.time.Duration.Companion.seconds
 const val CONNECT_TIMEOUT_MILLIS = 4_000L
 const val REQUEST_TIMEOUT_MILLIS = 8_000L
 
-/** WebSocket ping interval. A connection that misses the pong is closed, which detects half-open sockets. */
+/** File transfers: no total time limit, but no data for this long ends the transfer. */
+const val FILE_SOCKET_TIMEOUT_MILLIS = 30_000L
+
+/**
+ * WebSocket ping interval. A connection that misses the pong is closed, which detects half-open sockets.
+ * No client-side max frame size: the OkHttp engine (Android) rejects every WebSocket when one is set. The server
+ * enforces its own 2 MB frame limit, and only the paired laptop sends frames to the phone.
+ */
 val WS_PING_INTERVAL = 15.seconds
-const val WS_MAX_FRAME_BYTES = 2L * 1024 * 1024
 
 /** The engine of this platform: OkHttp on Android, CIO on the JVM desktop. */
 expect fun platformHttpEngine(): HttpClientEngine
@@ -30,6 +36,5 @@ fun linqHttpClient(engine: HttpClientEngine = platformHttpEngine()): HttpClient 
     }
     install(WebSockets) {
         pingIntervalMillis = WS_PING_INTERVAL.inWholeMilliseconds
-        maxFrameSize = WS_MAX_FRAME_BYTES
     }
 }

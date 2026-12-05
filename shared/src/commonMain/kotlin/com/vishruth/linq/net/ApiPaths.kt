@@ -19,4 +19,6 @@ object ApiPaths {
     const val HEADER_DEVICE_NAME = "X-Linq-Device-Name"
 
     fun item(id: String): String = "$ITEMS/$id"
+
+    fun itemFile(id: String): String = "$ITEMS/$id/file"
 }

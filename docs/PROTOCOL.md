@@ -28,21 +28,42 @@ loopback or private: `127.0.0.0/8`, `::1`, `10.0.0.0/8`, `172.16.0.0/12`, `192.1
 | POST | `/items` | yes | `{"id":"<uuid>","createdAt":<ms>,"type":"TEXT","text":"hi"}` | `201 {"id":"<uuid>","syncSeq":7}` new, `200` same body if the id exists |
 | GET | `/items?afterSeq=N&limit=L` | yes | | `200 {"items":[ItemDto...],"latestSeq":M,"hasMore":false}` |
 | DELETE | `/items/{id}` | yes | | `200 {"id":"<uuid>","syncSeq":8}` (also when already deleted), `404 not_found` if unknown |
+| PUT | `/items/{id}/file` | yes | raw bytes (streamed) | `200 {"id":"<uuid>","syncSeq":9}` |
+| GET | `/items/{id}/file` | yes | | `200` raw bytes with `Content-Type`, `Content-Length`, `Content-Disposition: attachment` |
 | WS | `/ws` | yes (Bearer on the upgrade) | optional header `X-Linq-Device-Name` | event stream, see "Events" |
 
-`PUT|GET /items/{id}/file` follow in M8/M9.
-
 ### `ItemDto`
-`{"id","createdAt","source":"PHONE|LAPTOP","type":"TEXT|LINK|IMAGE|FILE","text"?,"deletedAt"?,"syncSeq"?}`.
-A tombstone has `deletedAt` and no `text`. File fields arrive in M8/M9.
+`{"id","createdAt","source":"PHONE|LAPTOP","type":"TEXT|LINK|IMAGE|FILE","text"?,"deletedAt"?,"syncSeq"?,"fileName"?,"mimeType"?,"sizeBytes"?}`.
+A tombstone has `deletedAt` and no content. IMAGE items carry `fileName`, `mimeType`, `sizeBytes`; their bytes are
+fetched with `GET /items/{id}/file`. FILE items are still refused until M9 (`SyncedTypes.FILE_TYPES` is the switch).
 
 ### `POST /items` rules
-- `type` must be `TEXT` or `LINK`, else `400 unsupported_type` (images and files in M8/M9).
+- `type` must be `TEXT`, `LINK` or `IMAGE`, else `400 unsupported_type` (FILE in M9).
+- IMAGE: `fileName` (sanitized by the server), `mimeType` starting with `image/` (else `415 unsupported_media_type`),
+  `sizeBytes` 1 to 25 MB (else `413 file_too_large`), no `text`. The row is stored without a `syncSeq` and stays
+  invisible (UI, `GET /items`, events) until its bytes arrive. The answer is `201 {"id","syncSeq":null}`; a repeat
+  answers `200` with the current `syncSeq` (null until the upload finished).
 - `id` must be a UUID, `text` non-blank and at most 1 MB (UTF-8) else `413 payload_too_large`, `createdAt` >= 0.
   A `createdAt` more than 1 day in the future is replaced by the server's time. Body limit: 2 MB + 64 KB.
 - The server ignores the client's TEXT/LINK choice and detects links itself. The source is always `PHONE`.
 - Idempotent by `id`: a repeated POST (including for an item that was deleted since) changes nothing and returns
   the stored `syncSeq` with `200`.
+
+### `PUT /items/{id}/file` rules
+- Streams the body to a temp file and moves it into place atomically. This route has its own 25 MB limit and is not
+  subject to the 1 MB JSON limit.
+- `Content-Length` over 25 MB or over the declared `sizeBytes`: `413 file_too_large` before reading. Without a length,
+  the upload is aborted (partial file deleted) the moment it passes the declared size: `413 file_too_large`.
+  Fewer bytes than declared: `400 incomplete_upload`.
+- The first bytes must be PNG, JPEG, WebP, GIF or BMP, and the header must say at most 100 megapixels (only the
+  header is read, never the pixels): else `415 unsupported_media_type`. The stored `mimeType` is the sniffed one.
+- On success the item becomes READY and gets the next `syncSeq` in one statement, which publishes it to events and
+  `GET /items`. `200 {"id","syncSeq"}`. A PUT for an item that is already READY drains the body and answers the same.
+  Unknown id: `404 not_found`. Deleted id: `410 gone`.
+
+### `GET /items/{id}/file` rules
+`404 not_found` when the item is unknown or its bytes are not stored (READY) yet, `410 gone` when deleted. The
+`Content-Disposition` file name is reduced to safe ASCII. `X-Content-Type-Options: nosniff`.
 
 ### `GET /items` rules
 `afterSeq` defaults to 0, `limit` defaults to 200 and is clamped to 1..500. Items and tombstones are ordered by
@@ -82,6 +103,11 @@ exception messages.
 | `forbidden_network` | 403 | Source address is not private or loopback |
 | `payload_too_large` | 413 | Body exceeds the limit (1 MB JSON, later 25 MB files) |
 | `bad_request` | 400 | Malformed JSON or invalid fields |
+| `unsupported_type` | 400 | Item type not synced yet (FILE until M9) |
+| `unsupported_media_type` | 415 | Not a supported image, or over 100 megapixels |
+| `file_too_large` | 413 | File over 25 MB or over its declared size |
+| `incomplete_upload` | 400 | Fewer bytes arrived than declared |
+| `gone` | 410 | The item was deleted |
 | `not_found` | 404 | Unknown route |
 | `internal_error` | 500 | Unexpected server error (details are only in the desktop log) |
 
@@ -108,3 +134,13 @@ exception messages.
 - Reconnect: exponential backoff 1 s, 2 s, 4 s ... capped at 30 s, +-20 % jitter, reset after a successful
   connect. App resume, network available and new local items retry at once. A `401` anywhere clears the
   phone's pairing.
+- **Files** (IMAGE now, FILE in M9): the phone POSTs the metadata, then PUTs the bytes, and only then marks the item
+  SYNCED with the returned `syncSeq`. A failed PUT (network) keeps it PENDING; the next connection POSTs again
+  (idempotent) and repeats the PUT. `400`/`413`/`415` mark it FAILED. Uploads run one at a time beside the text
+  pusher, so text is never held up by a big file.
+- The phone stores a received file item as MISSING (a placeholder), advances the cursor as usual, and downloads the
+  bytes (at most 2 at a time); every connection re-queues all MISSING items. After the bytes are stored (and the
+  thumbnail made) the item becomes READY; only then is it announced (notifications). `404`/`410` drop it quietly (the
+  tombstone follows), `413`/`415` mark it FAILED, network errors leave it MISSING for the next connection.
+- Deleting an item stops its running transfer and removes the partial file.
+- File transfers have a 4 s connect timeout and a 30 s idle timeout but no total time limit.

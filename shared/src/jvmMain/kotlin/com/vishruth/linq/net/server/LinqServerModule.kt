@@ -79,6 +79,7 @@ fun Application.linqModule(deps: ServerDependencies) {
                 call.respond(HttpStatusCode.NoContent)
             }
             itemRoutes(deps)
+            fileRoutes(deps)
             eventSocket(deps)
         }
     }

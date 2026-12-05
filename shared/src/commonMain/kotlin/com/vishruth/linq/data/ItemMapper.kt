@@ -1,6 +1,7 @@
 package com.vishruth.linq.data
 
 import com.vishruth.linq.model.DeviceSource
+import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.model.PairedDevice
@@ -20,6 +21,7 @@ internal fun Item.toEntity(): ItemEntity = ItemEntity(
     syncSeq = syncSeq,
     deletedAt = deletedAt,
     localOnly = localOnly,
+    fileStatus = fileStatus.name,
 )
 
 internal fun ItemEntity.toDomain(): Item = Item(
@@ -36,6 +38,7 @@ internal fun ItemEntity.toDomain(): Item = Item(
     syncSeq = syncSeq,
     deletedAt = deletedAt,
     localOnly = localOnly,
+    fileStatus = FileStatus.entries.firstOrNull { it.name == fileStatus } ?: FileStatus.NONE,
 )
 
 internal fun PairedDeviceEntity.toDomain(): PairedDevice = PairedDevice(deviceId, deviceName, tokenHash, pairedAt, lastSeenAt)

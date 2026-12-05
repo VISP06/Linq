@@ -85,14 +85,14 @@ All routes under `/api/v1`. Everything except `/pair` (POST) and `/health` requi
 | GET | `/me` | `{serverDeviceName, deviceId}`, checks that the token is still valid |
 | GET | `/items?afterSeq=<N>&limit=<L>` | items **and tombstones** with `syncSeq > N`, ordered by `syncSeq`, plus `latestSeq` and `hasMore` |
 | POST | `/items` | create text/link item (JSON), idempotent by id; the server answers with the assigned `syncSeq` |
-| PUT | `/items/{id}/file` | upload file bytes (streamed; metadata in headers/query), enforces 25 MB |
-| GET | `/items/{id}/file` | download file bytes (streamed) |
+| PUT | `/items/{id}/file` | upload the bytes of an item POSTed before (streamed, 25 MB cap, magic bytes checked, 100 MP limit); publishes the item with its `syncSeq` |
+| GET | `/items/{id}/file` | download file bytes (streamed, only when READY) |
 | DELETE | `/items/{id}` | delete item: the server tombstones it, assigns a new `syncSeq`, and propagates (idempotent; unknown id = 404) |
 | WS | `/ws` | server -> client events: `item_created`, `item_deleted` (both carry `syncSeq`), `pong`; client -> server: `ping`. The session starts at the server's `latestSeq` when it opens |
 
 Errors are JSON `{error: <code>, retryAfterSeconds?}` with codes `wrong_pin`, `pin_expired`, `locked_out`, `unauthorized`, `forbidden_network`, `payload_too_large`, `bad_request` (plus `rate_limited`, `not_found`, `internal_error`). No stack trace ever reaches a client.
 
-Flow for **file items**: sender POSTs the metadata item first, then PUTs bytes. Receiver marks the item `SYNCED` only after bytes are stored. For laptop -> phone, the WS event carries metadata and the phone downloads the bytes via GET.
+Flow for **file items**: the phone POSTs the metadata (`fileName`, `mimeType`, `sizeBytes`; the row stays hidden and unnumbered on the laptop) and then PUTs the bytes; the PUT makes the item READY and gives it its `syncSeq`. The phone marks it `SYNCED` only after the PUT. For laptop -> phone, the WS event carries the metadata, the phone stores a MISSING placeholder and downloads the bytes via GET. Items carry `fileStatus` (NONE, MISSING, READY, FAILED). Error codes add `unsupported_media_type` (415), `file_too_large` (413), `incomplete_upload` (400) and `gone` (410).
 
 ### 3.4 Pairing and security (decided)
 - **One-time pairing**: desktop shows a **6-digit PIN** (and later a QR containing `host`, `port`, `pin`). PIN is generated with `SecureRandom`, valid for **2 minutes**, single use, max **5 failed attempts** then lockout for 60 s.
