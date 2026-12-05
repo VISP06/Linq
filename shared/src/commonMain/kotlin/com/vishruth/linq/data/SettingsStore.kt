@@ -1,0 +1,123 @@
+﻿package com.vishruth.linq.data
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onStart
+
+/** Persistent app settings. Reads are Flows, writes are suspend functions. */
+class SettingsStore(
+    private val dataStore: DataStore<Preferences>,
+    private val defaultDeviceName: String,
+    private val newId: () -> String = { Uuid.random().toString() },
+) {
+    /** Stable id of this device. Generated on first use and never changes afterwards. */
+    val deviceId: Flow<String> = dataStore.data
+        .onStart { ensureDeviceId() }
+        .mapNotNull { it[DEVICE_ID] }
+        .distinctUntilChanged()
+
+    val deviceName: Flow<String> = dataStore.data
+        .map { it[DEVICE_NAME] ?: defaultDeviceName }
+        .distinctUntilChanged()
+
+    /** Null when this device is not paired. */
+    val pairing: Flow<PairingInfo?> = dataStore.data
+        .map { it.toPairingInfo() }
+        .distinctUntilChanged()
+
+    val lastSyncCursor: Flow<Long> = dataStore.data.map { it[LAST_SYNC_CURSOR] ?: 0L }.distinctUntilChanged()
+
+    val autoCopyIncoming: Flow<Boolean> = dataStore.data
+        .map { it[AUTO_COPY_INCOMING] ?: DEFAULT_AUTO_COPY_INCOMING }
+        .distinctUntilChanged()
+
+    val captureClipboard: Flow<Boolean> = dataStore.data
+        .map { it[CAPTURE_CLIPBOARD] ?: DEFAULT_CAPTURE_CLIPBOARD }
+        .distinctUntilChanged()
+
+    val startWithWindows: Flow<Boolean> = dataStore.data
+        .map { it[START_WITH_WINDOWS] ?: DEFAULT_START_WITH_WINDOWS }
+        .distinctUntilChanged()
+
+    /** Returns the device id, creating and saving it atomically if it does not exist yet. */
+    suspend fun ensureDeviceId(): String {
+        var id = ""
+        dataStore.edit { prefs ->
+            id = prefs[DEVICE_ID] ?: newId().also { prefs[DEVICE_ID] = it }
+        }
+        return id
+    }
+
+    suspend fun setDeviceName(name: String) {
+        dataStore.edit { it[DEVICE_NAME] = name }
+    }
+
+    suspend fun setPairing(info: PairingInfo) {
+        dataStore.edit {
+            it[PAIRING_HOST] = info.host
+            it[PAIRING_PORT] = info.port
+            it[PAIRING_TOKEN] = info.token
+            it[PAIRING_PEER_NAME] = info.peerName
+        }
+    }
+
+    suspend fun clearPairing() {
+        dataStore.edit {
+            it.remove(PAIRING_HOST)
+            it.remove(PAIRING_PORT)
+            it.remove(PAIRING_TOKEN)
+            it.remove(PAIRING_PEER_NAME)
+        }
+    }
+
+    suspend fun setLastSyncCursor(cursor: Long) {
+        dataStore.edit { it[LAST_SYNC_CURSOR] = cursor }
+    }
+
+    suspend fun setAutoCopyIncoming(enabled: Boolean) {
+        dataStore.edit { it[AUTO_COPY_INCOMING] = enabled }
+    }
+
+    suspend fun setCaptureClipboard(enabled: Boolean) {
+        dataStore.edit { it[CAPTURE_CLIPBOARD] = enabled }
+    }
+
+    suspend fun setStartWithWindows(enabled: Boolean) {
+        dataStore.edit { it[START_WITH_WINDOWS] = enabled }
+    }
+
+    private fun Preferences.toPairingInfo(): PairingInfo? {
+        val host = this[PAIRING_HOST] ?: return null
+        val port = this[PAIRING_PORT] ?: return null
+        val token = this[PAIRING_TOKEN] ?: return null
+        val peerName = this[PAIRING_PEER_NAME] ?: return null
+        return PairingInfo(host, port, token, peerName)
+    }
+
+    private companion object {
+        const val DEFAULT_AUTO_COPY_INCOMING = true
+        const val DEFAULT_CAPTURE_CLIPBOARD = true
+        const val DEFAULT_START_WITH_WINDOWS = false
+
+        val DEVICE_ID = stringPreferencesKey("device_id")
+        val DEVICE_NAME = stringPreferencesKey("device_name")
+        val PAIRING_HOST = stringPreferencesKey("pairing_host")
+        val PAIRING_PORT = intPreferencesKey("pairing_port")
+        val PAIRING_TOKEN = stringPreferencesKey("pairing_token")
+        val PAIRING_PEER_NAME = stringPreferencesKey("pairing_peer_name")
+        val LAST_SYNC_CURSOR = longPreferencesKey("last_sync_cursor")
+        val AUTO_COPY_INCOMING = booleanPreferencesKey("auto_copy_incoming")
+        val CAPTURE_CLIPBOARD = booleanPreferencesKey("capture_clipboard")
+        val START_WITH_WINDOWS = booleanPreferencesKey("start_with_windows")
+    }
+}

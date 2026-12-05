@@ -11,6 +11,10 @@ plugins {
 }
 
 kotlin {
+    compilerOptions {
+        // Room's generated actual for LinqDatabaseConstructor triggers the Beta warning for expect/actual classes.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
     jvm()
     android {
        namespace = "com.vishruth.linq.shared"
@@ -46,6 +50,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.io.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.androidx.room.runtime)
             implementation(libs.androidx.sqlite.bundled)
