@@ -1,10 +1,14 @@
-﻿package com.vishruth.linq.platform.notify
+package com.vishruth.linq.platform.notify
 
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.ui.Strings
+import com.vishruth.linq.ui.format.formatFileSize
 
-/** One notification for one incoming item. [notificationId] is stable for the item id. */
+/**
+ * One notification for one incoming item. [notificationId] is stable for the item id. [isImage] items get a
+ * "Copy image" action instead of "Copy".
+ */
 data class ItemNotification(
     val notificationId: Int,
     val itemId: String,
@@ -12,6 +16,7 @@ data class ItemNotification(
     val preview: String,
     val bigText: String,
     val linkUrl: String?,
+    val isImage: Boolean = false,
 )
 
 /**
@@ -50,7 +55,7 @@ object NotificationPlanner {
         appInForeground: Boolean,
         activeIds: List<Int>,
     ): NotificationPlan {
-        val texts = items.filter { !it.isDeleted && (it.type == ItemType.TEXT || it.type == ItemType.LINK) }
+        val texts = items.filter { !it.isDeleted && it.type in NOTIFIED_TYPES }
         if (appInForeground || texts.isEmpty()) return NotificationPlan(activeIds = activeIds)
         if (texts.size > MAX_INDIVIDUAL) {
             return NotificationPlan(summaryCount = texts.size, activeIds = activeIds, showGroupSummary = activeIds.size >= 2)
@@ -76,6 +81,7 @@ object NotificationPlanner {
     }
 
     private fun Item.toNotification(laptopName: String): ItemNotification {
+        if (type == ItemType.IMAGE) return toImageNotification(laptopName)
         val content = text.orEmpty()
         return ItemNotification(
             notificationId = notificationIdFor(id),
@@ -86,4 +92,21 @@ object NotificationPlanner {
             linkUrl = if (type == ItemType.LINK) content.trim() else null,
         )
     }
+
+    /** Title "Image from <laptop>", text = file name and size. No big-picture style (no decoding here). */
+    private fun Item.toImageNotification(laptopName: String): ItemNotification {
+        val name = truncate(fileName ?: Strings.IMAGE_FALLBACK_NAME, PREVIEW_LENGTH, singleLine = true)
+        val details = listOfNotNull(name, sizeBytes?.let(::formatFileSize)).joinToString(", ")
+        return ItemNotification(
+            notificationId = notificationIdFor(id),
+            itemId = id,
+            title = Strings.imageFromLaptop(laptopName),
+            preview = details,
+            bigText = details,
+            linkUrl = null,
+            isImage = true,
+        )
+    }
+
+    private val NOTIFIED_TYPES = setOf(ItemType.TEXT, ItemType.LINK, ItemType.IMAGE)
 }

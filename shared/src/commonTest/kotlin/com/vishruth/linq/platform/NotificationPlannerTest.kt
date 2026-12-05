@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.platform
+package com.vishruth.linq.platform
 
 import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.model.Item
@@ -100,7 +100,39 @@ class NotificationPlannerTest {
     @Test
     fun tombstonesAndFilesAreIgnored() {
         val deleted = item("d").copy(deletedAt = 5, text = null)
-        val image = item("i", type = ItemType.IMAGE)
-        assertTrue(plan(deleted, image).isEmpty)
+        val deletedImage = image("di").copy(deletedAt = 5)
+        val file = item("f", text = "", type = ItemType.FILE).copy(text = null, fileName = "a.pdf")
+        assertTrue(plan(deleted, deletedImage, file).isEmpty)
+    }
+
+    private fun image(id: String, name: String? = "Screenshot 2025-01-02 10-00-00.png", size: Long? = 2_411_725, createdAt: Long = 1) =
+        Item(id, createdAt, DeviceSource.LAPTOP, ItemType.IMAGE, fileName = name, mimeType = "image/png", sizeBytes = size)
+
+    @Test
+    fun anImageShowsItsNameAndSizeWithACopyImageAction() {
+        val single = plan(image("i")).items.single()
+        assertEquals("Image from LAPTOP-1", single.title)
+        assertEquals("Screenshot 2025-01-02 10-00-00.png, 2.3 MB", single.preview)
+        assertEquals(single.preview, single.bigText)
+        assertTrue(single.isImage)
+        assertNull(single.linkUrl)
+        assertFalse(plan(item("t")).items.single().isImage)
+    }
+
+    @Test
+    fun anImageWithoutNameOrSizeStillHasText() {
+        assertEquals("Image", plan(image("i", name = null, size = null)).items.single().preview)
+        val long = "p".repeat(300) + ".png"
+        assertEquals(NotificationPlanner.PREVIEW_LENGTH, plan(image("j", name = long, size = null)).items.single().preview.length)
+    }
+
+    @Test
+    fun mixedBatchesAreCountedTogether() {
+        val few = plan(item("t", createdAt = 1), image("i", createdAt = 3), item("l", "https://x.example", 2, ItemType.LINK))
+        assertEquals(listOf("i", "l", "t"), few.items.map { it.itemId })
+        assertTrue(few.showGroupSummary)
+        val many = plan(item("a"), image("b"), image("c"), item("d"))
+        assertEquals(4, many.summaryCount)
+        assertTrue(plan(image("i"), foreground = true).isEmpty)
     }
 }

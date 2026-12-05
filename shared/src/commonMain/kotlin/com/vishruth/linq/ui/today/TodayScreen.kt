@@ -69,9 +69,13 @@ fun TodayScreen(
             )
             if (result == SnackbarResult.ActionPerformed) onEvent(TodayEvent.UndoDelete(message.itemId))
         } else {
-            snackbarHostState.showSnackbar(message.type.text())
+            snackbarHostState.showSnackbar(message.text())
         }
         onEvent(TodayEvent.MessageShown(message.key))
+    }
+
+    state.previewItem?.localPath?.let { path ->
+        ImagePreviewDialog(path, thumbnailLoader, onDismiss = { onEvent(TodayEvent.ClosePreview) })
     }
 
     Scaffold(
@@ -108,6 +112,8 @@ fun TodayScreen(
                 FilterRow(selected = state.filter, onSelected = { onEvent(TodayEvent.FilterSelected(it)) })
                 FeedList(
                     items = state.items,
+                    transfers = state.transfers,
+                    fileFailures = state.fileFailures,
                     isLoaded = state.isLoaded,
                     showSyncStatus = state.showSyncStatus,
                     nowMillis = nowMillis,

@@ -5,7 +5,19 @@ import androidx.compose.ui.Modifier
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.model.SyncStatus
+import com.vishruth.linq.net.client.TransferProgress
 import com.vishruth.linq.ui.today.ThumbnailLoader
+
+/** Everything a card can do, as callbacks bound to one item. */
+class ItemCardActions(
+    val onCopy: () -> Unit,
+    val onOpen: () -> Unit,
+    val onDelete: () -> Unit,
+    val onRetry: () -> Unit,
+    val onCopyImage: () -> Unit,
+    val onSave: () -> Unit,
+    val onOpenPreview: () -> Unit,
+)
 
 /** [showSyncStatus] is true on the phone, where items wait to be sent; the laptop stores them directly. */
 @Composable
@@ -14,17 +26,26 @@ fun ItemCard(
     nowMillis: Long,
     thumbnailLoader: ThumbnailLoader,
     showSyncStatus: Boolean,
-    onCopy: () -> Unit,
-    onOpen: () -> Unit,
-    onDelete: () -> Unit,
-    onRetry: () -> Unit,
+    transfer: TransferProgress?,
+    failureReason: String?,
+    actions: ItemCardActions,
     modifier: Modifier = Modifier,
 ) {
     val marker = if (showSyncStatus) item.syncMarker() else null
     when (item.type) {
-        ItemType.TEXT, ItemType.LINK -> TextCard(item, nowMillis, onCopy, onOpen, onDelete, modifier, marker, onRetry)
-        ItemType.IMAGE -> ImageCard(item, nowMillis, thumbnailLoader, onDelete, modifier, marker, onRetry)
-        ItemType.FILE -> FileCard(item, nowMillis, onDelete, modifier, marker, onRetry)
+        ItemType.TEXT, ItemType.LINK ->
+            TextCard(item, nowMillis, actions.onCopy, actions.onOpen, actions.onDelete, modifier, marker, actions.onRetry)
+        ItemType.IMAGE -> ImageCard(
+            item = item,
+            nowMillis = nowMillis,
+            thumbnailLoader = thumbnailLoader,
+            transfer = transfer,
+            failureReason = failureReason,
+            actions = ImageCardActions(actions.onCopyImage, actions.onSave, actions.onOpenPreview, actions.onRetry, actions.onDelete),
+            modifier = modifier,
+            marker = marker,
+        )
+        ItemType.FILE -> FileCard(item, nowMillis, actions.onDelete, modifier, marker, actions.onRetry)
     }
 }
 

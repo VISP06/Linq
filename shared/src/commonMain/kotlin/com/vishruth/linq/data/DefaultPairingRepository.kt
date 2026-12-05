@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.core.Logger
@@ -61,8 +61,9 @@ class DefaultPairingRepository(
     override suspend fun onRevoked(token: String): Boolean = mutex.withLock {
         val current = settings.pairing.first()
         if (current == null || current.token != token) return false
-        settings.clearPairing()
+        // Set the notice first, so anyone who sees the pairing disappear also sees why.
         mutableRevoked.value = true
+        settings.clearPairing()
         logger.info(TAG, "The laptop revoked this phone")
         true
     }

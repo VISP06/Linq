@@ -19,14 +19,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import com.vishruth.linq.model.Item
+import com.vishruth.linq.net.client.TransferProgress
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.icons.LinqIcons
 import com.vishruth.linq.ui.theme.Spacing
 import com.vishruth.linq.ui.today.cards.ItemCard
+import com.vishruth.linq.ui.today.cards.ItemCardActions
 
 @Composable
 fun FeedList(
     items: List<Item>,
+    transfers: Map<String, TransferProgress>,
+    fileFailures: Map<String, String>,
     isLoaded: Boolean,
     showSyncStatus: Boolean,
     nowMillis: Long,
@@ -52,10 +56,17 @@ fun FeedList(
                 nowMillis = nowMillis,
                 thumbnailLoader = thumbnailLoader,
                 showSyncStatus = showSyncStatus,
-                onCopy = { onEvent(TodayEvent.CopyText(item)) },
-                onOpen = { onEvent(TodayEvent.OpenLink(item)) },
-                onDelete = { onEvent(TodayEvent.Delete(item)) },
-                onRetry = { onEvent(TodayEvent.Retry(item)) },
+                transfer = transfers[item.id],
+                failureReason = fileFailures[item.id],
+                actions = ItemCardActions(
+                    onCopy = { onEvent(TodayEvent.CopyText(item)) },
+                    onOpen = { onEvent(TodayEvent.OpenLink(item)) },
+                    onDelete = { onEvent(TodayEvent.Delete(item)) },
+                    onRetry = { onEvent(TodayEvent.Retry(item)) },
+                    onCopyImage = { onEvent(TodayEvent.CopyImage(item)) },
+                    onSave = { onEvent(TodayEvent.Save(item)) },
+                    onOpenPreview = { onEvent(TodayEvent.OpenPreview(item)) },
+                ),
             )
         }
     }

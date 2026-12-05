@@ -16,12 +16,15 @@ class LinqApplication : Application() {
         private set
     lateinit var serviceController: SyncServiceController
         private set
+    lateinit var storagePermission: ActivityStoragePermission
+        private set
     val logger: Logger = ConsoleLogger
 
     override fun onCreate() {
         super.onCreate()
         val isDebuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        graph = AndroidAppContainer.create(this, debugTools = isDebuggable)
+        storagePermission = ActivityStoragePermission(this)
+        graph = AndroidAppContainer.create(this, debugTools = isDebuggable, storagePermission = storagePermission)
         val container = graph.container
         val pairing = requireNotNull(container.phonePairing) { "the phone container has a pairing repository" }
         NotificationChannels.create(this)

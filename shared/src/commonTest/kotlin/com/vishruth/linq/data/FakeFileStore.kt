@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import com.vishruth.linq.core.AppError
 import com.vishruth.linq.core.AppResult
@@ -59,6 +59,8 @@ class FakeFileStore : FileStore {
     override suspend fun totalSize(): Long = files.values.sumOf { it.size.toLong() }
 
     override suspend fun thumbnailFor(path: String): ByteArray? = null
+
+    override suspend fun previewFor(path: String, maxPx: Int): ByteArray? = null
 
     override suspend fun imageInfo(path: String): ImageInfo? =
         files[path]?.let { bytes -> ImageHeader.read(Buffer().apply { write(bytes) }) }

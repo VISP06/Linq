@@ -1,9 +1,9 @@
-﻿package com.vishruth.linq.platform.clipboard
+package com.vishruth.linq.platform.clipboard
 
 import com.vishruth.linq.core.Clock
 
 /**
- * Remembers (by hash) the texts Linq itself put on the clipboard during the last [ttlMillis], so the clipboard
+ * Remembers (by hash) the texts and images Linq itself put on the clipboard during the last [ttlMillis], so the clipboard
  * watcher does not capture them again (no copy loop). Thread-safe.
  */
 class OwnWriteRegistry(private val clock: Clock, private val ttlMillis: Long = DEFAULT_TTL_MILLIS) {
@@ -11,8 +11,14 @@ class OwnWriteRegistry(private val clock: Clock, private val ttlMillis: Long = D
 
     @Synchronized
     fun record(text: String) {
+        recordHash(sha256Of(text))
+    }
+
+    /** Records a hash directly, for example the pixel hash of an image Linq put on the clipboard. */
+    @Synchronized
+    fun recordHash(hash: String) {
         prune()
-        expiries[sha256Of(text)] = clock.nowMillis() + ttlMillis
+        expiries[hash] = clock.nowMillis() + ttlMillis
     }
 
     @Synchronized

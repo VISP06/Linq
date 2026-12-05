@@ -1,5 +1,7 @@
 package com.vishruth.linq.ui
 
+import com.vishruth.linq.core.AppError
+import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.Constants
 import com.vishruth.linq.data.FakeFileStore
@@ -8,14 +10,24 @@ import com.vishruth.linq.debug.SampleData
 import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.model.FeedFilter
+import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.model.SyncStatus
+import com.vishruth.linq.net.client.TransferDirection
+import com.vishruth.linq.net.client.TransferProgress
+import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.platform.FileSaver
+import com.vishruth.linq.platform.ImageClipboard
+import com.vishruth.linq.platform.SaveResult
 import com.vishruth.linq.platform.UriOpener
 import com.vishruth.linq.ui.today.MessageType
 import com.vishruth.linq.ui.today.TodayEvent
 import com.vishruth.linq.ui.today.TodayViewModel
+import com.vishruth.linq.ui.today.cards.ImageCardState
+import com.vishruth.linq.ui.today.cards.imageCardState
+import com.vishruth.linq.ui.today.text
 import com.vishruth.linq.ui.today.cards.SyncMarker
 import com.vishruth.linq.ui.today.cards.syncMarker
 import kotlin.test.AfterTest
@@ -28,7 +40,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -75,7 +90,14 @@ class TodayViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel(sampleData: SampleData? = null, source: DeviceSource = DeviceSource.LAPTOP) = TodayViewModel(
+    private fun TestScope.viewModel(
+        sampleData: SampleData? = null,
+        source: DeviceSource = DeviceSource.LAPTOP,
+        transfers: TransferTracker? = null,
+        imageClipboard: ImageClipboard? = null,
+        fileSaver: FileSaver? = null,
+        notices: Flow<String> = emptyFlow(),
+    ) = TodayViewModel(
         repository = repository,
         clipboard = clipboard,
         uriOpener = opener,
@@ -85,6 +107,10 @@ class TodayViewModelTest {
         purgeScope = backgroundScope,
         connection = connection,
         requestSync = { syncRequests++ },
+        transfers = transfers,
+        imageClipboard = imageClipboard,
+        fileSaver = fileSaver,
+        notices = notices,
         newId = { "id-${ids++}" },
     )
 
@@ -424,5 +450,133 @@ class TodayViewModelTest {
         assertEquals(SyncMarker.PENDING, item("a", DeviceSource.PHONE, 1).copy(syncStatus = SyncStatus.PENDING).syncMarker())
         assertEquals(SyncMarker.FAILED, item("a", DeviceSource.PHONE, 1).copy(syncStatus = SyncStatus.FAILED).syncMarker())
         assertNull(item("a", DeviceSource.PHONE, 1).syncMarker())
+    }
+
+    private fun image(id: String, source: DeviceSource = DeviceSource.LAPTOP) = Item(
+        id = id,
+        createdAt = 1,
+        source = source,
+        type = ItemType.IMAGE,
+        fileName = "$id.png",
+        mimeType = "image/png",
+        sizeBytes = 2_048,
+        localPath = "$id/$id.png",
+        syncStatus = SyncStatus.SYNCED,
+        fileStatus = FileStatus.READY,
+    )
+
+    @Test
+    fun imageCardStatesFollowTheFileTheSendAndTheTransfer() {
+        val upload = TransferProgress(TransferDirection.UPLOAD, 10, 100)
+        val download = TransferProgress(TransferDirection.DOWNLOAD, 10, 100)
+        val cases = listOf(
+            imageCardState(image("a"), null) to ImageCardState.READY,
+            imageCardState(image("a").copy(fileStatus = FileStatus.MISSING, localPath = null), download) to ImageCardState.MISSING,
+            imageCardState(image("a").copy(fileStatus = FileStatus.MISSING, localPath = null), null) to ImageCardState.MISSING,
+            imageCardState(image("a").copy(fileStatus = FileStatus.FAILED), null) to ImageCardState.FAILED,
+            imageCardState(image("a", DeviceSource.PHONE).copy(syncStatus = SyncStatus.PENDING), null) to ImageCardState.PENDING,
+            imageCardState(image("a", DeviceSource.PHONE).copy(syncStatus = SyncStatus.PENDING), upload) to ImageCardState.PENDING,
+            imageCardState(image("a", DeviceSource.PHONE).copy(syncStatus = SyncStatus.FAILED), null) to ImageCardState.FAILED,
+        )
+        cases.forEachIndexed { index, (actual, expected) -> assertEquals(expected, actual, "case $index") }
+    }
+
+    @Test
+    fun transfersAndFailuresReachTheState() = runTest {
+        val tracker = TransferTracker(Clock { now })
+        val vm = viewModel(transfers = tracker)
+        tracker.start("a", TransferDirection.DOWNLOAD, 100)
+        assertEquals(TransferProgress(TransferDirection.DOWNLOAD, 0, 100), vm.uiState.value.transfers["a"])
+        tracker.finish("a")
+        tracker.fail("a", "file_too_large")
+        assertTrue(vm.uiState.value.transfers.isEmpty())
+        assertEquals("file_too_large", vm.uiState.value.fileFailures["a"])
+    }
+
+    @Test
+    fun retryOfAFailedDownloadMarksItMissingAndClearsTheFailure() = runTest {
+        val tracker = TransferTracker(Clock { now })
+        val failed = image("f").copy(fileStatus = FileStatus.FAILED, localPath = null)
+        repository.insert(failed)
+        tracker.fail("f", "unsupported_media_type")
+        val vm = viewModel(source = DeviceSource.PHONE, transfers = tracker)
+        vm.onEvent(TodayEvent.Retry(failed))
+        assertEquals(FileStatus.MISSING, repository.get("f")?.fileStatus)
+        assertEquals(SyncStatus.SYNCED, repository.get("f")?.syncStatus)
+        assertTrue(vm.uiState.value.fileFailures.isEmpty())
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun retryOfAFailedImageSendMarksItPending() = runTest {
+        val failed = image("s", DeviceSource.PHONE).copy(syncStatus = SyncStatus.FAILED)
+        repository.insert(failed)
+        val vm = viewModel(source = DeviceSource.PHONE)
+        vm.onEvent(TodayEvent.Retry(failed))
+        assertEquals(SyncStatus.PENDING, repository.get("s")?.syncStatus)
+        assertEquals(FileStatus.READY, repository.get("s")?.fileStatus)
+    }
+
+    @Test
+    fun copyImageShowsCopiedOrTheError() = runTest {
+        val copied = mutableListOf<String>()
+        var result: AppResult<Unit> = AppResult.Success(Unit)
+        val vm = viewModel(imageClipboard = { item -> copied += item.id; result })
+        vm.onEvent(TodayEvent.CopyImage(image("a")))
+        assertEquals(listOf("a"), copied)
+        assertEquals(MessageType.IMAGE_COPIED, vm.uiState.value.message?.type)
+        result = AppResult.Failure(AppError("busy"))
+        vm.onEvent(TodayEvent.CopyImage(image("a")))
+        assertEquals(MessageType.IMAGE_COPY_FAILED, vm.uiState.value.message?.type)
+        val throwing = viewModel(imageClipboard = { error("boom") })
+        throwing.onEvent(TodayEvent.CopyImage(image("a")))
+        assertEquals(MessageType.IMAGE_COPY_FAILED, throwing.uiState.value.message?.type)
+    }
+
+    @Test
+    fun saveShowsTheLocationOrTheErrorAndNothingWhenCancelled() = runTest {
+        var result: SaveResult = SaveResult.Saved("C:\\Users\\me\\Downloads")
+        val vm = viewModel(fileSaver = { result })
+        vm.onEvent(TodayEvent.Save(image("a")))
+        val saved = assertNotNull(vm.uiState.value.message)
+        assertEquals(MessageType.SAVED, saved.type)
+        assertEquals("Saved to C:\\Users\\me\\Downloads", saved.text())
+        vm.onEvent(TodayEvent.MessageShown(saved.key))
+        result = SaveResult.Cancelled
+        vm.onEvent(TodayEvent.Save(image("a")))
+        assertNull(vm.uiState.value.message)
+        result = SaveResult.Failed
+        vm.onEvent(TodayEvent.Save(image("a")))
+        assertEquals(MessageType.SAVE_FAILED, vm.uiState.value.message?.type)
+        result = SaveResult.PermissionDenied
+        vm.onEvent(TodayEvent.Save(image("a")))
+        assertEquals(Strings.SAVE_PERMISSION_DENIED, vm.uiState.value.message?.text())
+    }
+
+    @Test
+    fun withoutPlatformSupportImageActionsDoNothing() = runTest {
+        val vm = viewModel()
+        vm.onEvent(TodayEvent.CopyImage(image("a")))
+        vm.onEvent(TodayEvent.Save(image("a")))
+        assertNull(vm.uiState.value.message)
+    }
+
+    @Test
+    fun previewOpensAndCloses() = runTest {
+        val vm = viewModel()
+        vm.onEvent(TodayEvent.OpenPreview(image("a")))
+        assertEquals("a", vm.uiState.value.previewItem?.id)
+        vm.onEvent(TodayEvent.ClosePreview)
+        assertNull(vm.uiState.value.previewItem)
+    }
+
+    @Test
+    fun platformNoticesBecomeSnackbars() = runTest {
+        val notices = MutableSharedFlow<String>(extraBufferCapacity = 1)
+        val vm = viewModel(notices = notices)
+        notices.emit(Strings.imageTooLarge(30))
+        val message = assertNotNull(vm.uiState.value.message)
+        assertEquals(MessageType.NOTICE, message.type)
+        assertEquals("Image too large to send: 30 MB, limit 25 MB", message.text())
     }
 }

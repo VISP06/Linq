@@ -1,5 +1,6 @@
-﻿package com.vishruth.linq.platform
+package com.vishruth.linq.platform
 
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 enum class CaptureState {
@@ -16,6 +17,9 @@ enum class CaptureState {
 /** Desktop only: lets the UI and the tray see and pause the clipboard watcher. */
 interface ClipboardCaptureControl {
     val state: StateFlow<CaptureState>
+
+    /** Short messages for the user, for example "Image too large to send". */
+    val notices: SharedFlow<String>
 
     fun setPaused(paused: Boolean)
 }

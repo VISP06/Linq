@@ -41,10 +41,22 @@ object Strings {
     const val SAVE = "Save"
     const val COPY_IMAGE = "Copy image"
     const val SHOW_MORE = "Show more"
+    const val IMAGE_COPIED = "Image copied"
+    const val IMAGE_COPY_FAILED = "Could not copy the image"
+    const val SAVE_FAILED = "Could not save the file"
+    const val DOWNLOADING = "Receiving..."
+    const val UPLOADING = "Sending..."
+    const val IMAGE_FAILED = "The image could not be transferred"
+    const val FAILURE_TOO_LARGE = "Too large (max 25 MB)"
+    const val FAILURE_NOT_AN_IMAGE = "Not a supported image"
+    const val CLOSE = "Close"
+    const val SAVE_DIALOG_TITLE = "Save a copy"
+    const val IMAGE_FALLBACK_NAME = "Image"
+    const val SAVE_PERMISSION_DENIED = "Storage permission is needed to save"
+    const val PICTURES_LINQ = "Pictures/Linq"
     const val SHOW_LESS = "Show less"
     const val IMAGE_PREVIEW = "Image preview"
     const val FILE_ICON = "File"
-    const val COMING_IN_M8 = "Coming in M8"
     const val COMING_IN_M9 = "Coming in M9"
 
     const val JUST_NOW = "just now"
@@ -118,7 +130,10 @@ object Strings {
     const val SHARE_SAVED_OFFLINE = "Saved, will send when your laptop is reachable"
     const val SHARE_NOTHING = "Nothing to send"
     const val SHARE_TOO_LARGE = "Text is too large to send, max 1 MB"
-    const val SHARE_FILES_LATER = "Images and files are coming soon"
+    const val SHARE_FILES_LATER = "Files are coming soon"
+    const val SHARE_IMAGE_TOO_LARGE = "Image too large (max 25 MB)"
+    const val SHARE_NOT_AN_IMAGE = "This image format is not supported"
+    const val SHARE_READ_FAILED = "Could not read the shared image"
     const val SHARE_PAIR_FIRST = "Pair with your laptop first"
 
     const val CHANNEL_SYNC_NAME = "Sync status"
@@ -149,9 +164,9 @@ object Strings {
 
     const val CLIPBOARD = "Clipboard"
     const val CAPTURE_CLIPBOARD = "Capture my clipboard and send it to my phone"
-    const val CAPTURE_CLIPBOARD_HELP = "Text and links you copy on this computer appear in Linq and on your phone."
+    const val CAPTURE_CLIPBOARD_HELP = "Text, links and images you copy on this computer appear in Linq and on your phone."
     const val AUTO_COPY = "Copy items from my phone to my clipboard automatically"
-    const val AUTO_COPY_HELP = "A text or link sent from your phone is ready to paste right away."
+    const val AUTO_COPY_HELP = "A text, link or image sent from your phone is ready to paste right away."
     const val CAPTURE_PAUSED = "Capture is paused"
     const val CAPTURE_PAUSED_HELP = "Paused from the tray icon. Things you copy now are not sent."
     const val RESUME = "Resume"
@@ -163,9 +178,27 @@ object Strings {
     const val TRAY_PHONE_CONNECTED = "Phone connected"
     const val TRAY_SERVER_OFFLINE = "Server offline"
 
+    fun savedTo(location: String) = "Saved to $location"
+
+    fun imageMeta(width: Int?, height: Int?, size: String?) =
+        listOfNotNull(if (width != null && height != null) "${width}x$height" else null, size).joinToString(", ")
+
+    /** User-facing text for a transfer failure code from the protocol. */
+    fun transferFailure(code: String?) = when (code) {
+        "file_too_large", "payload_too_large" -> FAILURE_TOO_LARGE
+        "unsupported_media_type" -> FAILURE_NOT_AN_IMAGE
+        else -> IMAGE_FAILED
+    }
+
+    fun imageTooLarge(megabytes: Long) = "Image too large to send: $megabytes MB, limit 25 MB"
+
+    fun imageTooManyPixels(megapixels: Long) = "Image too large to send: $megapixels megapixels, limit 100"
+
     fun trayTooltip(status: String) = "$APP_NAME - $status"
 
     fun fromLaptop(laptopName: String) = "From $laptopName"
+
+    fun imageFromLaptop(laptopName: String) = "Image from $laptopName"
 
     fun newItemsFromLaptop(count: Int) = "$count new items from your laptop"
 

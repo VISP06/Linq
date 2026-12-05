@@ -1,8 +1,10 @@
-﻿package com.vishruth.linq.platform.clipboard
+package com.vishruth.linq.platform.clipboard
 
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
+import com.vishruth.linq.data.FakeFileStore
 import com.vishruth.linq.model.DeviceSource
+import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import kotlin.test.Test
@@ -23,12 +25,24 @@ class IncomingClipboardApplierTest {
     private val incoming = MutableSharedFlow<List<Item>>(extraBufferCapacity = 8)
     private val autoCopy = MutableStateFlow(true)
     private val written = mutableListOf<String>()
-    private val sink = ClipboardSink { written += it; true }
+    private val writtenImages = mutableListOf<java.awt.image.BufferedImage>()
+    private val sink = object : ClipboardSink {
+        override fun writeText(text: String): Boolean {
+            written += text
+            return true
+        }
+
+        override fun writeImage(image: java.awt.image.BufferedImage): Boolean {
+            writtenImages += image
+            return true
+        }
+    }
+    private val files = FakeFileStore()
     private val registry = OwnWriteRegistry(Clock { now })
 
     private suspend fun TestScope.started() {
         IncomingClipboardApplier(
-            incoming, autoCopy, sink, registry, Clock { now }, backgroundScope,
+            incoming, autoCopy, sink, registry, files, Clock { now }, backgroundScope,
             UnconfinedTestDispatcher(testScheduler), ConsoleLogger,
         ).start()
         runCurrent()
@@ -69,6 +83,34 @@ class IncomingClipboardApplierTest {
         incoming.emit(listOf(item("b", now)))
         runCurrent()
         assertEquals(listOf("text b"), written)
+    }
+
+    private suspend fun imageItem(id: String, createdAt: Long): Item {
+        val buffered = java.awt.image.BufferedImage(8, 6, java.awt.image.BufferedImage.TYPE_INT_ARGB).apply { setRGB(2, 2, 0x44112233) }
+        val png = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(buffered, "png", it) }.toByteArray()
+        files.save(id, "$id.png", "image/png", kotlinx.io.Buffer().apply { write(png) })
+        return item(id, createdAt, ItemType.IMAGE).copy(text = null, localPath = "$id/$id.png", fileStatus = FileStatus.READY)
+    }
+
+    @Test
+    fun aNewestImageIsCopiedAsAnImageAndMarkedAsOwn() = runTest {
+        started()
+        val picture = imageItem("img", now - 500)
+        incoming.emit(listOf(item("older text", now - 1_000), picture))
+        runCurrent()
+        assertTrue(written.isEmpty())
+        val image = writtenImages.single()
+        assertEquals(8, image.width)
+        assertTrue(registry.isOwn(ClipboardImages.pixelHash(image)))
+    }
+
+    @Test
+    fun aNewerTextBeatsAnOlderImage() = runTest {
+        started()
+        incoming.emit(listOf(imageItem("img", now - 2_000), item("text", now - 100)))
+        runCurrent()
+        assertEquals(listOf("text text"), written)
+        assertTrue(writtenImages.isEmpty())
     }
 
     @Test

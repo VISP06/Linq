@@ -14,6 +14,8 @@ import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.platform.FileSaver
+import com.vishruth.linq.platform.ImageClipboard
 import com.vishruth.linq.platform.PhoneSystemSettings
 import com.vishruth.linq.platform.UriOpener
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +35,8 @@ import kotlinx.coroutines.launch
  * @property phoneSystem phone system settings links. Null on desktop.
  * @property clipboardCapture the desktop clipboard watcher control. Null on the phone.
  * @property transfers progress of running file transfers. Null on desktop, where the phone drives every transfer.
+ * @property imageClipboard copies image items to the system clipboard.
+ * @property fileSaver saves image and file items where the user picks.
  * @property showEmulatorShortcut when true, the pairing screen offers to fill in `10.0.2.2`.
  * @property services started in order by [start] and stopped by [close].
  */
@@ -55,6 +59,8 @@ class AppContainer(
     val phoneSystem: PhoneSystemSettings? = null,
     val clipboardCapture: ClipboardCaptureControl? = null,
     val transfers: TransferTracker? = null,
+    val imageClipboard: ImageClipboard? = null,
+    val fileSaver: FileSaver? = null,
     val showEmulatorShortcut: Boolean = false,
     val services: List<AppService> = emptyList(),
 ) {

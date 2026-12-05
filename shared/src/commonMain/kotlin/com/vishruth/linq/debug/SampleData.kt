@@ -7,6 +7,7 @@ import com.vishruth.linq.data.FileStore
 import com.vishruth.linq.data.ItemRepository
 import com.vishruth.linq.data.StoredFile
 import com.vishruth.linq.model.DeviceSource
+import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.model.SyncStatus
@@ -80,6 +81,7 @@ class SampleData(
         mimeType = mimeType,
         sizeBytes = stored.sizeBytes,
         localPath = stored.relativePath,
+        fileStatus = FileStatus.READY,
         syncStatus = SyncStatus.SYNCED,
         localOnly = true,
     )

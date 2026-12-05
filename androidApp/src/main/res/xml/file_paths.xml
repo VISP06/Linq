@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the Linq item files (filesDir/linq) are shared; the database and settings are never exposed. -->
+<paths>
+    <files-path
+        name="linq_files"
+        path="linq/" />
+</paths>

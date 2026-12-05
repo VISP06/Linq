@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.platform.clipboard
+package com.vishruth.linq.platform.clipboard
 
 import com.sun.jna.Library
 import com.sun.jna.Native
@@ -6,12 +6,12 @@ import com.sun.jna.Pointer
 import com.sun.jna.WString
 
 /**
- * Best-effort detection of the Windows clipboard formats that password managers set:
+ * Clipboard sequence number (cheap change detection), and best-effort detection of the Windows clipboard formats that password managers set:
  * `ExcludeClipboardContentFromMonitorProcessing` (any value) and `CanIncludeInClipboardHistory` with value 0.
  * Uses user32/kernel32 through JNA. If the native libraries cannot be loaded (not Windows), it reports
  * "not private".
  */
-class WindowsPrivateClipboardDetector : PrivateClipboardDetector {
+class WindowsPrivateClipboardDetector : PrivateClipboardDetector, ClipboardSequence {
     private interface User32 : Library {
         fun RegisterClipboardFormatW(name: WString): Int
 
@@ -22,6 +22,8 @@ class WindowsPrivateClipboardDetector : PrivateClipboardDetector {
         fun CloseClipboard(): Boolean
 
         fun GetClipboardData(format: Int): Pointer?
+
+        fun GetClipboardSequenceNumber(): Int
     }
 
     private interface Kernel32 : Library {
@@ -53,6 +55,13 @@ class WindowsPrivateClipboardDetector : PrivateClipboardDetector {
 
     /** True when the native calls are available (Windows). */
     val isAvailable: Boolean get() = native != null
+
+    /** `GetClipboardSequenceNumber`: changes on every clipboard change. Null when unavailable (0 means no access). */
+    override fun current(): Long? {
+        val n = native ?: return null
+        val value = n.user32.GetClipboardSequenceNumber()
+        return if (value == 0) null else value.toLong() and 0xFFFFFFFFL
+    }
 
     override fun isPrivate(): Boolean? {
         val n = native ?: return false

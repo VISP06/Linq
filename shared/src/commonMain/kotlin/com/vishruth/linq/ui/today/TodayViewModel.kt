@@ -10,23 +10,30 @@ import com.vishruth.linq.data.ItemRepository
 import com.vishruth.linq.debug.SampleData
 import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.model.DeviceSource
+import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.FeedFilter
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.LinkDetector
 import com.vishruth.linq.model.SyncStatus
 import com.vishruth.linq.model.filteredBy
+import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.platform.FileSaver
+import com.vishruth.linq.platform.ImageClipboard
+import com.vishruth.linq.platform.SaveResult
 import com.vishruth.linq.platform.UriOpener
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -49,6 +56,10 @@ class TodayViewModel(
     private val purgeScope: CoroutineScope,
     private val connection: StateFlow<ConnectionState>,
     private val requestSync: () -> Unit,
+    private val transfers: TransferTracker? = null,
+    private val imageClipboard: ImageClipboard? = null,
+    private val fileSaver: FileSaver? = null,
+    private val notices: Flow<String> = emptyFlow(),
     private val undoWindowMillis: Long = UNDO_WINDOW_MILLIS,
     private val newId: () -> String = { Uuid.random().toString() },
 ) : ViewModel() {
@@ -64,6 +75,11 @@ class TodayViewModel(
     init {
         viewModelScope.launch {
             connection.collect { state -> mutableState.update { it.copy(connection = state) } }
+        }
+        viewModelScope.launch { notices.collect { text -> post(MessageType.NOTICE, detail = text) } }
+        transfers?.let { tracker ->
+            viewModelScope.launch { tracker.transfers.collect { map -> mutableState.update { it.copy(transfers = map) } } }
+            viewModelScope.launch { tracker.failures.collect { map -> mutableState.update { it.copy(fileFailures = map) } } }
         }
         viewModelScope.launch {
             mutableState.map { it.filter }.distinctUntilChanged().collectLatest { filter ->
@@ -86,6 +102,10 @@ class TodayViewModel(
             is TodayEvent.Delete -> delete(event.item)
             is TodayEvent.UndoDelete -> undoDelete(event.itemId)
             is TodayEvent.Retry -> retry(event.item)
+            is TodayEvent.CopyImage -> copyImage(event.item)
+            is TodayEvent.Save -> save(event.item)
+            is TodayEvent.OpenPreview -> mutableState.update { it.copy(previewItem = event.item) }
+            TodayEvent.ClosePreview -> mutableState.update { it.copy(previewItem = null) }
             is TodayEvent.MessageShown -> mutableState.update {
                 if (it.message?.key == event.key) it.copy(message = null) else it
             }
@@ -155,9 +175,38 @@ class TodayViewModel(
         post(MessageType.DELETED, item.id)
     }
 
+    /** A failed download goes back to MISSING (downloaded again), a failed send back to PENDING. */
     private fun retry(item: Item) {
         viewModelScope.launch {
-            if (appResultOf { repository.markPending(item.id) } is AppResult.Failure) post(MessageType.ERROR) else requestSync()
+            transfers?.clearFailure(item.id)
+            val reset = appResultOf {
+                if (item.fileStatus == FileStatus.FAILED) repository.markFileMissing(item.id) else repository.markPending(item.id)
+            }
+            if (reset is AppResult.Failure) post(MessageType.ERROR) else requestSync()
+        }
+    }
+
+    private fun copyImage(item: Item) {
+        val clipboard = imageClipboard ?: return
+        viewModelScope.launch {
+            val copied = appResultOf { clipboard.copyImage(item) }
+            val ok = copied is AppResult.Success && copied.value is AppResult.Success
+            post(if (ok) MessageType.IMAGE_COPIED else MessageType.IMAGE_COPY_FAILED)
+        }
+    }
+
+    private fun save(item: Item) {
+        val saver = fileSaver ?: return
+        viewModelScope.launch {
+            when (val result = appResultOf { saver.save(item) }) {
+                is AppResult.Failure -> post(MessageType.SAVE_FAILED)
+                is AppResult.Success -> when (val saved = result.value) {
+                    is SaveResult.Saved -> post(MessageType.SAVED, detail = saved.location)
+                    SaveResult.Cancelled -> Unit
+                    SaveResult.PermissionDenied -> post(MessageType.SAVE_PERMISSION_DENIED)
+                    SaveResult.Failed -> post(MessageType.SAVE_FAILED)
+                }
+            }
         }
     }
 
@@ -184,8 +233,8 @@ class TodayViewModel(
         }
     }
 
-    private fun post(type: MessageType, itemId: String? = null) {
-        mutableState.update { it.copy(message = UiMessage(nextMessageKey++, type, itemId)) }
+    private fun post(type: MessageType, itemId: String? = null, detail: String? = null) {
+        mutableState.update { it.copy(message = UiMessage(nextMessageKey++, type, itemId, detail)) }
     }
 
     companion object {

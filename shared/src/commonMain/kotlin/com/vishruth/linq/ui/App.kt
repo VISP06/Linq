@@ -53,6 +53,10 @@ fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow()) {
                 purgeScope = container.scope,
                 connection = container.connection.state,
                 requestSync = container.connection::kick,
+                transfers = container.transfers,
+                imageClipboard = container.imageClipboard,
+                fileSaver = container.fileSaver,
+                notices = container.clipboardCapture?.notices ?: emptyFlow(),
             )
         }
         val settingsViewModel = viewModel {

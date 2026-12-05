@@ -1,4 +1,4 @@
-﻿aa# Progress
+﻿# Progress
 
 ## Milestones
 - [x] M0 Foundation (2026-12-05)
@@ -9,7 +9,7 @@
 - [x] M5 Text/link sync E2E (2026-12-05)
 - [x] M6 Share menu + background service (2026-12-05)
 - [x] M7 Desktop clipboard + tray (2026-12-05)
-- [ ] M8 Images/screenshots
+- [x] M8 Images/screenshots (2026-12-05)
 - [ ] M9 Files/PDFs
 - [ ] M10 mDNS discovery + resilience
 - [ ] M11 History + rollover + cleanup
@@ -24,11 +24,11 @@
 .\gradlew.bat :desktopApp:build
 .\gradlew.bat :androidApp:assembleDebug
 ```
-All four pass at the end of M0 to M7 with no compiler warnings. At the end of M7: 321 JVM tests and 141 Android host tests pass.
+All four pass at the end of M0 to M8 with no compiler warnings. At the end of M7: 321 JVM tests and 141 Android host tests pass. At the end of M8: 394 JVM tests and 165 Android host tests pass.
 
 Desktop run with arguments: `.\gradlew.bat :desktopApp:run --args="--minimized"`.
 
-Android lint (not a required check, run in M6): `.\gradlew.bat :androidApp:lintDebug`. No errors. Remaining warnings: `InsecureBaseConfiguration` (intentional cleartext, see M4), `DataExtractionRules` hint for pre-12 `fullBackupContent` (moot: `allowBackup="false"`), template launcher icon (`MonochromeLauncherIcon`, `ObsoleteSdkInt` for `drawable-v24`, M14) and newer-version notices.
+Android lint (run in M6 and M8): `.\gradlew.bat :androidApp:lintDebug`. No errors. Remaining warnings: `InsecureBaseConfiguration` (intentional cleartext, see M4), `DataExtractionRules` hint for pre-12 `fullBackupContent` (moot: `allowBackup="false"`), template launcher icon (`MonochromeLauncherIcon`, `ObsoleteSdkInt` for `drawable-v24`, M14) and newer-version notices.
 
 Merged Android manifest (checked after `:androidApp:assembleDebug`): `androidApp\build\intermediates\merged_manifest\debug\processDebugMainManifest\AndroidManifest.xml`.
 
@@ -156,6 +156,27 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
 - M7: Quit: `exitApplication()` ends `application(exitProcessOnExit = false)`, then `main` closes the container (stops the server, applier and watcher, cancels the app scope, closes the DB), releases the guard port and calls `exitProcess(0)`. The explicit exit guarantees the JVM ends even if a library leaves a non-daemon thread behind.
 - M7: `--minimized` starts with the tray icon only (the window composable exists but is hidden).
 - M7: Settings (desktop only, inside the laptop's pairing area): a "Clipboard" section with the two switches (both default ON, existing `SettingsStore.captureClipboard` and `autoCopyIncoming`) and a "Capture is paused" row with Resume while paused from the tray.
+- M8 (part A): Schema v4 adds `fileStatus` (NONE, MISSING, READY, FAILED) through `AutoMigration(3, 4, spec = Migration3To4)`; `onPostMigrate` sets READY where `localPath IS NOT NULL`. A Room `AutoMigrationSpec` is simpler than a hand-written `Migration` for one added column.
+- M8 (part A): On the desktop a posted IMAGE row gets no `syncSeq` until its bytes arrive; `markFileReadyWithNextSeq` assigns it in the same SQL statement. UI queries hide `fileStatus='MISSING' AND syncSeq IS NULL`, and `GET /items` and events skip them, so the phone never sees an image without bytes.
+- M8 (part A): `SyncedTypes.FILE_TYPES = setOf(IMAGE)` is the single switch; M9 adds FILE there. `POST /items` for IMAGE answers `201 {id, syncSeq:null}` (`PostItemResponse.syncSeq` is nullable now). An extra error code `410 gone` is used for deleted items on the file routes.
+- M8 (part A): File routes live in `FileRoutes.kt`. The server creates the thumbnail before `markFileReady`, so a phone that downloads right after the event never sees a missing thumbnail (a race the tests found).
+- M8 (part A): Thumbnails are JPEG q85 on white, cached as `<id>/<id>.thumb.jpg` and deleted with the file. `previewFor(path, 2048)` gives the down-sampled preview (not cached).
+- M8 (part A): Bug fix: the phone's OkHttp WebSocket client no longer sets `maxFrameSize`. The Ktor OkHttp engine throws "Max frame size switch is not supported", which broke every phone WebSocket since M5 (found by the new OkHttp end-to-end test). The server still enforces its 2 MB frame limit.
+- M8 (part A): End-to-end tests with dropped connections use real CIO sockets, because the `testApplication` client stays broken after a request body throws. A 24 MB round trip runs on in-memory, CIO and OkHttp transports (`ktor-client-okhttp` added to `jvmTest` only).
+- M8 (part A): Files from the first pull after pairing (cursor 0) are downloaded but not announced (no notification flood). Transfers: 2 download workers, uploads one at a time beside the text pusher, connect 4 s / socket 30 s / no request timeout, cancelled when the item is deleted.
+- M8: Desktop capture: text wins over an image, file lists (Explorer copies) are ignored. The image path is gated by `GetClipboardSequenceNumber` (JNA, null when unavailable, then every poll reads), and the loop guard is SHA-256 over width, height and ARGB pixels (re-encoding the same pixels gives the same hash). Over 100 megapixels or a PNG over 25 MB is skipped with the notice "Image too large to send: N MB, limit 25 MB" (or the megapixel variant), shown as a snackbar on the Today screen. Captured name: `Screenshot yyyy-MM-dd HH-mm-ss.png` (local time).
+- M8: `ClipboardSource.readText()` became `read()` returning `ClipboardRead` (Text, Image, ImageTooLarge, Empty, Busy, Excluded, Error); `ClipboardSink` is an interface with `writeText` and `writeImage`.
+- M8: Incoming images on the desktop follow the text rules of the applier (setting on, created in the last 2 minutes, the newest TEXT/LINK/IMAGE of a batch wins); the pixel hash is recorded first so the watcher does not send it back. The same applies to "Copy image" on a card (`DesktopImageClipboard`).
+- M8: Desktop Save uses `java.awt.FileDialog` (native Windows dialog with its own overwrite question) on the IO dispatcher, never the UI thread, opening in `%USERPROFILE%\Downloads` with the item's file name. The copy is streamed to a hidden temp file next to the target and moved into place. `SaveLocationPicker` makes it testable without a dialog.
+- M8: Image card states: MISSING (downloading), PENDING (here, being sent; the progress bar shows only while a transfer runs), FAILED (with Retry; a failed download goes back to MISSING, a failed send back to PENDING) and READY. Copy image and Save are enabled only when the file is READY. The meta line is "name . 1920x1080, 2.3 MB" (dimensions from the decoded thumbnail).
+- M8: Share target: streams win over text (a caption next to images is ignored). A share counts as images when every stream is `image/*` by the resolver type, else the intent type; the importer then checks the real bytes (PNG, JPEG, WebP, GIF, BMP) and takes the MIME type from them. Non-image streams still say "Files are coming soon". URIs come from `EXTRA_STREAM` (one or a list), else from the `ClipData`, and only `content://` URIs are accepted (a `file://` URI could point into Linq's own private files).
+- M8: The share activity opens every URI (and reads `DISPLAY_NAME`) itself, then finishes and hands the open streams to `SharedImageImporter` in the application scope. The read grant of a share intent ends with the receiving activity, but a stream that is already open stays readable. The importer streams in 64 KB chunks with a 25 MB cap (partial temp file deleted), saves the PENDING IMAGE item first, then the engine is kicked.
+- M8: Android FileProvider: `androidx.core.content.FileProvider` with authority `${applicationId}.fileprovider`, `exported=false`, `grantUriPermissions=true`, and `res/xml/file_paths.xml` exposing only `files/linq/` (the item files). `StoredFiles` checks that a path stays under that root before building a URI. Copy image uses `ClipData.newUri(contentResolver, "image", uri)`.
+- M8: Android Save: API 29+ inserts into `MediaStore.Images` with `RELATIVE_PATH=Pictures/Linq` and `IS_PENDING` 1 then 0 (the row is deleted if the copy fails). API 24 to 28 asks for `WRITE_EXTERNAL_STORAGE` (declared with `maxSdkVersion=28`) at runtime only when it is missing, through `ActivityStoragePermission` registered by `MainActivity`, then writes `Pictures/Linq/<unique name>` directly and runs the media scanner. To avoid the deprecated `Environment.getExternalStoragePublicDirectory` (no warning suppression allowed), the shared storage root is derived from `getExternalFilesDir` (the folder above `Android/data`, `SaveNames.sharedStorageRoot`, unit tested). The save name keeps the item's MIME type and gets a matching extension (`SaveNames.forImage`).
+- M8: Notifications: IMAGE items get the title "Image from <laptop>" and the text "name, size", counted together with text items (1 to 3 shown, more become a summary). The action is "Copy image", handled by `CopyActivity`, which reads the item from the DB and copies its FileProvider URI. No big-picture style.
+- M8: `scripts/dev-image.ps1` pairs (or takes `-Token`), POSTs IMAGE metadata, PUTs a generated PNG (System.Drawing), GETs it back and compares SHA-256.
+- M8: `SyncEndToEndTest.unpairingOnTheDesktopClearsThePhonePairing` failed intermittently for two reasons. (1) It checked the server's connected-phone list right after the phone went offline, but the server notices the closed socket on its own coroutine; the test now waits for that (same assertion). (2) A real ordering bug: `DefaultPairingRepository.onRevoked` cleared the pairing before setting `revokedNotice`, so an observer of the pairing could see "unpaired" without the notice (the M4 "revoked" banner could be missed). The notice is now set first. Also `aDeletedImageIsNeverResurrectedOrDownloadedAgain` failed once because its helper walked the phone's file folder while a delete was removing it (a stdlib assertion in `walkTopDown`); the helper now tolerates vanishing folders and the test waits for the files to be gone.
+- M8: Fixed a stray "aa" in front of the PROGRESS.md title that came in with the part A commit.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -248,8 +269,22 @@ M7 (desktop + emulator):
 8. With Linq running (window open or hidden), start it again from a second terminal (`.\gradlew.bat :desktopApp:run`): the second start ends within a few seconds, the existing window comes to the front, and there is still only one tray icon.
 9. Tray > Quit: the java process for Linq disappears from Task Manager within a few seconds (Details tab, `java.exe` with `com.vishruth.linq.MainKt`), and the emulator chip turns Offline.
 10. If you use a password manager (Bitwarden, KeePassXC, 1Password ...), copy a password from it: it should NOT appear in Linq. Please tell me which manager you used and whether it appeared.
-11. Copy an image (Win+Shift+S) or a file in Explorer: nothing happens in Linq (M8/M9).
+11. Copy an image (Win+Shift+S) or a file in Explorer: nothing happens in Linq (M8/M9). (Superseded in M8: images are now captured, see M8 check 1. Files still do nothing until M9.)
 12. `.\gradlew.bat :desktopApp:run --args="--minimized"`: no window opens, only the tray icon; Tray > Open Linq shows it.
+M8 smoke run result (done by the agent): (a) `scripts/dev-image.ps1` was run once against the real server module (CIO on a free port, PIN from the in-process pairing manager, from a temporary test that was deleted afterwards): pairing, `POST /items` (IMAGE), `PUT` of a 200x120 PNG (77,423 bytes, answer `syncSeq 1`), `GET` and the SHA-256 comparison all passed ("OK: the downloaded file is byte-identical"), then `DELETE /pair`. (b) The real desktop app was started in the background: `/health` answered `{"app":"linq","version":"0.1.0","deviceName":"LAPTOP-0K77NHP5"}`, and `dev-image.ps1 -Pin 000000` stopped at `pin_expired` as expected (a real PIN is only shown in the UI). The app was killed; no Linq java process was left and nothing listened on 48721 or 48730.
+Only verifiable by hand (no instrumented or UI tests): MediaStore and legacy saving, the FileProvider clipboard paste in other apps, real screenshots and the Windows image clipboard, the native save dialog, the share sheet with real gallery apps, notifications with the Copy image action.
+
+M8 (desktop + emulator, paired and Connected):
+1. Win+Shift+S, select an area: within about 1 s an image card "Screenshot <date> <time>.png" appears on the desktop, and the image (thumbnail, "1920x1080, 2.3 MB"-style line) appears on the emulator.
+2. On the emulator open Photos/Files, share a photo to Linq: toast "Sent to Linq", the image appears on the desktop. Open Paint and press Ctrl+V: the photo is pasted (auto-copy is on by default). Share 3 photos at once: 3 cards arrive.
+3. On the desktop click "Copy image" on a card: snackbar "Image copied", Ctrl+V in Paint pastes it, and no new card appears (no loop).
+4. On the emulator tap "Copy image" on a card, then paste into an app that accepts images (for example Messages or Keep): the image is pasted. Tap "Save": snackbar "Saved to Pictures/Linq"; the Photos/Files app shows it under Pictures/Linq with the same name. (On an API 24 to 28 emulator, Save first asks for storage access; deny it: "Storage permission is needed to save".)
+5. On the desktop click "Save" on an image: the Windows save dialog opens in Downloads with the file name filled in; save. Pick the same name again: Windows asks to replace. Compare: `Get-FileHash` of the saved file equals the original (for example the emulator photo pulled with Device Explorer).
+6. Put the emulator app in the background, take a screenshot on the desktop: a notification "Image from <laptop>" with "name, size" and a "Copy image" action appears; tap Copy image: toast "Image copied". Tapping the notification body opens Linq.
+7. Offline queue: quit the desktop app, share 2 photos on the emulator (toast "Saved, will send when your laptop is reachable", cards show the clock), start the desktop app: both arrive. Then put the emulator in airplane mode, take 2 screenshots on the desktop, turn airplane mode off: both download (progress bar, then the image).
+8. Copy a cell in Excel (it puts text and an image on the clipboard): only a text card appears, no image card.
+9. Delete an image card (wait 5 s for undo to pass): its file and thumbnail disappear from `%APPDATA%\Linq\files\<id>\` on the desktop and from the emulator (Device Explorer `data/data/com.vishruth.linq/files/linq/<id>/`).
+10. Copy a very large image (for example a 30 MB+ PNG opened in Paint, Ctrl+A, Ctrl+C): the desktop shows "Image too large to send: N MB, limit 25 MB" and nothing is sent. Sharing a 30 MB image on the emulator shows "Image too large (max 25 MB)".
 ## Known issues
 - M0: `desktopApp` `targetFormats` still lists Dmg/Msi/Deb from the template. Trim to Windows formats in M14.
 - M1: Android createThumbnail and AndroidData are not covered by automated tests (no instrumented tests yet). First real use is in M2/M8.
@@ -272,7 +307,7 @@ M7 (desktop + emulator):
 - M4 (resolved in M5): a new device name now reaches the laptop on the next WebSocket connect (`X-Linq-Device-Name`).
 - M4: `Queued` is never shown yet. It needs the M5 offline queue.
 - M5: A FAILED item is not retried automatically (only by the Retry button), by design: 400/413 do not go away by themselves.
-- M5: Image and file items created on the phone (M6 share menu) will stay PENDING (clock icon) until M8/M9 adds their transfer.
+- M5 (images resolved in M8): Image and file items created on the phone (M6 share menu) will stay PENDING (clock icon) until M8/M9 adds their transfer.
 - M5: The reconnect backoff keeps growing up to 30 s while the laptop is off; the first retry after the laptop comes back can take up to 30 s unless the app is resumed or the network changes (both retry at once).
 - M5: The desktop clock is used to clamp `createdAt`; phone and laptop clocks are not otherwise compared. Items keep the creating device's `createdAt` for display and ordering in the feed.
 - M5: Android end-to-end behaviour (OkHttp WebSocket, network callback) is only compile-checked by the agent; please run the manual checks above.
@@ -281,10 +316,14 @@ M7 (desktop + emulator):
 - M6: If the system restarts the sticky service in the background and Android refuses `startForeground`, the service stops; it is started again the next time Linq is opened (or after boot).
 - M6: Notifications are suppressed while any Linq activity is visible, including the brief share and copy activities.
 - M6: The count summary (more than 3 items) replaces the previous summary instead of adding up across batches.
-- M6: Image and file shares show "Images and files are coming soon" and store nothing until M8/M9.
+- M6 (images resolved in M8): Image and file shares show "Images and files are coming soon" and store nothing until M8/M9. Non-image files now show "Files are coming soon" (M9).
 - M7: The tray Quit path and window focus behaviour were only partly verified by the agent (see the smoke run); please run checks 7 to 9.
 - M7: Private clipboard detection is best effort (see README); it is not tested against real password managers. Content from tools that do not set the Windows formats is captured unless capture is paused or off.
 - M7: Auto-copy compares the phone's `createdAt` with the laptop clock. If the two clocks differ by more than 2 minutes, fresh items may not be copied (or old ones may be). Emulators normally use the host clock.
 - M7: Windows may focus-steal-protect: "Open" and a second launch call `toFront()`/`requestFocus()`, but Windows can still show the window behind the active one or only flash its taskbar button.
 - M7: The tray icon is a placeholder drawn in code (M14 adds the real icon).
-
+- M8: Android image features (share import, FileProvider copy, MediaStore and legacy save, storage permission prompt, Copy image notification action) are only compile- and lint-checked by the agent; the pure parts (share parsing, import, naming, notification planning) are unit tested. Please run the M8 manual checks.
+- M8: HEIC/HEIF photos (default on some phones) are not a supported image format and show "This image format is not supported" when shared.
+- M8: The Android "Saved to Pictures/Linq" text is the same on all API levels; on API 24 to 28 a name clash gets " (1)" appended, on 29+ MediaStore picks the unique name itself.
+- M8: The desktop save dialog has no owner window, so it may open behind the Linq window on some setups (check 5).
+- M8: The image preview decodes up to 2048 px on the UI's IO dispatcher each time it opens (not cached).

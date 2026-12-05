@@ -56,7 +56,7 @@ class IncomingNotifier(
         .setContentTitle(item.title)
         .setContentText(item.preview)
         .setStyle(NotificationCompat.BigTextStyle().bigText(item.bigText))
-        .addAction(0, Strings.NOTIFICATION_COPY, copyIntent(item))
+        .addAction(0, if (item.isImage) Strings.COPY_IMAGE else Strings.NOTIFICATION_COPY, copyIntent(item))
         .apply {
             item.linkUrl?.takeIf(::isWebLink)?.let { url ->
                 addAction(0, Strings.NOTIFICATION_OPEN, openLinkIntent(item.notificationId, url))

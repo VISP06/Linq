@@ -8,6 +8,7 @@ import com.vishruth.linq.data.AndroidData
 import com.vishruth.linq.data.DefaultPairingRepository
 import com.vishruth.linq.data.RoomItemRepository
 import com.vishruth.linq.data.SettingsStore
+import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.net.client.LinqApiClient
 import com.vishruth.linq.net.client.LinqApiFactory
 import com.vishruth.linq.net.client.SyncEngine
@@ -15,22 +16,31 @@ import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.net.client.linqHttpClient
 import com.vishruth.linq.platform.AndroidClipboardManager
 import com.vishruth.linq.platform.AndroidEmulatorDetector
+import com.vishruth.linq.platform.AndroidFileSaver
+import com.vishruth.linq.platform.AndroidImageClipboard
 import com.vishruth.linq.platform.AndroidNetworkWatcher
 import com.vishruth.linq.platform.AndroidPhoneSystemSettings
 import com.vishruth.linq.platform.AndroidUriOpener
+import com.vishruth.linq.platform.StoragePermission
+import com.vishruth.linq.platform.StoredFiles
 import com.vishruth.linq.platform.defaultDeviceName
+import com.vishruth.linq.platform.share.SharedImageImporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
-/** The phone's object graph: the shared [container] plus the [sync] engine the Android shell drives directly. */
-class AndroidAppGraph(val container: AppContainer, val sync: SyncEngine)
+/**
+ * The phone's object graph: the shared [container] plus the [sync] engine and the [shareImporter] the Android shell
+ * drives directly.
+ */
+class AndroidAppGraph(val container: AppContainer, val sync: SyncEngine, val shareImporter: SharedImageImporter)
 
 object AndroidAppContainer {
     /**
      * Builds the container. Call from `Application.onCreate` with the application context, then call
      * [AppContainer.start] to start syncing (the engine itself waits until the phone is paired).
+     * [storagePermission] is asked before saving to Pictures on Android 7 to 9.
      */
-    fun create(context: Context, debugTools: Boolean): AndroidAppGraph {
+    fun create(context: Context, debugTools: Boolean, storagePermission: StoragePermission): AndroidAppGraph {
         val dispatchers = DefaultAppDispatchers
         val clock = SystemClock
         val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
@@ -47,6 +57,7 @@ object AndroidAppContainer {
         val repository = RoomItemRepository(database.itemDao(), fileStore, clock)
         val transfers = TransferTracker(clock)
         val sync = SyncEngine(pairing, apiFactory, repository, settings, fileStore, transfers, scope, ConsoleLogger)
+        val storedFiles = StoredFiles(appContext)
         val container = AppContainer(
             database = database,
             fileStore = fileStore,
@@ -64,9 +75,12 @@ object AndroidAppContainer {
             phonePairing = pairing,
             phoneSystem = AndroidPhoneSystemSettings(appContext),
             transfers = transfers,
+            imageClipboard = AndroidImageClipboard(appContext, storedFiles, dispatchers.io),
+            fileSaver = AndroidFileSaver(appContext, fileStore, storagePermission, dispatchers.io, ConsoleLogger),
             showEmulatorShortcut = debugTools || AndroidEmulatorDetector().isEmulator(),
             services = listOf(sync, AndroidNetworkWatcher(appContext, sync::kick)),
         )
-        return AndroidAppGraph(container, sync)
+        val importer = SharedImageImporter(fileStore, repository, clock, DeviceSource.PHONE, dispatchers.io, ConsoleLogger)
+        return AndroidAppGraph(container, sync, importer)
     }
 }

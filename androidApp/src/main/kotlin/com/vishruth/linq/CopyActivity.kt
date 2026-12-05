@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq
+package com.vishruth.linq
 
 import android.content.Context
 import android.content.Intent
@@ -7,13 +7,16 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.lifecycleScope
+import com.vishruth.linq.core.AppResult
+import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.ui.Strings
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Invisible activity behind the notification's Copy action. It reads the item from the database (the text is
- * never put into the PendingIntent), copies it, cancels the notification and finishes.
+ * Invisible activity behind the notification's Copy and Copy image actions. It reads the item from the database
+ * (the content is never put into the PendingIntent), copies the text or the image's FileProvider URI, cancels the
+ * notification and finishes.
  */
 class CopyActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,9 +29,19 @@ class CopyActivity : ComponentActivity() {
         }
         val container = (application as LinqApplication).graph.container
         lifecycleScope.launch {
-            val text = withContext(container.dispatchers.io) { container.repository.get(itemId)?.text }
-            val copied = text != null && container.clipboard.copyText(text)
-            Toast.makeText(applicationContext, if (copied) Strings.COPIED else Strings.COPY_FAILED, Toast.LENGTH_SHORT).show()
+            val item = withContext(container.dispatchers.io) { container.repository.get(itemId) }
+            val message = when {
+                item == null || item.isDeleted -> Strings.COPY_FAILED
+                item.type == ItemType.IMAGE -> {
+                    val copied = container.imageClipboard?.copyImage(item) is AppResult.Success
+                    if (copied) Strings.IMAGE_COPIED else Strings.IMAGE_COPY_FAILED
+                }
+                else -> {
+                    val text = item.text
+                    if (text != null && container.clipboard.copyText(text)) Strings.COPIED else Strings.COPY_FAILED
+                }
+            }
+            Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
             if (notificationId != NO_NOTIFICATION) NotificationManagerCompat.from(applicationContext).cancel(notificationId)
             finish()
         }

@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import com.vishruth.linq.core.AppDispatchers
 import com.vishruth.linq.core.AppError
@@ -126,6 +126,12 @@ class LocalFileStore(
             return@withContext bytes
         }
         fileSystem.source(thumb).buffered().use { it.readByteArray() }
+    }
+
+    override suspend fun previewFor(path: String, maxPx: Int): ByteArray? = withContext(dispatchers.io) {
+        val file = StorePath.resolveOrNull(root, path) ?: return@withContext null
+        if (maxPx <= 0 || !fileSystem.exists(file)) return@withContext null
+        createThumbnail(file.toString(), maxPx)
     }
 
     override suspend fun imageInfo(path: String): ImageInfo? = withContext(dispatchers.io) {

@@ -15,9 +15,12 @@ import com.vishruth.linq.net.server.SeqBackfillService
 import com.vishruth.linq.net.server.ServerConnectionStatus
 import com.vishruth.linq.net.server.ServerController
 import com.vishruth.linq.net.server.ServerDependencies
+import com.vishruth.linq.platform.AwtSaveDialog
+import com.vishruth.linq.platform.DesktopFileSaver
 import com.vishruth.linq.platform.DesktopUriOpener
 import com.vishruth.linq.platform.clipboard.AwtClipboard
 import com.vishruth.linq.platform.clipboard.ClipboardWatcher
+import com.vishruth.linq.platform.clipboard.DesktopImageClipboard
 import com.vishruth.linq.platform.clipboard.IncomingClipboardApplier
 import com.vishruth.linq.platform.clipboard.OwnWriteRegistry
 import com.vishruth.linq.platform.clipboard.RegistryClipboardManager
@@ -59,11 +62,14 @@ object DesktopAppContainer {
         val server = ServerController(settings, dependencies, ConsoleLogger)
 
         val ownWrites = OwnWriteRegistry(clock)
-        val awtClipboard = AwtClipboard(WindowsPrivateClipboardDetector())
+        val windowsClipboard = WindowsPrivateClipboardDetector()
+        val awtClipboard = AwtClipboard(windowsClipboard)
         val watcher = ClipboardWatcher(
             source = awtClipboard,
+            sequence = windowsClipboard,
             ownWrites = ownWrites,
             repository = repository,
+            fileStore = fileStore,
             captureEnabled = settings.captureClipboard,
             clock = clock,
             scope = scope,
@@ -75,6 +81,7 @@ object DesktopAppContainer {
             autoCopy = settings.autoCopyIncoming,
             sink = awtClipboard,
             ownWrites = ownWrites,
+            fileStore = fileStore,
             clock = clock,
             scope = scope,
             writeDispatcher = dispatchers.io,
@@ -96,6 +103,8 @@ object DesktopAppContainer {
             connection = ServerConnectionStatus(server.state, connectedPhones.ids, scope),
             pairing = DesktopPairingController(server, pairingManager, devices, connectedPhones, scope, dispatchers),
             clipboardCapture = watcher,
+            imageClipboard = DesktopImageClipboard(fileStore, awtClipboard, ownWrites, dispatchers.io),
+            fileSaver = DesktopFileSaver(fileStore, AwtSaveDialog(), dispatchers.io, ConsoleLogger),
             services = listOf(SeqBackfillService(repository), server, applier, watcher),
         )
     }

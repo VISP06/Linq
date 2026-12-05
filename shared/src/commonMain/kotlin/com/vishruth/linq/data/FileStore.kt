@@ -57,10 +57,14 @@ interface FileStore {
      */
     suspend fun thumbnailFor(path: String): ByteArray?
 
+    /** JPEG bytes of the image scaled down to at most [maxPx] (not cached), for a full-screen preview. */
+    suspend fun previewFor(path: String, maxPx: Int = PREVIEW_PX): ByteArray?
+
     /** Format and size of a stored image, read from its header only. Null when it is not a supported image. */
     suspend fun imageInfo(path: String): ImageInfo?
 
     companion object {
         const val DEFAULT_THUMBNAIL_PX = 512
+        const val PREVIEW_PX = 2048
     }
 }

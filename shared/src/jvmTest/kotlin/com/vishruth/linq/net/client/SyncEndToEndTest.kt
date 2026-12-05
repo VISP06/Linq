@@ -287,7 +287,13 @@ class SyncEndToEndTest {
 
         fun phoneFile(item: Item?): File? = item?.localPath?.let { phoneFilesDir.resolve(it) }?.takeIf { it.isFile }
 
-        fun phoneFilesOnDisk(): List<File> = phoneFilesDir.walkTopDown().filter { it.isFile }.toList()
+        /** Files under the phone's store. Tolerates folders that vanish while it looks (deletes run concurrently). */
+        fun phoneFilesOnDisk(): List<File> = buildList {
+            fun visit(dir: File) {
+                dir.listFiles()?.forEach { if (it.isFile) add(it) else if (it.isDirectory) visit(it) }
+            }
+            visit(phoneFilesDir)
+        }
     }
 
     /**
@@ -523,7 +529,8 @@ class SyncEndToEndTest {
         waitUntil { settings.pairing.first() == null }
         assertTrue(pairing.revokedNotice.value)
         waitUntil { engine.state.value == ConnectionState.OFFLINE }
-        assertTrue(desktop.connectedPhones.ids.value.isEmpty())
+        // The server notices the closed socket on its own coroutine, shortly after the phone does.
+        waitUntil { desktop.connectedPhones.ids.value.isEmpty() }
     }
 
     @Test
@@ -727,7 +734,7 @@ class SyncEndToEndTest {
         waitUntil { phone.get(item.id)?.fileStatus == FileStatus.READY }
         desktop.items.delete(item.id)
         waitUntil { phone.get(item.id)?.isDeleted == true }
-        assertEquals(emptyList(), phoneFilesOnDisk())
+        waitUntil { phoneFilesOnDisk().isEmpty() }
         val downloadsBefore = net.downloads.size
         assertEquals(ApplyResult.UNCHANGED, phone.applyRemote(item.copy(syncStatus = SyncStatus.SYNCED, fileStatus = FileStatus.MISSING)))
         net.goOffline()

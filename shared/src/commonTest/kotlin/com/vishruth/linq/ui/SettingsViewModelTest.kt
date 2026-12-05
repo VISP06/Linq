@@ -306,6 +306,7 @@ class SettingsViewModelTest {
 
     private class FakeCaptureControl : ClipboardCaptureControl {
         override val state = MutableStateFlow(CaptureState.RUNNING)
+        override val notices = MutableSharedFlow<String>()
 
         override fun setPaused(paused: Boolean) {
             state.value = if (paused) CaptureState.PAUSED else CaptureState.RUNNING

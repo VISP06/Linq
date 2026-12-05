@@ -18,8 +18,16 @@ sealed interface TodayEvent {
 
     data class UndoDelete(val itemId: String) : TodayEvent
 
-    /** Sends a FAILED item again. */
+    /** Sends (or downloads) a FAILED item again. */
     data class Retry(val item: Item) : TodayEvent
+
+    data class CopyImage(val item: Item) : TodayEvent
+
+    data class Save(val item: Item) : TodayEvent
+
+    data class OpenPreview(val item: Item) : TodayEvent
+
+    data object ClosePreview : TodayEvent
 
     data class MessageShown(val key: Long) : TodayEvent
 

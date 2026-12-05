@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq
+package com.vishruth.linq
 
 import android.content.Context
 import android.content.Intent
@@ -19,7 +19,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         handle(intent)
 
-        val container = (application as LinqApplication).graph.container
+        val app = application as LinqApplication
+        app.storagePermission.register(this)
+        val container = app.graph.container
         setContent {
             App(container, todayRequests.receiveAsFlow())
             NotificationPermissionPrompt(container)
