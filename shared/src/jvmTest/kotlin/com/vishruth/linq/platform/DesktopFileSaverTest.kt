@@ -26,7 +26,13 @@ class DesktopFileSaverTest {
         suggested += name
         choice
     }
-    private val saver = DesktopFileSaver(files, picker, Dispatchers.Unconfined, ConsoleLogger)
+    private var freeBytes: Long? = null
+    private val marked = mutableListOf<File>()
+    private val saver = DesktopFileSaver(
+        files, picker, Dispatchers.Unconfined, ConsoleLogger,
+        freeSpace = { freeBytes },
+        markDownloaded = { marked += it; true },
+    )
     private val bytes = Random(7).nextBytes(300_000)
     private val item = Item(
         "i", 1, DeviceSource.PHONE, ItemType.IMAGE,
@@ -43,7 +49,8 @@ class DesktopFileSaverTest {
         files.files["i/i.png"] = bytes
         choice = File(dir, "copy.png")
         val result = saver.save(item)
-        assertEquals(SaveResult.Saved(dir.absolutePath), result)
+        assertEquals(SaveResult.Saved(dir.absolutePath, "copy.png"), result)
+        assertEquals(listOf(File(dir, "copy.png").absoluteFile), marked, "the copy is marked as downloaded")
         assertEquals(listOf("Screenshot 2025-01-02 10-00-00.png"), suggested)
         assertContentEquals(bytes, File(dir, "copy.png").readBytes())
         assertEquals(listOf("copy.png"), dir.list()?.toList(), "no temp file is left")
@@ -69,5 +76,27 @@ class DesktopFileSaverTest {
         choice = File(File(dir, "no-such-folder"), "copy.png")
         assertEquals(SaveResult.Failed, saver.save(item))
         assertTrue(dir.list()?.isEmpty() == true)
+    }
+
+    @Test
+    fun aFullTargetDiskIsReportedBeforeWriting() = runTest {
+        files.files["i/i.png"] = bytes
+        choice = File(dir, "copy.png")
+        freeBytes = 50L * 1024 * 1024
+        assertEquals(SaveResult.NoSpace, saver.save(item.copy(sizeBytes = bytes.size.toLong())))
+        assertTrue(dir.list()?.isEmpty() == true)
+        freeBytes = 51L * 1024 * 1024
+        assertEquals(SaveResult.Saved(dir.absolutePath, "copy.png"), saver.save(item.copy(sizeBytes = bytes.size.toLong())))
+    }
+
+    @Test
+    fun filesAreSavedLikeImages() = runTest {
+        val pdf = "%PDF-1.7 test".encodeToByteArray()
+        files.files["f/Report.pdf"] = pdf
+        choice = File(dir, "Report.pdf")
+        val file = Item("f", 1, DeviceSource.PHONE, ItemType.FILE, fileName = "Report.pdf", localPath = "f/Report.pdf", fileStatus = FileStatus.READY)
+        assertEquals(SaveResult.Saved(dir.absolutePath, "Report.pdf"), saver.save(file))
+        assertEquals(listOf("Report.pdf"), suggested)
+        assertContentEquals(pdf, File(dir, "Report.pdf").readBytes())
     }
 }

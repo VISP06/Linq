@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * Queries used by the UI exclude tombstones (`deletedAt IS NOT NULL`) and, on the desktop, phone files whose
- * bytes have not arrived yet (`fileStatus = MISSING` without a `syncSeq`). Sync queries include tombstones, and
+ * bytes have not arrived yet (`fileStatus = MISSING` without a `syncSeq`; a desktop file still being added is
+ * PENDING and stays visible with its progress). Sync queries include tombstones, and
  * never return `localOnly` rows or unnumbered rows.
  * The `...WithNextSeq` statements assign `max(syncSeq) + 1` inside the same SQL statement, so the number is
  * allocated atomically with the write (SQLite serializes writers).
@@ -51,11 +52,11 @@ interface ItemDao {
 
     @Query(
         "SELECT * FROM items WHERE deletedAt IS NULL AND createdAt >= :startMillis AND createdAt < :endMillis " +
-            "AND NOT (fileStatus = 'MISSING' AND syncSeq IS NULL) ORDER BY createdAt DESC",
+            "AND NOT (fileStatus = 'MISSING' AND syncSeq IS NULL AND syncStatus != 'PENDING') ORDER BY createdAt DESC",
     )
     fun observeRange(startMillis: Long, endMillis: Long): Flow<List<ItemEntity>>
 
-    @Query("SELECT * FROM items WHERE deletedAt IS NULL AND NOT (fileStatus = 'MISSING' AND syncSeq IS NULL) ORDER BY createdAt DESC")
+    @Query("SELECT * FROM items WHERE deletedAt IS NULL AND NOT (fileStatus = 'MISSING' AND syncSeq IS NULL AND syncStatus != 'PENDING') ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<ItemEntity>>
 
     @Query("SELECT * FROM items WHERE deletedAt IS NULL")

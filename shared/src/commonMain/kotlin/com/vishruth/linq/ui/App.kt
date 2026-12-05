@@ -33,6 +33,7 @@ import com.vishruth.linq.ui.today.TodayScreen
 import com.vishruth.linq.ui.today.TodayViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.merge
 
 /**
  * Root composable shared by Android and desktop. Each emission of [todayRequests] returns to the Today screen
@@ -56,7 +57,9 @@ fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow()) {
                 transfers = container.transfers,
                 imageClipboard = container.imageClipboard,
                 fileSaver = container.fileSaver,
-                notices = container.clipboardCapture?.notices ?: emptyFlow(),
+                notices = merge(container.clipboardCapture?.notices ?: emptyFlow(), container.fileImporter?.notices ?: emptyFlow()),
+                fileOpener = container.fileOpener,
+                fileImporter = container.fileImporter,
             )
         }
         val settingsViewModel = viewModel {

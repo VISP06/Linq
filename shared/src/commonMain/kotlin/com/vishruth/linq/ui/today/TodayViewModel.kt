@@ -13,13 +13,18 @@ import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.FeedFilter
 import com.vishruth.linq.model.Item
+import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.model.LinkDetector
 import com.vishruth.linq.model.SyncStatus
 import com.vishruth.linq.model.filteredBy
+import com.vishruth.linq.model.isRiskyForOpen
 import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.platform.FileImporter
+import com.vishruth.linq.platform.FileOpener
 import com.vishruth.linq.platform.FileSaver
 import com.vishruth.linq.platform.ImageClipboard
+import com.vishruth.linq.platform.OpenResult
 import com.vishruth.linq.platform.SaveResult
 import com.vishruth.linq.platform.UriOpener
 import kotlin.uuid.Uuid
@@ -60,11 +65,17 @@ class TodayViewModel(
     private val imageClipboard: ImageClipboard? = null,
     private val fileSaver: FileSaver? = null,
     private val notices: Flow<String> = emptyFlow(),
+    private val fileOpener: FileOpener? = null,
+    private val fileImporter: FileImporter? = null,
     private val undoWindowMillis: Long = UNDO_WINDOW_MILLIS,
     private val newId: () -> String = { Uuid.random().toString() },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(
-        TodayUiState(debugToolsEnabled = sampleData != null, showSyncStatus = localSource == DeviceSource.PHONE),
+        TodayUiState(
+            debugToolsEnabled = sampleData != null,
+            showSyncStatus = localSource == DeviceSource.PHONE,
+            canAddFiles = fileImporter != null,
+        ),
     )
     val uiState: StateFlow<TodayUiState> = mutableState.asStateFlow()
 
@@ -103,7 +114,14 @@ class TodayViewModel(
             is TodayEvent.UndoDelete -> undoDelete(event.itemId)
             is TodayEvent.Retry -> retry(event.item)
             is TodayEvent.CopyImage -> copyImage(event.item)
-            is TodayEvent.Save -> save(event.item)
+            is TodayEvent.Save -> requestSave(event.item)
+            TodayEvent.ConfirmRiskySave -> mutableState.value.riskySaveItem?.let {
+                mutableState.update { state -> state.copy(riskySaveItem = null) }
+                save(it)
+            }
+            TodayEvent.DismissRiskySave -> mutableState.update { it.copy(riskySaveItem = null) }
+            is TodayEvent.OpenFile -> openFile(event.item)
+            TodayEvent.AddFiles -> fileImporter?.pickFiles()
             is TodayEvent.OpenPreview -> mutableState.update { it.copy(previewItem = event.item) }
             TodayEvent.ClosePreview -> mutableState.update { it.copy(previewItem = null) }
             is TodayEvent.MessageShown -> mutableState.update {
@@ -195,18 +213,45 @@ class TodayViewModel(
         }
     }
 
+    /** A file that can run code is only saved after the user confirms the dialog. */
+    private fun requestSave(item: Item) {
+        if (fileSaver == null) return
+        if (item.type == ItemType.FILE && isRiskyForOpen(item.fileName.orEmpty())) {
+            mutableState.update { it.copy(riskySaveItem = item) }
+        } else {
+            save(item)
+        }
+    }
+
     private fun save(item: Item) {
         val saver = fileSaver ?: return
         viewModelScope.launch {
             when (val result = appResultOf { saver.save(item) }) {
                 is AppResult.Failure -> post(MessageType.SAVE_FAILED)
                 is AppResult.Success -> when (val saved = result.value) {
-                    is SaveResult.Saved -> post(MessageType.SAVED, detail = saved.location)
+                    is SaveResult.Saved -> post(MessageType.SAVED, detail = saved.location, fileName = saved.fileName)
                     SaveResult.Cancelled -> Unit
                     SaveResult.PermissionDenied -> post(MessageType.SAVE_PERMISSION_DENIED)
+                    SaveResult.NoSpace -> post(MessageType.SAVE_NO_SPACE)
                     SaveResult.Failed -> post(MessageType.SAVE_FAILED)
                 }
             }
+        }
+    }
+
+    private fun openFile(item: Item) {
+        val opener = fileOpener ?: return
+        viewModelScope.launch {
+            val type = when (val result = appResultOf { opener.open(item) }) {
+                is AppResult.Failure -> MessageType.OPEN_FILE_FAILED
+                is AppResult.Success -> when (result.value) {
+                    OpenResult.Opened -> null
+                    OpenResult.NoApp -> MessageType.OPEN_FILE_NO_APP
+                    OpenResult.Blocked -> MessageType.OPEN_FILE_BLOCKED
+                    OpenResult.Failed -> MessageType.OPEN_FILE_FAILED
+                }
+            }
+            type?.let { post(it) }
         }
     }
 
@@ -233,8 +278,8 @@ class TodayViewModel(
         }
     }
 
-    private fun post(type: MessageType, itemId: String? = null, detail: String? = null) {
-        mutableState.update { it.copy(message = UiMessage(nextMessageKey++, type, itemId, detail)) }
+    private fun post(type: MessageType, itemId: String? = null, detail: String? = null, fileName: String? = null) {
+        mutableState.update { it.copy(message = UiMessage(nextMessageKey++, type, itemId, detail, fileName)) }
     }
 
     companion object {

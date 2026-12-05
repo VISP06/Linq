@@ -71,6 +71,12 @@ class ClipboardWatcher(
     private val mutableState = MutableStateFlow(CaptureState.DISABLED)
     private var job: Job? = null
 
+    @Volatile
+    private var lastCapturedImage: String? = null
+
+    /** True when the watcher already captured the image with this pixel hash (Ctrl+V in Linq then skips it). */
+    fun hasCapturedImage(pixelHash: String): Boolean = lastCapturedImage == pixelHash
+
     override val state: StateFlow<CaptureState> = mutableState.asStateFlow()
 
     override fun setPaused(paused: Boolean) {
@@ -166,6 +172,7 @@ class ClipboardWatcher(
             }
         }
         fileStore.thumbnailFor(stored.relativePath)
+        lastCapturedImage = read.pixelHash
         val item = Item(
             id = id,
             createdAt = now,

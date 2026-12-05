@@ -17,6 +17,10 @@ enum class MessageType {
     SAVED,
     SAVE_FAILED,
     SAVE_PERMISSION_DENIED,
+    SAVE_NO_SPACE,
+    OPEN_FILE_NO_APP,
+    OPEN_FILE_BLOCKED,
+    OPEN_FILE_FAILED,
 
     /** A message from the platform (clipboard watcher); the text is in [UiMessage.detail]. */
     NOTICE,
@@ -24,10 +28,16 @@ enum class MessageType {
 
 /**
  * One-shot message shown as a snackbar. [key] is unique per message; [itemId] is set for [MessageType.DELETED];
- * [detail] is the save location for [MessageType.SAVED]
+ * [detail] is the save location (and [fileName] the saved name) for [MessageType.SAVED]
  * or the text for [MessageType.NOTICE].
  */
-data class UiMessage(val key: Long, val type: MessageType, val itemId: String? = null, val detail: String? = null)
+data class UiMessage(
+    val key: Long,
+    val type: MessageType,
+    val itemId: String? = null,
+    val detail: String? = null,
+    val fileName: String? = null,
+)
 
 data class TodayUiState(
     val items: List<Item> = emptyList(),
@@ -41,4 +51,8 @@ data class TodayUiState(
     val transfers: Map<String, TransferProgress> = emptyMap(),
     val fileFailures: Map<String, String> = emptyMap(),
     val previewItem: Item? = null,
+    /** A file that can run code, waiting for the user to confirm Save. */
+    val riskySaveItem: Item? = null,
+    /** Desktop: the input bar shows the Add files button. */
+    val canAddFiles: Boolean = false,
 )

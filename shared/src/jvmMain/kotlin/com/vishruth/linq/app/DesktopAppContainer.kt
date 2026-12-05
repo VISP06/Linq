@@ -7,6 +7,7 @@ import com.vishruth.linq.data.DesktopData
 import com.vishruth.linq.data.RoomItemRepository
 import com.vishruth.linq.data.RoomPairedDeviceRepository
 import com.vishruth.linq.data.SettingsStore
+import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.net.server.ConnectedPhones
 import com.vishruth.linq.net.server.DesktopPairingController
 import com.vishruth.linq.net.server.PairingManager
@@ -15,9 +16,14 @@ import com.vishruth.linq.net.server.SeqBackfillService
 import com.vishruth.linq.net.server.ServerConnectionStatus
 import com.vishruth.linq.net.server.ServerController
 import com.vishruth.linq.net.server.ServerDependencies
+import com.vishruth.linq.platform.AwtOpenFilesDialog
+import com.vishruth.linq.platform.AwtPasteSource
 import com.vishruth.linq.platform.AwtSaveDialog
+import com.vishruth.linq.platform.DesktopFileImporter
+import com.vishruth.linq.platform.DesktopFileOpener
 import com.vishruth.linq.platform.DesktopFileSaver
 import com.vishruth.linq.platform.DesktopUriOpener
+import com.vishruth.linq.platform.UnfinishedImportCleanup
 import com.vishruth.linq.platform.clipboard.AwtClipboard
 import com.vishruth.linq.platform.clipboard.ClipboardWatcher
 import com.vishruth.linq.platform.clipboard.DesktopImageClipboard
@@ -33,9 +39,9 @@ import kotlinx.coroutines.flow.first
 object DesktopAppContainer {
     /**
      * Builds the container with the default `%APPDATA%\Linq` data directory. Call [AppContainer.start] to start
-     * the server and [AppContainer.close] when the app exits.
+     * the server and [AppContainer.close] when the app exits. Set [DesktopAppGraph.window] once the window exists.
      */
-    fun create(debugTools: Boolean): AppContainer {
+    fun create(debugTools: Boolean): DesktopAppGraph {
         val dispatchers = DefaultAppDispatchers
         val clock = SystemClock
         val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
@@ -87,7 +93,22 @@ object DesktopAppContainer {
             writeDispatcher = dispatchers.io,
             logger = ConsoleLogger,
         )
-        return AppContainer(
+        val window = DesktopWindowRef()
+        val transfers = TransferTracker(clock)
+        val importer = DesktopFileImporter(
+            fileStore = fileStore,
+            repository = repository,
+            tracker = transfers,
+            clock = clock,
+            scope = scope,
+            ioDispatcher = dispatchers.io,
+            logger = ConsoleLogger,
+            picker = AwtOpenFilesDialog { window.frame },
+            paste = AwtPasteSource(),
+            alreadyCaptured = watcher::hasCapturedImage,
+        )
+        val opener = DesktopFileOpener(fileStore, DesktopFileOpener.defaultOpenRoot(), dispatchers.io, ConsoleLogger)
+        val container = AppContainer(
             database = database,
             fileStore = fileStore,
             repository = repository,
@@ -104,8 +125,12 @@ object DesktopAppContainer {
             pairing = DesktopPairingController(server, pairingManager, devices, connectedPhones, scope, dispatchers),
             clipboardCapture = watcher,
             imageClipboard = DesktopImageClipboard(fileStore, awtClipboard, ownWrites, dispatchers.io),
-            fileSaver = DesktopFileSaver(fileStore, AwtSaveDialog(), dispatchers.io, ConsoleLogger),
-            services = listOf(SeqBackfillService(repository), server, applier, watcher),
+            fileSaver = DesktopFileSaver(fileStore, AwtSaveDialog({ window.frame }), dispatchers.io, ConsoleLogger),
+            fileOpener = opener,
+            fileImporter = importer,
+            transfers = transfers,
+            services = listOf(SeqBackfillService(repository), UnfinishedImportCleanup(repository, ConsoleLogger), opener, server, applier, watcher),
         )
+        return DesktopAppGraph(container, window, importer)
     }
 }

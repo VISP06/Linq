@@ -16,6 +16,7 @@ import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.net.client.linqHttpClient
 import com.vishruth.linq.platform.AndroidClipboardManager
 import com.vishruth.linq.platform.AndroidEmulatorDetector
+import com.vishruth.linq.platform.AndroidFileOpener
 import com.vishruth.linq.platform.AndroidFileSaver
 import com.vishruth.linq.platform.AndroidImageClipboard
 import com.vishruth.linq.platform.AndroidNetworkWatcher
@@ -24,7 +25,7 @@ import com.vishruth.linq.platform.AndroidUriOpener
 import com.vishruth.linq.platform.StoragePermission
 import com.vishruth.linq.platform.StoredFiles
 import com.vishruth.linq.platform.defaultDeviceName
-import com.vishruth.linq.platform.share.SharedImageImporter
+import com.vishruth.linq.platform.share.SharedFileImporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
@@ -32,7 +33,7 @@ import kotlinx.coroutines.SupervisorJob
  * The phone's object graph: the shared [container] plus the [sync] engine and the [shareImporter] the Android shell
  * drives directly.
  */
-class AndroidAppGraph(val container: AppContainer, val sync: SyncEngine, val shareImporter: SharedImageImporter)
+class AndroidAppGraph(val container: AppContainer, val sync: SyncEngine, val shareImporter: SharedFileImporter)
 
 object AndroidAppContainer {
     /**
@@ -77,10 +78,11 @@ object AndroidAppContainer {
             transfers = transfers,
             imageClipboard = AndroidImageClipboard(appContext, storedFiles, dispatchers.io),
             fileSaver = AndroidFileSaver(appContext, fileStore, storagePermission, dispatchers.io, ConsoleLogger),
+            fileOpener = AndroidFileOpener(appContext, storedFiles, dispatchers.io, ConsoleLogger),
             showEmulatorShortcut = debugTools || AndroidEmulatorDetector().isEmulator(),
             services = listOf(sync, AndroidNetworkWatcher(appContext, sync::kick)),
         )
-        val importer = SharedImageImporter(fileStore, repository, clock, DeviceSource.PHONE, dispatchers.io, ConsoleLogger)
+        val importer = SharedFileImporter(fileStore, repository, clock, DeviceSource.PHONE, dispatchers.io, ConsoleLogger)
         return AndroidAppGraph(container, sync, importer)
     }
 }

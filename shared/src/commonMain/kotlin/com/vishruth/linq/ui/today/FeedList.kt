@@ -66,6 +66,7 @@ fun FeedList(
                     onCopyImage = { onEvent(TodayEvent.CopyImage(item)) },
                     onSave = { onEvent(TodayEvent.Save(item)) },
                     onOpenPreview = { onEvent(TodayEvent.OpenPreview(item)) },
+                    onOpenFile = { onEvent(TodayEvent.OpenFile(item)) },
                 ),
             )
         }

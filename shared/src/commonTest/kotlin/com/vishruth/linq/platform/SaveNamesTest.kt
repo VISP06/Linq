@@ -50,4 +50,12 @@ class SaveNamesTest {
         assertNull(SaveNames.sharedStorageRoot("/data/user/0/com.vishruth.linq/files"))
         assertNull(SaveNames.sharedStorageRoot("Android/data/x"))
     }
+
+    @Test
+    fun fileNamesKeepTheirNameAndANormalizedType() {
+        assertEquals(SaveTarget("Report.pdf", "application/pdf"), SaveNames.forFile("Report.pdf", "Application/PDF"))
+        assertEquals(SaveTarget("notes", "application/octet-stream"), SaveNames.forFile("notes", null))
+        assertEquals(SaveTarget("file", "text/plain"), SaveNames.forFile(" ", "text/plain; charset=utf-8"))
+        assertEquals(SaveTarget("x.pdf.exe", "application/octet-stream"), SaveNames.forFile("..\\x.pdf.exe", "bogus"))
+    }
 }

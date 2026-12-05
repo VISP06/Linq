@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.today.cards
+package com.vishruth.linq.ui.today.cards
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,6 +17,7 @@ class ItemCardActions(
     val onCopyImage: () -> Unit,
     val onSave: () -> Unit,
     val onOpenPreview: () -> Unit,
+    val onOpenFile: () -> Unit,
 )
 
 /** [showSyncStatus] is true on the phone, where items wait to be sent; the laptop stores them directly. */
@@ -45,7 +46,15 @@ fun ItemCard(
             modifier = modifier,
             marker = marker,
         )
-        ItemType.FILE -> FileCard(item, nowMillis, actions.onDelete, modifier, marker, actions.onRetry)
+        ItemType.FILE -> FileCard(
+            item = item,
+            nowMillis = nowMillis,
+            transfer = transfer,
+            failureReason = failureReason,
+            actions = FileCardActions(actions.onOpenFile, actions.onSave, actions.onRetry, actions.onDelete),
+            modifier = modifier,
+            marker = marker,
+        )
     }
 }
 

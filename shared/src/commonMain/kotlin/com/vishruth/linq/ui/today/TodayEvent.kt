@@ -23,7 +23,17 @@ sealed interface TodayEvent {
 
     data class CopyImage(val item: Item) : TodayEvent
 
+    /** Saves an image or file; a file that can run code asks first ([ConfirmRiskySave]). */
     data class Save(val item: Item) : TodayEvent
+
+    data object ConfirmRiskySave : TodayEvent
+
+    data object DismissRiskySave : TodayEvent
+
+    data class OpenFile(val item: Item) : TodayEvent
+
+    /** Desktop: the Add files button. */
+    data object AddFiles : TodayEvent
 
     data class OpenPreview(val item: Item) : TodayEvent
 

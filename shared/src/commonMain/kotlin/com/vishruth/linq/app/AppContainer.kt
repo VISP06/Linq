@@ -14,6 +14,8 @@ import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.platform.FileImporter
+import com.vishruth.linq.platform.FileOpener
 import com.vishruth.linq.platform.FileSaver
 import com.vishruth.linq.platform.ImageClipboard
 import com.vishruth.linq.platform.PhoneSystemSettings
@@ -34,9 +36,11 @@ import kotlinx.coroutines.launch
  * @property phonePairing pairs this phone with a laptop. Only the phone has one, so it is null on desktop.
  * @property phoneSystem phone system settings links. Null on desktop.
  * @property clipboardCapture the desktop clipboard watcher control. Null on the phone.
- * @property transfers progress of running file transfers. Null on desktop, where the phone drives every transfer.
+ * @property transfers progress of running file transfers (phone) or file imports (desktop).
  * @property imageClipboard copies image items to the system clipboard.
  * @property fileSaver saves image and file items where the user picks.
+ * @property fileOpener opens file items in the default app.
+ * @property fileImporter adds local files (desktop only; null on the phone).
  * @property showEmulatorShortcut when true, the pairing screen offers to fill in `10.0.2.2`.
  * @property services started in order by [start] and stopped by [close].
  */
@@ -61,6 +65,8 @@ class AppContainer(
     val transfers: TransferTracker? = null,
     val imageClipboard: ImageClipboard? = null,
     val fileSaver: FileSaver? = null,
+    val fileOpener: FileOpener? = null,
+    val fileImporter: FileImporter? = null,
     val showEmulatorShortcut: Boolean = false,
     val services: List<AppService> = emptyList(),
 ) {

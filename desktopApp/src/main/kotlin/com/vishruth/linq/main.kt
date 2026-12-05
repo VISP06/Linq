@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq
+package com.vishruth.linq
 
 import androidx.compose.ui.window.application
 import com.vishruth.linq.app.DesktopAppContainer
@@ -30,13 +30,14 @@ fun main(args: Array<String>) {
         InstanceRole.PRIMARY -> Unit
     }
 
-    val container = DesktopAppContainer.create(debugTools = System.getProperty("linq.debug") == "true")
+    val graph = DesktopAppContainer.create(debugTools = System.getProperty("linq.debug") == "true")
+    val container = graph.container
     val capture = requireNotNull(container.clipboardCapture) { "the desktop container has a clipboard watcher" }
     container.start()
 
     application(exitProcessOnExit = false) {
         LinqDesktop(
-            container = container,
+            graph = graph,
             capture = capture,
             startHidden = ARG_MINIMIZED in args,
             showRequests = showRequests.receiveAsFlow(),

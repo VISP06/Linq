@@ -46,6 +46,19 @@ object Strings {
     const val SAVE_FAILED = "Could not save the file"
     const val DOWNLOADING = "Receiving..."
     const val UPLOADING = "Sending..."
+    const val ADDING = "Adding..."
+    const val ADD_FILES = "Add files"
+    const val DROP_FILES = "Drop files to send"
+    const val OPEN_FILE_NO_APP = "No app can open this file"
+    const val OPEN_FILE_BLOCKED = "Linq does not open this type of file"
+    const val OPEN_FILE_FAILED = "Could not open the file"
+    const val SAVE_NO_SPACE = "Not enough storage to save the file"
+    const val RISKY_SAVE_TITLE = "Save this file?"
+    const val RISKY_SAVE_TEXT = "This type of file can run code on your device. Save anyway?"
+    const val SAVE_ANYWAY = "Save anyway"
+    const val FOLDERS_NOT_SUPPORTED = "Folders are not supported"
+    const val DOWNLOADS_LINQ = "Downloads/Linq"
+    const val PICK_FILES_TITLE = "Add files to Linq"
     const val IMAGE_FAILED = "The image could not be transferred"
     const val FAILURE_TOO_LARGE = "Too large (max 25 MB)"
     const val FAILURE_NOT_AN_IMAGE = "Not a supported image"
@@ -61,7 +74,6 @@ object Strings {
     const val SHOW_LESS = "Show less"
     const val IMAGE_PREVIEW = "Image preview"
     const val FILE_ICON = "File"
-    const val COMING_IN_M9 = "Coming in M9"
 
     const val JUST_NOW = "just now"
 
@@ -134,10 +146,8 @@ object Strings {
     const val SHARE_SAVED_OFFLINE = "Saved, will send when your laptop is reachable"
     const val SHARE_NOTHING = "Nothing to send"
     const val SHARE_TOO_LARGE = "Text is too large to send, max 1 MB"
-    const val SHARE_FILES_LATER = "Files are coming soon"
-    const val SHARE_IMAGE_TOO_LARGE = "Image too large (max 25 MB)"
-    const val SHARE_NOT_AN_IMAGE = "This image format is not supported"
-    const val SHARE_READ_FAILED = "Could not read the shared image"
+    const val SHARE_READ_FAILED = "Could not read the shared file"
+    const val SHARE_EMPTY = "Empty files cannot be sent"
     const val SHARE_PAIR_FIRST = "Pair with your laptop first"
 
     const val CHANNEL_SYNC_NAME = "Sync status"
@@ -183,6 +193,16 @@ object Strings {
     const val TRAY_SERVER_OFFLINE = "Server offline"
 
     fun savedTo(location: String) = "Saved to $location"
+
+    fun savedFileTo(fileName: String, location: String) = "Saved $fileName to $location"
+
+    fun fileTooLarge(fileName: String) = "File too large, max 25 MB: $fileName"
+
+    fun fileEmpty(fileName: String) = "Empty file skipped: $fileName"
+
+    fun fileUnreadable(fileName: String) = "Could not read $fileName"
+
+    fun pastedImageName(time: String) = "Pasted image $time.png"
 
     fun imageMeta(width: Int?, height: Int?, size: String?) =
         listOfNotNull(if (width != null && height != null) "${width}x$height" else null, size).joinToString(", ")

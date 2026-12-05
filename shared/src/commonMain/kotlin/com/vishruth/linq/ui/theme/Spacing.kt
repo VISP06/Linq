@@ -19,4 +19,5 @@ object Spacing {
     val emptyStateIcon = 64.dp
     val chipDot = 8.dp
     val progressStroke = 2.dp
+    val dropBorder = 2.dp
 }

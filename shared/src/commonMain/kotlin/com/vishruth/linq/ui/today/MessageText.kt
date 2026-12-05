@@ -3,7 +3,7 @@ package com.vishruth.linq.ui.today
 import com.vishruth.linq.ui.Strings
 
 internal fun UiMessage.text(): String = when (type) {
-    MessageType.SAVED -> Strings.savedTo(detail.orEmpty())
+    MessageType.SAVED -> fileName?.let { Strings.savedFileTo(it, detail.orEmpty()) } ?: Strings.savedTo(detail.orEmpty())
     MessageType.NOTICE -> detail.orEmpty()
     else -> type.text()
 }
@@ -20,5 +20,9 @@ internal fun MessageType.text(): String = when (this) {
     MessageType.SAVED -> Strings.savedTo("")
     MessageType.SAVE_FAILED -> Strings.SAVE_FAILED
     MessageType.SAVE_PERMISSION_DENIED -> Strings.SAVE_PERMISSION_DENIED
+    MessageType.SAVE_NO_SPACE -> Strings.SAVE_NO_SPACE
+    MessageType.OPEN_FILE_NO_APP -> Strings.OPEN_FILE_NO_APP
+    MessageType.OPEN_FILE_BLOCKED -> Strings.OPEN_FILE_BLOCKED
+    MessageType.OPEN_FILE_FAILED -> Strings.OPEN_FILE_FAILED
     MessageType.NOTICE -> ""
 }

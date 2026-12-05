@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.net.client
+package com.vishruth.linq.net.client
 
 import com.vishruth.linq.core.Clock
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -6,7 +6,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-enum class TransferDirection { UPLOAD, DOWNLOAD }
+/** UPLOAD and DOWNLOAD are network transfers on the phone; IMPORT is a local file being added on the desktop. */
+enum class TransferDirection { UPLOAD, DOWNLOAD, IMPORT }
 
 data class TransferProgress(val direction: TransferDirection, val bytesDone: Long, val totalBytes: Long?) {
     /** 0..1, or null when the total is unknown. */

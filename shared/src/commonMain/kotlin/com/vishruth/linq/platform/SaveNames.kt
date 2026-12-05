@@ -2,6 +2,7 @@ package com.vishruth.linq.platform
 
 import com.vishruth.linq.data.FileNameSanitizer
 import com.vishruth.linq.data.ImageFormat
+import com.vishruth.linq.data.MimeTypes
 
 /** The name and MIME type a saved copy gets. */
 data class SaveTarget(val displayName: String, val mimeType: String)
@@ -27,6 +28,10 @@ object SaveNames {
         val finalName = if (extension != null && extension in allowed) name else FileNameSanitizer.sanitize("$name.${expected.extension}")
         return SaveTarget(finalName, expected.mimeType)
     }
+
+    /** A FILE keeps its (sanitized) name and its normalized MIME type, "file" when it has no name. */
+    fun forFile(fileName: String?, mimeType: String?): SaveTarget =
+        SaveTarget(FileNameSanitizer.sanitize(fileName?.takeIf { it.isNotBlank() } ?: FileNameSanitizer.FALLBACK_NAME), MimeTypes.normalize(mimeType))
 
     /** [name], or `name (1).ext`, `name (2).ext`... the first one for which [exists] is false. */
     fun uniqueName(name: String, exists: (String) -> Boolean): String {

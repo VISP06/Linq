@@ -18,15 +18,18 @@ import com.vishruth.linq.net.client.TransferDirection
 import com.vishruth.linq.net.client.TransferProgress
 import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.platform.ClipboardManager
+import com.vishruth.linq.platform.FileImporter
+import com.vishruth.linq.platform.FileOpener
 import com.vishruth.linq.platform.FileSaver
 import com.vishruth.linq.platform.ImageClipboard
+import com.vishruth.linq.platform.OpenResult
 import com.vishruth.linq.platform.SaveResult
 import com.vishruth.linq.platform.UriOpener
 import com.vishruth.linq.ui.today.MessageType
 import com.vishruth.linq.ui.today.TodayEvent
 import com.vishruth.linq.ui.today.TodayViewModel
-import com.vishruth.linq.ui.today.cards.ImageCardState
-import com.vishruth.linq.ui.today.cards.imageCardState
+import com.vishruth.linq.ui.today.cards.FileCardState
+import com.vishruth.linq.ui.today.cards.fileCardState
 import com.vishruth.linq.ui.today.text
 import com.vishruth.linq.ui.today.cards.SyncMarker
 import com.vishruth.linq.ui.today.cards.syncMarker
@@ -97,6 +100,8 @@ class TodayViewModelTest {
         imageClipboard: ImageClipboard? = null,
         fileSaver: FileSaver? = null,
         notices: Flow<String> = emptyFlow(),
+        fileOpener: FileOpener? = null,
+        fileImporter: FileImporter? = null,
     ) = TodayViewModel(
         repository = repository,
         clipboard = clipboard,
@@ -111,6 +116,8 @@ class TodayViewModelTest {
         imageClipboard = imageClipboard,
         fileSaver = fileSaver,
         notices = notices,
+        fileOpener = fileOpener,
+        fileImporter = fileImporter,
         newId = { "id-${ids++}" },
     )
 
@@ -466,17 +473,17 @@ class TodayViewModelTest {
     )
 
     @Test
-    fun imageCardStatesFollowTheFileTheSendAndTheTransfer() {
+    fun fileCardStatesFollowTheFileTheSendAndTheTransfer() {
         val upload = TransferProgress(TransferDirection.UPLOAD, 10, 100)
         val download = TransferProgress(TransferDirection.DOWNLOAD, 10, 100)
         val cases = listOf(
-            imageCardState(image("a"), null) to ImageCardState.READY,
-            imageCardState(image("a").copy(fileStatus = FileStatus.MISSING, localPath = null), download) to ImageCardState.MISSING,
-            imageCardState(image("a").copy(fileStatus = FileStatus.MISSING, localPath = null), null) to ImageCardState.MISSING,
-            imageCardState(image("a").copy(fileStatus = FileStatus.FAILED), null) to ImageCardState.FAILED,
-            imageCardState(image("a", DeviceSource.PHONE).copy(syncStatus = SyncStatus.PENDING), null) to ImageCardState.PENDING,
-            imageCardState(image("a", DeviceSource.PHONE).copy(syncStatus = SyncStatus.PENDING), upload) to ImageCardState.PENDING,
-            imageCardState(image("a", DeviceSource.PHONE).copy(syncStatus = SyncStatus.FAILED), null) to ImageCardState.FAILED,
+            fileCardState(image("a"), null) to FileCardState.READY,
+            fileCardState(image("a").copy(fileStatus = FileStatus.MISSING, localPath = null), download) to FileCardState.MISSING,
+            fileCardState(image("a").copy(fileStatus = FileStatus.MISSING, localPath = null), null) to FileCardState.MISSING,
+            fileCardState(image("a").copy(fileStatus = FileStatus.FAILED), null) to FileCardState.FAILED,
+            fileCardState(image("a", DeviceSource.PHONE).copy(syncStatus = SyncStatus.PENDING), null) to FileCardState.PENDING,
+            fileCardState(image("a", DeviceSource.PHONE).copy(syncStatus = SyncStatus.PENDING), upload) to FileCardState.PENDING,
+            fileCardState(image("a", DeviceSource.PHONE).copy(syncStatus = SyncStatus.FAILED), null) to FileCardState.FAILED,
         )
         cases.forEachIndexed { index, (actual, expected) -> assertEquals(expected, actual, "case $index") }
     }
@@ -541,6 +548,10 @@ class TodayViewModelTest {
         val saved = assertNotNull(vm.uiState.value.message)
         assertEquals(MessageType.SAVED, saved.type)
         assertEquals("Saved to C:\\Users\\me\\Downloads", saved.text())
+        result = SaveResult.Saved("Downloads/Linq", "Report (1).pdf")
+        vm.onEvent(TodayEvent.Save(image("a")))
+        assertEquals("Saved Report (1).pdf to Downloads/Linq", vm.uiState.value.message?.text())
+        vm.onEvent(TodayEvent.MessageShown(assertNotNull(vm.uiState.value.message).key))
         vm.onEvent(TodayEvent.MessageShown(saved.key))
         result = SaveResult.Cancelled
         vm.onEvent(TodayEvent.Save(image("a")))
@@ -578,5 +589,90 @@ class TodayViewModelTest {
         val message = assertNotNull(vm.uiState.value.message)
         assertEquals(MessageType.NOTICE, message.type)
         assertEquals("Image too large to send: 30 MB, limit 25 MB", message.text())
+    }
+
+    private fun fileItem(id: String, name: String) = image(id).copy(type = ItemType.FILE, fileName = name, mimeType = "application/pdf", localPath = "$id/$name")
+
+    @Test
+    fun openFileShowsWhyItCouldNotOpen() = runTest {
+        var result: OpenResult = OpenResult.Opened
+        val opened = mutableListOf<String>()
+        val vm = viewModel(fileOpener = { item -> opened += item.id; result })
+        vm.onEvent(TodayEvent.OpenFile(fileItem("f", "a.pdf")))
+        assertEquals(listOf("f"), opened)
+        assertNull(vm.uiState.value.message)
+        val cases = listOf(
+            OpenResult.NoApp to "No app can open this file",
+            OpenResult.Blocked to "Linq does not open this type of file",
+            OpenResult.Failed to "Could not open the file",
+        )
+        for ((outcome, text) in cases) {
+            result = outcome
+            vm.onEvent(TodayEvent.OpenFile(fileItem("f", "a.pdf")))
+            assertEquals(text, vm.uiState.value.message?.text())
+        }
+        val throwing = viewModel(fileOpener = { error("boom") })
+        throwing.onEvent(TodayEvent.OpenFile(fileItem("f", "a.pdf")))
+        assertEquals(MessageType.OPEN_FILE_FAILED, throwing.uiState.value.message?.type)
+    }
+
+    @Test
+    fun savingARiskyFileAsksFirstAndCancelSavesNothing() = runTest {
+        val saved = mutableListOf<String>()
+        val vm = viewModel(fileSaver = { item -> saved += item.id; SaveResult.Saved("C:\\Downloads", item.fileName) })
+        val risky = fileItem("r", "invoice.pdf.exe")
+        vm.onEvent(TodayEvent.Save(risky))
+        assertEquals(risky, vm.uiState.value.riskySaveItem)
+        assertTrue(saved.isEmpty())
+        vm.onEvent(TodayEvent.DismissRiskySave)
+        assertNull(vm.uiState.value.riskySaveItem)
+        assertTrue(saved.isEmpty())
+
+        vm.onEvent(TodayEvent.Save(risky))
+        vm.onEvent(TodayEvent.ConfirmRiskySave)
+        assertEquals(listOf("r"), saved)
+        assertNull(vm.uiState.value.riskySaveItem)
+        assertEquals("Saved invoice.pdf.exe to C:\\Downloads", vm.uiState.value.message?.text())
+
+        vm.onEvent(TodayEvent.Save(fileItem("s", "report.pdf")))
+        assertEquals(listOf("r", "s"), saved, "safe files are saved without asking")
+        vm.onEvent(TodayEvent.ConfirmRiskySave)
+        assertEquals(listOf("r", "s"), saved, "a stray confirm saves nothing")
+    }
+
+    @Test
+    fun aFullDiskIsReportedWhenSaving() = runTest {
+        val vm = viewModel(fileSaver = { SaveResult.NoSpace })
+        vm.onEvent(TodayEvent.Save(fileItem("f", "a.pdf")))
+        assertEquals("Not enough storage to save the file", vm.uiState.value.message?.text())
+    }
+
+    @Test
+    fun addFilesIsOfferedOnlyWithAnImporter() = runTest {
+        assertFalse(viewModel().uiState.value.canAddFiles)
+        var picks = 0
+        val importer = object : FileImporter {
+            override val notices: Flow<String> = emptyFlow()
+
+            override fun pickFiles() {
+                picks++
+            }
+
+            override fun importPaths(paths: List<String>) = Unit
+        }
+        val vm = viewModel(fileImporter = importer)
+        assertTrue(vm.uiState.value.canAddFiles)
+        vm.onEvent(TodayEvent.AddFiles)
+        assertEquals(1, picks)
+    }
+
+    @Test
+    fun fileCardStatesMatchImageCards() {
+        val file = fileItem("f", "a.pdf")
+        assertEquals(FileCardState.READY, fileCardState(file, null))
+        assertEquals(FileCardState.MISSING, fileCardState(file.copy(fileStatus = FileStatus.MISSING), null))
+        assertEquals(FileCardState.FAILED, fileCardState(file.copy(fileStatus = FileStatus.FAILED), null))
+        val importing = file.copy(source = DeviceSource.LAPTOP, syncStatus = SyncStatus.PENDING, fileStatus = FileStatus.MISSING)
+        assertEquals(FileCardState.MISSING, fileCardState(importing, TransferProgress(TransferDirection.IMPORT, 5, 10)))
     }
 }

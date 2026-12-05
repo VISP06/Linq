@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -31,7 +32,8 @@ private const val MAX_INPUT_LINES = 4
 
 /**
  * Text field and send button. Pads itself for the system bars and keyboard, so it can be used as a bottom bar.
- * When [sendOnEnter] is true, Enter sends and Shift+Enter inserts a newline.
+ * When [sendOnEnter] is true, Enter sends and Shift+Enter inserts a newline. [onAddFiles] adds a paperclip button
+ * in front (desktop).
  */
 @Composable
 fun QuickInputBar(
@@ -40,6 +42,7 @@ fun QuickInputBar(
     onSend: () -> Unit,
     sendOnEnter: Boolean,
     modifier: Modifier = Modifier,
+    onAddFiles: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -49,6 +52,9 @@ fun QuickInputBar(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
+        onAddFiles?.let { onClick ->
+            IconButton(onClick = onClick) { Icon(LinqIcons.AttachFile, contentDescription = Strings.ADD_FILES) }
+        }
         OutlinedTextField(
             value = text,
             onValueChange = onTextChange,
