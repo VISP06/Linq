@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -35,6 +35,10 @@ class SettingsStore(
         .map { it.toPairingInfo() }
         .distinctUntilChanged()
 
+    /** The port the desktop server last bound to, or null if it never started. */
+    val serverPort: Flow<Int?> = dataStore.data.map { it[SERVER_PORT] }.distinctUntilChanged()
+
+    /** Highest server `syncSeq` this device has received. */
     val lastSyncCursor: Flow<Long> = dataStore.data.map { it[LAST_SYNC_CURSOR] ?: 0L }.distinctUntilChanged()
 
     val autoCopyIncoming: Flow<Boolean> = dataStore.data
@@ -80,6 +84,10 @@ class SettingsStore(
         }
     }
 
+    suspend fun setServerPort(port: Int) {
+        dataStore.edit { it[SERVER_PORT] = port }
+    }
+
     suspend fun setLastSyncCursor(cursor: Long) {
         dataStore.edit { it[LAST_SYNC_CURSOR] = cursor }
     }
@@ -115,6 +123,7 @@ class SettingsStore(
         val PAIRING_PORT = intPreferencesKey("pairing_port")
         val PAIRING_TOKEN = stringPreferencesKey("pairing_token")
         val PAIRING_PEER_NAME = stringPreferencesKey("pairing_peer_name")
+        val SERVER_PORT = intPreferencesKey("server_port")
         val LAST_SYNC_CURSOR = longPreferencesKey("last_sync_cursor")
         val AUTO_COPY_INCOMING = booleanPreferencesKey("auto_copy_incoming")
         val CAPTURE_CLIPBOARD = booleanPreferencesKey("capture_clipboard")

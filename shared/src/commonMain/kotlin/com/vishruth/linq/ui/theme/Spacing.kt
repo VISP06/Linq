@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.theme
+package com.vishruth.linq.ui.theme
 
 import androidx.compose.ui.unit.dp
 

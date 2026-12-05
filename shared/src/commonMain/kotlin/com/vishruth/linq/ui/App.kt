@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui
+package com.vishruth.linq.ui
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -19,6 +19,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vishruth.linq.app.AppContainer
 import com.vishruth.linq.platform.SystemBackHandler
+import com.vishruth.linq.ui.settings.SettingsScreen
+import com.vishruth.linq.ui.settings.SettingsViewModel
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.today.ThumbnailLoader
 import com.vishruth.linq.ui.today.TodayScreen
@@ -39,6 +41,9 @@ fun App(container: AppContainer) {
                 sampleData = container.sampleData,
                 purgeScope = container.scope,
             )
+        }
+        val settingsViewModel = viewModel {
+            SettingsViewModel(pairing = container.pairing, clipboard = container.clipboard, clock = container.clock)
         }
         val thumbnailLoader = remember(container) { ThumbnailLoader(container.fileStore, container.dispatchers) }
         val screen by appViewModel.screen.collectAsStateWithLifecycle()
@@ -76,7 +81,15 @@ fun App(container: AppContainer) {
                     onOpenSettings = { appViewModel.openScreen(Screen.Settings) },
                 )
                 Screen.History -> PlaceholderScreen(Strings.HISTORY, Strings.HISTORY_PLACEHOLDER, appViewModel::back)
-                Screen.Settings -> PlaceholderScreen(Strings.SETTINGS, Strings.SETTINGS_PLACEHOLDER, appViewModel::back)
+                Screen.Settings -> {
+                    val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+                    SettingsScreen(
+                        state = settingsState,
+                        onEvent = settingsViewModel::onEvent,
+                        clock = container.clock,
+                        onBack = appViewModel::back,
+                    )
+                }
             }
         }
     }

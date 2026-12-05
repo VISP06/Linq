@@ -66,6 +66,8 @@ kotlin {
             implementation(libs.ktor.client.cio)
             implementation(libs.ktor.server.core)
             implementation(libs.ktor.server.cio)
+            implementation(libs.ktor.server.auth)
+            implementation(libs.ktor.server.statusPages)
             implementation(libs.ktor.server.websockets)
             implementation(libs.ktor.server.contentNegotiation)
             implementation(libs.jmdns)

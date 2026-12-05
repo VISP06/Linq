@@ -1,0 +1,15 @@
+﻿package com.vishruth.linq.net
+
+/** Values of [ErrorResponse.error]. They are part of the protocol and must not change. */
+object ErrorCodes {
+    const val WRONG_PIN = "wrong_pin"
+    const val PIN_EXPIRED = "pin_expired"
+    const val LOCKED_OUT = "locked_out"
+    const val UNAUTHORIZED = "unauthorized"
+    const val FORBIDDEN_NETWORK = "forbidden_network"
+    const val PAYLOAD_TOO_LARGE = "payload_too_large"
+    const val BAD_REQUEST = "bad_request"
+    const val RATE_LIMITED = "rate_limited"
+    const val NOT_FOUND = "not_found"
+    const val INTERNAL_ERROR = "internal_error"
+}

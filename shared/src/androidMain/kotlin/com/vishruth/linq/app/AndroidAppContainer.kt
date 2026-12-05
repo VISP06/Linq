@@ -1,9 +1,10 @@
-﻿package com.vishruth.linq.app
+package com.vishruth.linq.app
 
 import android.content.Context
 import com.vishruth.linq.core.DefaultAppDispatchers
 import com.vishruth.linq.core.SystemClock
 import com.vishruth.linq.data.AndroidData
+import com.vishruth.linq.data.RoomItemRepository
 import com.vishruth.linq.data.SettingsStore
 import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.platform.AndroidClipboardManager
@@ -18,9 +19,12 @@ object AndroidAppContainer {
         val dispatchers = DefaultAppDispatchers
         val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
         val appContext = context.applicationContext
+        val database = AndroidData.createDatabase(appContext)
+        val fileStore = AndroidData.createFileStore(appContext, dispatchers)
         return AppContainer(
-            database = AndroidData.createDatabase(appContext),
-            fileStore = AndroidData.createFileStore(appContext, dispatchers),
+            database = database,
+            fileStore = fileStore,
+            repository = RoomItemRepository(database.itemDao(), fileStore, SystemClock),
             settings = SettingsStore(AndroidData.createSettingsDataStore(appContext, scope), defaultDeviceName()),
             clipboard = AndroidClipboardManager(appContext),
             uriOpener = AndroidUriOpener(appContext),

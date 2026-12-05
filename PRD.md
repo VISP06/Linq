@@ -1,4 +1,4 @@
-# Linq: Product Requirements Document (PRD)
+﻿# Linq: Product Requirements Document (PRD)
 
 > **Source of truth.** The coding agent must read this file and `AGENTS.md` before every task.
 > Work **one milestone at a time**, in order. Do not start a milestone until the previous one meets its Definition of Done (DoD).
@@ -67,24 +67,30 @@ Item {
   sizeBytes: Long?
   localPath: String?       // relative path inside the app file cache, null for text
   syncStatus: PENDING | SYNCED | FAILED
+  syncSeq: Long?           // server-assigned sequence of the last change (see 3.5); null until acknowledged
+  deletedAt: Long?         // tombstone: set when deleted, content and file are removed
 }
 ```
-- IDs are globally unique, so sync is **idempotent**: receiving an item whose `id` already exists is a no-op.
+- IDs are globally unique, so sync is **idempotent**: receiving an item whose `id` already exists is a no-op, except that a tombstone always wins over a live copy.
 - Text cap: 1 MB. File/image cap: 25 MB, enforced on client **and** server.
 
 ### 3.3 Protocol (HTTP + WebSocket, JSON via kotlinx.serialization)
-All routes under `/api/v1`. Everything except `/pair` and `/health` requires `Authorization: Bearer <token>`.
+All routes under `/api/v1`. Everything except `/pair` (POST) and `/health` requires `Authorization: Bearer <token>`. Full details, error codes and examples: `docs/PROTOCOL.md`.
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | `{app:"linq", version, deviceName}`, no auth |
 | POST | `/pair` | body `{pin, deviceId, deviceName}` -> `{token, serverDeviceName}` |
-| GET | `/items?since=<epochMs>` | item metadata created/updated after cursor |
-| POST | `/items` | create text/link item (JSON) |
+| DELETE | `/pair` | the calling phone revokes its own token (unpair from the phone side) |
+| GET | `/me` | `{serverDeviceName, deviceId}`, checks that the token is still valid |
+| GET | `/items?afterSeq=<N>&limit=<L>` | items **and tombstones** with `syncSeq > N`, ordered by `syncSeq`, plus `latestSeq` |
+| POST | `/items` | create text/link item (JSON); the server answers with the assigned `syncSeq` |
 | PUT | `/items/{id}/file` | upload file bytes (streamed; metadata in headers/query), enforces 25 MB |
 | GET | `/items/{id}/file` | download file bytes (streamed) |
-| DELETE | `/items/{id}` | delete item (propagates to the other device) |
-| WS | `/ws` | server -> client events: `item_created`, `item_deleted`; client -> server: `ack`, `ping` |
+| DELETE | `/items/{id}` | delete item: the server tombstones it, assigns a new `syncSeq`, and propagates |
+| WS | `/ws` | server -> client events: `item_created`, `item_deleted` (both carry `syncSeq`); client -> server: `ack`, `ping` |
+
+Errors are JSON `{error: <code>, retryAfterSeconds?}` with codes `wrong_pin`, `pin_expired`, `locked_out`, `unauthorized`, `forbidden_network`, `payload_too_large`, `bad_request` (plus `rate_limited`, `not_found`, `internal_error`). No stack trace ever reaches a client.
 
 Flow for **file items**: sender POSTs the metadata item first, then PUTs bytes. Receiver marks the item `SYNCED` only after bytes are stored. For laptop -> phone, the WS event carries metadata and the phone downloads the bytes via GET.
 
@@ -104,10 +110,14 @@ The Android emulator sits behind a virtual NAT and **cannot do mDNS** with the h
 - Windows Firewall may prompt when the server first binds. Document this in the README.
 
 ### 3.5 Sync behaviour
-- On WS connect: phone sends its `lastSyncCursor`; server returns items newer than the cursor; phone pushes its `PENDING` items. Repeat on every reconnect.
-- **Offline queue**: items created while disconnected are saved as `PENDING` and flushed automatically on reconnect.
+- **The desktop is the authority for ordering.** Every change it stores (create, delete, including changes received from the phone) gets the next value of a monotonic per-database sequence, `syncSeq` (`max(syncSeq) + 1`, assigned atomically in the same SQL statement as the write). The sync cursor is this sequence, **not** `createdAt`, so clock skew between devices cannot lose items.
+- `Item` has `syncSeq: Long?` (null on the phone until the server acknowledges the item) and `deletedAt: Long?` (tombstone).
+- **Deletes are soft.** Deleting sets `deletedAt`, drops the content and the cached file, and marks the row `PENDING` ("deletion not yet propagated"). UI queries never show tombstones. Tombstones are purged by the normal 7-day cleanup.
+- **Applying remote items is idempotent** (upsert by `id`). A tombstone always wins over a live copy, in either arrival order.
+- On WS connect: phone sends its `lastSyncCursor` (highest `syncSeq` it has seen); server returns items and tombstones with `syncSeq > cursor`; phone pushes its `PENDING` items and pending tombstones. The server's reply carries the assigned `syncSeq`, which the phone stores and marks `SYNCED`. Repeat on every reconnect.
+- **Offline queue**: items created (or deleted) while disconnected stay `PENDING` and are flushed automatically on reconnect.
 - Reconnect with exponential backoff (1 s -> 30 s cap). Reset on success. Also try immediately on network change.
-- Deleting an item deletes its row, its cached file, and propagates a `item_deleted` to the other device.
+- Deleting an item tombstones its row, removes its cached file, and propagates an `item_deleted` (with the tombstone's `syncSeq`) to the other device.
 
 ### 3.6 Retention
 - Main feed shows **today's** items (device-local midnight). Older items appear in **History**, grouped by day.
