@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
@@ -8,9 +8,9 @@ import androidx.room.RoomDatabaseConstructor
 
 @Database(
     entities = [ItemEntity::class, PairedDeviceEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @ConstructedBy(LinqDatabaseConstructor::class)
 abstract class LinqDatabase : RoomDatabase() {

@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.model
+package com.vishruth.linq.model
 
 /**
  * A clipboard entry shared between devices.
@@ -8,6 +8,7 @@
  * [syncSeq] is the sequence number assigned by the server (the desktop) on every change, and is null
  * until the server has acknowledged the item. [deletedAt] marks a tombstone: the item was deleted, its
  * content is gone, and the row only stays so the deletion can propagate to the other device.
+ * [localOnly] items (debug samples) never get a sequence number and are never synced.
  */
 data class Item(
     val id: String,
@@ -22,6 +23,7 @@ data class Item(
     val syncStatus: SyncStatus = SyncStatus.PENDING,
     val syncSeq: Long? = null,
     val deletedAt: Long? = null,
+    val localOnly: Boolean = false,
 ) {
     val isDeleted: Boolean get() = deletedAt != null
 }

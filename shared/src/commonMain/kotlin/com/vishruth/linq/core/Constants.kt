@@ -8,5 +8,9 @@ object Constants {
     const val API_PREFIX = "/api/v1"
     const val MAX_JSON_BYTES = 1L * 1024 * 1024
     const val MAX_TEXT_BYTES = 1L * 1024 * 1024
+
+    /** Body limit of `POST /items`: a 1 MB text plus JSON escaping and the other fields. */
+    const val MAX_ITEM_JSON_BYTES = 2L * 1024 * 1024 + 64 * 1024
+    const val MAX_DEVICE_NAME_LENGTH = 40
     const val MAX_FILE_BYTES = 25L * 1024 * 1024
 }

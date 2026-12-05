@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.SyncStatus
@@ -50,7 +50,19 @@ class FakeItemRepository : ItemRepository {
 
     override suspend fun markFailed(id: String): Boolean = setStatus(id, SyncStatus.FAILED)
 
+    override suspend fun markPending(id: String): Boolean = setStatus(id, SyncStatus.PENDING)
+
     override suspend fun getPending(): List<Item> = items.value.filter { it.syncStatus == SyncStatus.PENDING }
+
+    override fun observePending(): Flow<List<Item>> = items.map { list -> list.filter { it.syncStatus == SyncStatus.PENDING } }
+
+    override suspend fun purge(id: String): Boolean {
+        val found = get(id) ?: return false
+        items.update { list -> list - found }
+        return true
+    }
+
+    override fun observeLatestSeq(): Flow<Long> = items.map { list -> list.maxOfOrNull { it.syncSeq ?: 0L } ?: 0L }
 
     override suspend fun nextSeq(): Long = latestSeq() + 1
 

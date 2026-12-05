@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -23,6 +23,9 @@ interface PairedDeviceDao {
 
     @Query("DELETE FROM paired_devices WHERE deviceId = :deviceId")
     suspend fun delete(deviceId: String): Int
+
+    @Query("UPDATE paired_devices SET deviceName = :deviceName WHERE deviceId = :deviceId")
+    suspend fun rename(deviceId: String, deviceName: String): Int
 
     @Query("UPDATE paired_devices SET lastSeenAt = :lastSeenAt WHERE deviceId = :deviceId")
     suspend fun updateLastSeen(deviceId: String, lastSeenAt: Long): Int

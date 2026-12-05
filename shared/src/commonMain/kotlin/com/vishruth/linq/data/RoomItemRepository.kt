@@ -27,7 +27,7 @@ class RoomItemRepository(
     private val writeMutex = Mutex()
 
     override suspend fun insert(item: Item): Boolean =
-        if (assignsSeq && item.syncSeq == null) {
+        if (assignsSeq && item.syncSeq == null && !item.localOnly) {
             insertWithNextSeq(item)
         } else {
             dao.insert(item.toEntity()) != NOT_INSERTED
@@ -48,7 +48,9 @@ class RoomItemRepository(
         val entity = dao.get(id) ?: return false
         if (entity.deletedAt != null) return false
         val now = clock.nowMillis()
-        val changed = if (assignsSeq) {
+        val changed = if (entity.localOnly) {
+            dao.tombstone(id, now, SyncStatus.SYNCED.name, null)
+        } else if (assignsSeq) {
             dao.tombstoneWithNextSeq(id, now, SyncStatus.PENDING.name)
         } else {
             dao.tombstone(id, now, SyncStatus.PENDING.name, entity.syncSeq)
@@ -67,11 +69,25 @@ class RoomItemRepository(
 
     override suspend fun markFailed(id: String): Boolean = dao.updateSyncStatus(id, SyncStatus.FAILED.name) > 0
 
+    override suspend fun markPending(id: String): Boolean = dao.updateSyncStatus(id, SyncStatus.PENDING.name) > 0
+
     override suspend fun getPending(): List<Item> = dao.getByStatus(SyncStatus.PENDING.name).map { it.toDomain() }
+
+    override fun observePending(): Flow<List<Item>> =
+        dao.observeByStatus(SyncStatus.PENDING.name).map { list -> list.map { it.toDomain() } }
+
+    override suspend fun purge(id: String): Boolean = writeMutex.withLock {
+        val entity = dao.get(id) ?: return false
+        dao.delete(id)
+        entity.localPath?.let { fileStore.delete(it) }
+        true
+    }
 
     override suspend fun nextSeq(): Long = dao.nextSeq()
 
     override suspend fun latestSeq(): Long = dao.latestSeq()
+
+    override fun observeLatestSeq(): Flow<Long> = dao.observeLatestSeq()
 
     override suspend fun itemsAfterSeq(seq: Long, limit: Int): List<Item> {
         require(limit > 0) { "limit must be positive" }
@@ -82,6 +98,7 @@ class RoomItemRepository(
         val incoming = item.asRemote()
         val existing = dao.get(incoming.id)
         when {
+            existing?.localOnly == true -> ApplyResult.UNCHANGED
             existing == null -> {
                 insertRemote(incoming)
                 ApplyResult.APPLIED
@@ -157,7 +174,7 @@ class RoomItemRepository(
 
     /** Remote items are always stored as synced, and a tombstone never keeps content. */
     private fun Item.asRemote(): Item {
-        val synced = copy(syncStatus = SyncStatus.SYNCED)
+        val synced = copy(syncStatus = SyncStatus.SYNCED, localOnly = false)
         return if (isDeleted) {
             synced.copy(text = null, fileName = null, mimeType = null, sizeBytes = null, localPath = null)
         } else {

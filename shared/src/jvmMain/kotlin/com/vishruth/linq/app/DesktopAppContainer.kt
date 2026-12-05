@@ -7,6 +7,7 @@ import com.vishruth.linq.data.DesktopData
 import com.vishruth.linq.data.RoomItemRepository
 import com.vishruth.linq.data.RoomPairedDeviceRepository
 import com.vishruth.linq.data.SettingsStore
+import com.vishruth.linq.net.server.ConnectedPhones
 import com.vishruth.linq.net.server.DesktopPairingController
 import com.vishruth.linq.net.server.PairingManager
 import com.vishruth.linq.net.server.SeqBackfillService
@@ -36,10 +37,13 @@ object DesktopAppContainer {
         val devices = RoomPairedDeviceRepository(database.pairedDeviceDao())
 
         val pairingManager = PairingManager(clock, devices, ConsoleLogger)
+        val connectedPhones = ConnectedPhones()
         val dependencies = ServerDependencies(
             deviceName = { settings.deviceName.first() },
             pairing = pairingManager,
             devices = devices,
+            items = repository,
+            connectedPhones = connectedPhones,
             clock = clock,
             logger = ConsoleLogger,
         )

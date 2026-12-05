@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.debug
+package com.vishruth.linq.debug
 
 import com.vishruth.linq.core.AppError
 import com.vishruth.linq.core.AppResult
@@ -14,8 +14,8 @@ import kotlin.uuid.Uuid
 import kotlinx.io.Buffer
 
 /**
- * Debug-only helper that fills the feed with one item of every kind. Sample items are marked
- * [SyncStatus.SYNCED] so they are never sent to the other device.
+ * Debug-only helper that fills the feed with one item of every kind. Sample items are `localOnly`, so they
+ * never get a sequence number and are never sent to the other device.
  */
 class SampleData(
     private val repository: ItemRepository,
@@ -68,6 +68,7 @@ class SampleData(
         type = type,
         text = text,
         syncStatus = SyncStatus.SYNCED,
+        localOnly = true,
     )
 
     private fun fileItem(id: String, type: ItemType, name: String, mimeType: String, stored: StoredFile) = Item(
@@ -80,6 +81,7 @@ class SampleData(
         sizeBytes = stored.sizeBytes,
         localPath = stored.relativePath,
         syncStatus = SyncStatus.SYNCED,
+        localOnly = true,
     )
 
     private companion object {

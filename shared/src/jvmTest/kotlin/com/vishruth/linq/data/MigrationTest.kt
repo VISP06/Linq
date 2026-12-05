@@ -12,7 +12,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** Opens a database file that was created with the version 1 schema and lets Room migrate it to version 2. */
+/** Opens a database file that was created with the version 1 schema and lets Room migrate it through 2 to 3. */
 class MigrationTest {
     private val v1IdentityHash = "8fed2d5b1872c956658c2bf4710da953"
 
@@ -66,7 +66,7 @@ class MigrationTest {
 
                 val migrated = db.itemDao().getLive().associateBy { it.id }
                 assertEquals(3, migrated.size)
-                assertTrue(migrated.values.all { it.syncSeq == null && it.deletedAt == null })
+                assertTrue(migrated.values.all { it.syncSeq == null && it.deletedAt == null && !it.localOnly })
                 assertEquals("second", migrated.getValue("mid").text)
                 assertEquals("FAILED", migrated.getValue("mid").syncStatus)
 

@@ -2,6 +2,7 @@ package com.vishruth.linq.net.server
 
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
+import com.vishruth.linq.data.FakeItemRepository
 import com.vishruth.linq.data.PairedDeviceRepository
 import com.vishruth.linq.net.ServerState
 import java.net.HttpURLConnection
@@ -42,11 +43,14 @@ class ServerControllerTest {
             override fun observeAll() = flowOf(emptyList<com.vishruth.linq.model.PairedDevice>())
             override suspend fun remove(deviceId: String) = false
             override suspend fun touch(deviceId: String, nowMillis: Long) = Unit
+            override suspend fun rename(deviceId: String, deviceName: String) = false
         }
         val dependencies = ServerDependencies(
             deviceName = { "Test" },
             pairing = PairingManager(clock, devices, ConsoleLogger),
             devices = devices,
+            items = FakeItemRepository(),
+            connectedPhones = ConnectedPhones(),
             clock = clock,
         )
         return ServerController(

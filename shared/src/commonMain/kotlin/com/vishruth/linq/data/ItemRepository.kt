@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import com.vishruth.linq.model.Item
 import kotlinx.coroutines.flow.Flow
@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.Flow
 interface ItemRepository {
     /**
      * Inserts [item]. Returns true if it was new, false if an item with the same id already existed.
-     * On the sync authority (desktop) a null `syncSeq` is replaced by the next sequence number.
+     * On the sync authority (desktop) a null `syncSeq` is replaced by the next sequence number, unless the item
+     * is `localOnly`.
      */
     suspend fun insert(item: Item): Boolean
 
@@ -42,14 +43,26 @@ interface ItemRepository {
 
     suspend fun markFailed(id: String): Boolean
 
-    /** Items (and tombstones) waiting to be sent, oldest first. */
+    /** Sets a FAILED item back to PENDING so it is sent again. */
+    suspend fun markPending(id: String): Boolean
+
+    /** Items (and tombstones) waiting to be sent, oldest first. Never includes `localOnly` items. */
     suspend fun getPending(): List<Item>
+
+    /** Live view of [getPending]. */
+    fun observePending(): Flow<List<Item>>
+
+    /** Hard-deletes the row and its file, with no tombstone. For items the other device never saw. */
+    suspend fun purge(id: String): Boolean
 
     /** The next free sequence number (`max(syncSeq) + 1`). Insert and delete assign it atomically themselves. */
     suspend fun nextSeq(): Long
 
     /** Highest assigned sequence number, or 0 when there is none. */
     suspend fun latestSeq(): Long
+
+    /** Live view of [latestSeq]. Emits whenever the items table changes. */
+    fun observeLatestSeq(): Flow<Long>
 
     /** Items and tombstones with `syncSeq > seq`, ordered by sequence, at most [limit]. */
     suspend fun itemsAfterSeq(seq: Long, limit: Int): List<Item>

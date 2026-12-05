@@ -7,7 +7,8 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Queries used by the UI exclude tombstones (`deletedAt IS NOT NULL`). Sync queries include them.
+ * Queries used by the UI exclude tombstones (`deletedAt IS NOT NULL`). Sync queries include them, and never
+ * return `localOnly` rows.
  * The `...WithNextSeq` statements assign `max(syncSeq) + 1` inside the same SQL statement, so the number is
  * allocated atomically with the write (SQLite serializes writers).
  */
@@ -19,8 +20,9 @@ interface ItemDao {
 
     @Query(
         "INSERT OR IGNORE INTO items (id, createdAt, source, type, text, fileName, mimeType, sizeBytes, localPath, " +
-            "syncStatus, syncSeq, deletedAt) VALUES (:id, :createdAt, :source, :type, :text, :fileName, :mimeType, " +
-            ":sizeBytes, :localPath, :syncStatus, (SELECT COALESCE(MAX(syncSeq), 0) + 1 FROM items), :deletedAt)",
+            "syncStatus, syncSeq, deletedAt, localOnly) VALUES (:id, :createdAt, :source, :type, :text, :fileName, " +
+            ":mimeType, :sizeBytes, :localPath, :syncStatus, (SELECT COALESCE(MAX(syncSeq), 0) + 1 FROM items), " +
+            ":deletedAt, 0)",
     )
     suspend fun insertWithNextSeq(
         id: String,
@@ -41,6 +43,9 @@ interface ItemDao {
 
     @Query("SELECT COALESCE(MAX(syncSeq), 0) FROM items")
     suspend fun latestSeq(): Long
+
+    @Query("SELECT COALESCE(MAX(syncSeq), 0) FROM items")
+    fun observeLatestSeq(): Flow<Long>
 
     @Query(
         "SELECT * FROM items WHERE deletedAt IS NULL AND createdAt >= :startMillis AND createdAt < :endMillis " +
@@ -77,13 +82,16 @@ interface ItemDao {
     @Query("UPDATE items SET syncSeq = :syncSeq, syncStatus = :status WHERE id = :id")
     suspend fun updateSeqAndStatus(id: String, syncSeq: Long, status: String): Int
 
-    @Query("SELECT * FROM items WHERE syncStatus = :status ORDER BY createdAt ASC")
+    @Query("SELECT * FROM items WHERE syncStatus = :status AND localOnly = 0 ORDER BY createdAt ASC, id ASC")
     suspend fun getByStatus(status: String): List<ItemEntity>
 
-    @Query("SELECT * FROM items WHERE syncSeq > :seq ORDER BY syncSeq ASC LIMIT :limit")
+    @Query("SELECT * FROM items WHERE syncStatus = :status AND localOnly = 0 ORDER BY createdAt ASC, id ASC")
+    fun observeByStatus(status: String): Flow<List<ItemEntity>>
+
+    @Query("SELECT * FROM items WHERE syncSeq > :seq AND localOnly = 0 ORDER BY syncSeq ASC LIMIT :limit")
     suspend fun getAfterSeq(seq: Long, limit: Int): List<ItemEntity>
 
-    @Query("SELECT id FROM items WHERE syncSeq IS NULL ORDER BY createdAt ASC, id ASC")
+    @Query("SELECT id FROM items WHERE syncSeq IS NULL AND localOnly = 0 ORDER BY createdAt ASC, id ASC")
     suspend fun getUnnumberedIds(): List<String>
 
     @Query("UPDATE items SET syncSeq = (SELECT COALESCE(MAX(syncSeq), 0) + 1 FROM items) WHERE id = :id AND syncSeq IS NULL")

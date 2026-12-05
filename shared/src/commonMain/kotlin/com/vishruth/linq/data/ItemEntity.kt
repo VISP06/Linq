@@ -1,5 +1,6 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -21,4 +22,5 @@ data class ItemEntity(
     val syncStatus: String,
     val syncSeq: Long?,
     val deletedAt: Long?,
+    @ColumnInfo(defaultValue = "0") val localOnly: Boolean,
 )

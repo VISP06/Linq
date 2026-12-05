@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.model.Item
@@ -19,6 +19,7 @@ internal fun Item.toEntity(): ItemEntity = ItemEntity(
     syncStatus = syncStatus.name,
     syncSeq = syncSeq,
     deletedAt = deletedAt,
+    localOnly = localOnly,
 )
 
 internal fun ItemEntity.toDomain(): Item = Item(
@@ -34,6 +35,7 @@ internal fun ItemEntity.toDomain(): Item = Item(
     syncStatus = SyncStatus.valueOf(syncStatus),
     syncSeq = syncSeq,
     deletedAt = deletedAt,
+    localOnly = localOnly,
 )
 
 internal fun PairedDeviceEntity.toDomain(): PairedDevice = PairedDevice(deviceId, deviceName, tokenHash, pairedAt, lastSeenAt)

@@ -3,8 +3,10 @@ package com.vishruth.linq.net.server
 import androidx.room.Room
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
+import com.vishruth.linq.data.FakeFileStore
 import com.vishruth.linq.data.LinqDatabase
 import com.vishruth.linq.data.PairedDeviceRepository
+import com.vishruth.linq.data.RoomItemRepository
 import com.vishruth.linq.data.RoomPairedDeviceRepository
 import com.vishruth.linq.data.buildLinqDatabase
 import com.vishruth.linq.net.ApiJson
@@ -12,6 +14,7 @@ import com.vishruth.linq.net.ApiPaths
 import com.vishruth.linq.net.PairRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -30,6 +33,9 @@ class ServerTestFixture(devicesOverride: ((PairedDeviceRepository) -> PairedDevi
     val realDevices: PairedDeviceRepository = RoomPairedDeviceRepository(database.pairedDeviceDao())
     val devices: PairedDeviceRepository = devicesOverride?.invoke(realDevices) ?: realDevices
     val pairing = PairingManager(clock, devices, ConsoleLogger)
+    val files = FakeFileStore()
+    val items = RoomItemRepository(database.itemDao(), files, clock, zoneId = { "UTC" }, assignsSeq = true)
+    val connectedPhones = ConnectedPhones()
 
     /** Source addresses seen by the network guard. */
     val seenAddresses = mutableListOf<String>()
@@ -39,6 +45,8 @@ class ServerTestFixture(devicesOverride: ((PairedDeviceRepository) -> PairedDevi
         deviceName = { SERVER_NAME },
         pairing = pairing,
         devices = devices,
+        items = items,
+        connectedPhones = connectedPhones,
         clock = clock,
         isAddressAllowed = { address ->
             seenAddresses += address
@@ -67,7 +75,10 @@ fun runServerTest(
     try {
         testApplication {
             application { linqModule(fixture.dependencies) }
-            val client = createClient { install(ContentNegotiation) { json(ApiJson.json) } }
+            val client = createClient {
+                install(ContentNegotiation) { json(ApiJson.json) }
+                install(WebSockets)
+            }
             block(client, fixture)
         }
     } finally {

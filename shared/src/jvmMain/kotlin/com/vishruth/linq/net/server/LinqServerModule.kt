@@ -29,18 +29,31 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.pingPeriod
+import io.ktor.server.websocket.timeout
+import kotlin.time.Duration.Companion.seconds
 
 private const val AUTH_PROVIDER = "linq-bearer"
 private const val MAX_DEVICE_ID_LENGTH = 64
 private const val MAX_DEVICE_NAME_LENGTH = 64
 private val deviceIdPattern = Regex("[A-Za-z0-9._-]{1,$MAX_DEVICE_ID_LENGTH}")
 private val pinPattern = Regex("[0-9]{${PairingManager.PIN_LENGTH}}")
+private val WS_PING_PERIOD = 15.seconds
+private val WS_TIMEOUT = 30.seconds
+private const val WS_MAX_FRAME_BYTES = 2L * 1024 * 1024
 
 /** Installs the Linq HTTP API (`/api/v1`) with all of its security plugins. */
 fun Application.linqModule(deps: ServerDependencies) {
     install(ContentNegotiation) { json(ApiJson.json) }
     installErrorHandling(deps)
     install(NetworkGuard) { isAllowed = deps.isAddressAllowed }
+    install(WebSockets) {
+        pingPeriod = WS_PING_PERIOD
+        timeout = WS_TIMEOUT
+        maxFrameSize = WS_MAX_FRAME_BYTES
+        masking = false
+    }
 
     val authenticator = TokenAuthenticator(deps.devices, deps.clock)
     install(Authentication) {
@@ -64,6 +77,8 @@ fun Application.linqModule(deps: ServerDependencies) {
                 deps.devices.remove(principal.deviceId)
                 call.respond(HttpStatusCode.NoContent)
             }
+            itemRoutes(deps)
+            eventSocket(deps)
         }
     }
 }

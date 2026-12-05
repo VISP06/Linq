@@ -1,8 +1,9 @@
-﻿package com.vishruth.linq.net.server
+package com.vishruth.linq.net.server
 
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
 import com.vishruth.linq.core.Logger
+import com.vishruth.linq.data.ItemRepository
 import com.vishruth.linq.data.PairedDeviceRepository
 
 /**
@@ -13,6 +14,8 @@ class ServerDependencies(
     val deviceName: suspend () -> String,
     val pairing: PairingManager,
     val devices: PairedDeviceRepository,
+    val items: ItemRepository,
+    val connectedPhones: ConnectedPhones,
     val clock: Clock,
     val logger: Logger = ConsoleLogger,
     val isAddressAllowed: (String) -> Boolean = ::isPrivateAddress,

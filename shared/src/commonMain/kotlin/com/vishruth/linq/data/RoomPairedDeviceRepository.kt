@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import com.vishruth.linq.model.PairedDevice
 import kotlinx.coroutines.flow.Flow
@@ -18,4 +18,6 @@ class RoomPairedDeviceRepository(private val dao: PairedDeviceDao) : PairedDevic
     override suspend fun touch(deviceId: String, nowMillis: Long) {
         dao.updateLastSeen(deviceId, nowMillis)
     }
+
+    override suspend fun rename(deviceId: String, deviceName: String): Boolean = dao.rename(deviceId, deviceName) > 0
 }

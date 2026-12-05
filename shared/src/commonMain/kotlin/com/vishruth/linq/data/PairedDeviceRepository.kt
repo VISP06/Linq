@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import com.vishruth.linq.model.PairedDevice
 import kotlinx.coroutines.flow.Flow
@@ -16,4 +16,7 @@ interface PairedDeviceRepository {
     suspend fun remove(deviceId: String): Boolean
 
     suspend fun touch(deviceId: String, nowMillis: Long)
+
+    /** Updates the name shown for a paired device. Returns false if it is not paired. */
+    suspend fun rename(deviceId: String, deviceName: String): Boolean
 }

@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.net
+package com.vishruth.linq.net
 
 /** Values of [ErrorResponse.error]. They are part of the protocol and must not change. */
 object ErrorCodes {
@@ -9,6 +9,7 @@ object ErrorCodes {
     const val FORBIDDEN_NETWORK = "forbidden_network"
     const val PAYLOAD_TOO_LARGE = "payload_too_large"
     const val BAD_REQUEST = "bad_request"
+    const val UNSUPPORTED_TYPE = "unsupported_type"
     const val RATE_LIMITED = "rate_limited"
     const val NOT_FOUND = "not_found"
     const val INTERNAL_ERROR = "internal_error"
