@@ -10,6 +10,8 @@ import com.vishruth.linq.data.SettingsStore
 import com.vishruth.linq.debug.SampleData
 import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.net.ConnectionStatus
+import com.vishruth.linq.net.PhoneReconnect
+import com.vishruth.linq.net.discovery.DiscoveryService
 import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.platform.ClipboardCaptureControl
@@ -43,6 +45,8 @@ import kotlinx.coroutines.launch
  * @property fileOpener opens file items in the default app.
  * @property fileImporter adds local files (desktop only; null on the phone).
  * @property advertiser the desktop's mDNS announcement (null on the phone).
+ * @property discovery finds laptops on the network for the pairing screen (phone only).
+ * @property reconnect the phone's reconnect status and "Find my laptop again" (phone only).
  * @property showEmulatorShortcut when true, the pairing screen offers to fill in `10.0.2.2`.
  * @property services started in order by [start] and stopped by [close].
  */
@@ -70,6 +74,8 @@ class AppContainer(
     val fileOpener: FileOpener? = null,
     val fileImporter: FileImporter? = null,
     val advertiser: DiscoveryAdvertiser? = null,
+    val discovery: DiscoveryService? = null,
+    val reconnect: PhoneReconnect? = null,
     val showEmulatorShortcut: Boolean = false,
     val services: List<AppService> = emptyList(),
 ) {

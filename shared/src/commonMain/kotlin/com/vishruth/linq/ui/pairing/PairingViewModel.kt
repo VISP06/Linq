@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui.pairing
+package com.vishruth.linq.ui.pairing
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,6 +12,7 @@ import com.vishruth.linq.net.client.ApiError
 import com.vishruth.linq.net.client.ServerAddress
 import com.vishruth.linq.net.client.ServerAddressParser
 import com.vishruth.linq.net.client.apiErrorOrNull
+import com.vishruth.linq.net.discovery.DiscoveryService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,16 +23,20 @@ import kotlinx.coroutines.launch
 
 /**
  * State holder for the phone's pairing screen. [onPaired] is called with the laptop's name after a successful
- * pairing (the navigation gate then shows Today on its own).
+ * pairing (the navigation gate then shows Today on its own). [discovery] lists the laptops on this network while the
+ * screen is visible ([PairingUiEvent.ScreenVisible]); tapping one only fills in the address, the PIN is still needed.
  */
 class PairingViewModel(
     private val repository: PairingRepository,
     private val clock: Clock,
     showEmulatorShortcut: Boolean,
     private val onPaired: (PairingInfo) -> Unit,
+    private val discovery: DiscoveryService? = null,
     private val tickMillis: Long = TICK_MILLIS,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(PairingUiState(showEmulatorShortcut = showEmulatorShortcut))
+    private val mutableState = MutableStateFlow(
+        PairingUiState(showEmulatorShortcut = showEmulatorShortcut, discoveryAvailable = discovery != null),
+    )
     val uiState: StateFlow<PairingUiState> = mutableState.asStateFlow()
     private var lockoutJob: Job? = null
 
@@ -40,6 +45,9 @@ class PairingViewModel(
             repository.lastInput()?.let { (host, port) ->
                 if (mutableState.value.host.isEmpty()) update { it.copy(host = host, port = port.ifBlank { it.port }) }
             }
+        }
+        discovery?.let { service ->
+            viewModelScope.launch { service.servers.collect { list -> mutableState.update { it.copy(discovered = list) } } }
         }
         viewModelScope.launch {
             repository.revokedNotice.collect { revoked ->
@@ -60,6 +68,10 @@ class PairingViewModel(
             }
             PairingUiEvent.TestConnection -> testConnection()
             PairingUiEvent.Pair -> pair()
+            is PairingUiEvent.ScreenVisible -> if (event.visible) discovery?.start() else discovery?.stop()
+            is PairingUiEvent.UseDiscovered -> update {
+                it.copy(host = event.server.host, port = event.server.port.toString(), testResult = null, error = null)
+            }
             PairingUiEvent.DismissRevokedNotice -> {
                 repository.consumeRevokedNotice()
                 mutableState.update { it.copy(showRevokedNotice = false) }
@@ -125,6 +137,10 @@ class PairingViewModel(
     }
 
     /** Applies [change] and recomputes validation and button state. */
+    override fun onCleared() {
+        discovery?.stop()
+    }
+
     private fun update(change: (PairingUiState) -> PairingUiState) {
         mutableState.update { validated(change(it)) }
     }

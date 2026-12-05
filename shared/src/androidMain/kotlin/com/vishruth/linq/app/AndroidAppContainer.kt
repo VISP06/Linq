@@ -10,7 +10,9 @@ import com.vishruth.linq.data.RoomItemRepository
 import com.vishruth.linq.data.SettingsStore
 import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.net.client.LinqApiClient
+import com.vishruth.linq.net.client.LaptopFinder
 import com.vishruth.linq.net.client.LinqApiFactory
+import com.vishruth.linq.net.client.PortScanner
 import com.vishruth.linq.net.client.SyncEngine
 import com.vishruth.linq.net.client.TransferTracker
 import com.vishruth.linq.net.client.linqHttpClient
@@ -22,9 +24,11 @@ import com.vishruth.linq.platform.AndroidImageClipboard
 import com.vishruth.linq.platform.AndroidNetworkWatcher
 import com.vishruth.linq.platform.AndroidPhoneSystemSettings
 import com.vishruth.linq.platform.AndroidUriOpener
+import com.vishruth.linq.platform.LocalNetworkAccess
 import com.vishruth.linq.platform.StoragePermission
 import com.vishruth.linq.platform.StoredFiles
 import com.vishruth.linq.platform.defaultDeviceName
+import com.vishruth.linq.platform.discovery.NsdDiscoveryService
 import com.vishruth.linq.platform.share.SharedFileImporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -57,7 +61,11 @@ object AndroidAppContainer {
         val pairing = DefaultPairingRepository(settings, apiFactory, ConsoleLogger)
         val repository = RoomItemRepository(database.itemDao(), fileStore, clock)
         val transfers = TransferTracker(clock)
-        val sync = SyncEngine(pairing, apiFactory, repository, settings, fileStore, transfers, scope, ConsoleLogger)
+        val discovery = NsdDiscoveryService(appContext, scope, ConsoleLogger, canUse = { LocalNetworkAccess.isGranted(appContext) })
+        val sync = SyncEngine(
+            pairing, apiFactory, repository, settings, fileStore, transfers, scope, ConsoleLogger,
+            finder = LaptopFinder(apiFactory, PortScanner(apiFactory), discovery),
+        )
         val storedFiles = StoredFiles(appContext)
         val container = AppContainer(
             database = database,
@@ -80,7 +88,9 @@ object AndroidAppContainer {
             fileSaver = AndroidFileSaver(appContext, fileStore, storagePermission, dispatchers.io, ConsoleLogger),
             fileOpener = AndroidFileOpener(appContext, storedFiles, dispatchers.io, ConsoleLogger),
             showEmulatorShortcut = debugTools || AndroidEmulatorDetector().isEmulator(),
-            services = listOf(sync, AndroidNetworkWatcher(appContext, sync::kick)),
+            discovery = discovery,
+            reconnect = sync,
+            services = listOf(sync, AndroidNetworkWatcher(appContext, onAvailable = sync::kick, onChanged = sync::networkChanged, onLost = sync::networkLost)),
         )
         val importer = SharedFileImporter(fileStore, repository, clock, DeviceSource.PHONE, dispatchers.io, ConsoleLogger)
         return AndroidAppGraph(container, sync, importer)

@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.model.ConnectionState
+import com.vishruth.linq.net.ConnectionError
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.icons.LinqIcons
 import com.vishruth.linq.ui.theme.LinqTheme
@@ -54,7 +55,7 @@ fun PhoneSection(state: PhoneSettingsState, onEvent: (SettingsEvent) -> Unit, mo
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = state.laptopAddress.orEmpty(),
+                            text = Strings.SAVED_ADDRESS + ": " + state.laptopAddress.orEmpty(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -62,7 +63,17 @@ fun PhoneSection(state: PhoneSettingsState, onEvent: (SettingsEvent) -> Unit, mo
                     ConnectionChip(state.connection, AppRole.PHONE)
                 }
             }
-            OutlinedButton(onClick = { onEvent(SettingsEvent.RequestUnpairPhone) }) { Text(Strings.UNPAIR_THIS_PHONE) }
+            state.lastError?.takeIf { state.connection != ConnectionState.CONNECTED }?.let { error ->
+                Text(
+                    text = Strings.LAST_ERROR + ": " + error.text(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                OutlinedButton(onClick = { onEvent(SettingsEvent.FindLaptopAgain) }) { Text(Strings.FIND_LAPTOP_AGAIN) }
+                OutlinedButton(onClick = { onEvent(SettingsEvent.RequestUnpairPhone) }) { Text(Strings.UNPAIR_THIS_PHONE) }
+            }
         }
 
         if (!state.notificationsEnabled) {
@@ -150,4 +161,11 @@ private fun PhoneSectionPreview() {
             onEvent = {},
         )
     }
+}
+
+private fun ConnectionError.text(): String = when (this) {
+    ConnectionError.HOST_UNREACHABLE -> Strings.ERROR_HOST_UNREACHABLE
+    ConnectionError.WRONG_SERVER -> Strings.ERROR_WRONG_SERVER
+    ConnectionError.NETWORK_LOST -> Strings.ERROR_NETWORK_LOST
+    ConnectionError.NOT_PAIRED -> Strings.ERROR_NOT_PAIRED
 }

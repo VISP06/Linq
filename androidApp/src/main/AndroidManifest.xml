@@ -4,6 +4,8 @@
     <!-- Talk to the paired laptop on the local network. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 17+ (targetSdk 37): runtime permission for any local-network traffic (the laptop, mDNS discovery). -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Keep the sync connection alive in a foreground service (type specialUse, see SyncService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />

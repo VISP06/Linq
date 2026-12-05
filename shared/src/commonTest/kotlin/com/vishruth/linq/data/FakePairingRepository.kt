@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.net.HealthResponse
@@ -57,6 +57,16 @@ class FakePairingRepository(initial: PairingInfo? = null) : PairingRepository {
         if (current.token != token) return false
         state.value = PairingState.Unpaired
         revoked.value = true
+        return true
+    }
+
+    val movedTo = mutableListOf<PairingInfo>()
+
+    override suspend fun updateAddress(moved: PairingInfo): Boolean {
+        val current = (state.value as? PairingState.Paired)?.info ?: return false
+        if (current.token != moved.token) return false
+        movedTo += moved
+        state.value = PairingState.Paired(current.copy(host = moved.host, port = moved.port))
         return true
     }
 

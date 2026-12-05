@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vishruth.linq.app.AppContainer
 import com.vishruth.linq.platform.SystemBackHandler
 import com.vishruth.linq.ui.pairing.PairingScreen
+import com.vishruth.linq.ui.pairing.PairingUiEvent
 import com.vishruth.linq.ui.pairing.PairingViewModel
 import com.vishruth.linq.ui.settings.ClipboardSettingsDependencies
 import com.vishruth.linq.ui.settings.DiscoverySettingsDependencies
@@ -78,6 +79,7 @@ fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow()) {
                             startOnBoot = container.settings.startOnBoot,
                             saveStartOnBoot = container.settings::setStartOnBoot,
                             system = system,
+                            reconnect = container.reconnect,
                         )
                     }
                 },
@@ -172,7 +174,13 @@ private fun PairingRoute(container: AppContainer, appViewModel: AppViewModel) {
             clock = container.clock,
             showEmulatorShortcut = container.showEmulatorShortcut,
             onPaired = { info -> appViewModel.onPaired(Strings.pairedWith(info.peerName)) },
+            discovery = container.discovery,
         )
+    }
+    // Discovery costs battery: it runs only while this screen is visible.
+    LifecycleResumeEffect(pairingViewModel) {
+        pairingViewModel.onEvent(PairingUiEvent.ScreenVisible(true))
+        onPauseOrDispose { pairingViewModel.onEvent(PairingUiEvent.ScreenVisible(false)) }
     }
     val state by pairingViewModel.uiState.collectAsStateWithLifecycle()
     PairingScreen(state = state, onEvent = pairingViewModel::onEvent)

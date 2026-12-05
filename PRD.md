@@ -1,4 +1,4 @@
-﻿# Linq: Product Requirements Document (PRD)
+# Linq: Product Requirements Document (PRD)
 
 > **Source of truth.** The coding agent must read this file and `AGENTS.md` before every task.
 > Work **one milestone at a time**, in order. Do not start a milestone until the previous one meets its Definition of Done (DoD).
@@ -235,7 +235,7 @@ Each milestone ends with: build green, tests listed pass, `PROGRESS.md` updated,
 - **DoD:** PDF both directions works; oversized file is rejected cleanly on both sides; no OOM on a 25 MB file (streaming proven).
 
 ### M10: Discovery (mDNS) and resilience
-- Desktop registers `_linq._tcp.` via JmDNS with TXT records (`v=1`, `name`). Android discovers via `NsdManager` and offers "Found: <laptop name>" on the pairing screen, and auto-reconnects when IP changes.
+- Desktop registers `_linq._tcp.` via JmDNS with TXT records (`v=1`, `id` = the stable server id, `name`). A rediscovered or relocated laptop must pass `GET /verify` (HMAC proof, no token sent) before the phone uses it. Android discovers via `NsdManager` and offers "Found: <laptop name>" on the pairing screen, and auto-reconnects when IP changes.
 - Handle network changes (`ConnectivityManager` callback), server port change, laptop sleep/resume.
 - Manual host entry remains available as the fallback (and is the emulator path).
 - **DoD:** discovery code compiles and is unit-tested at the parsing/selection level; on a real network it works (to be verified later with a physical device); reconnect after the server restart works on the emulator.

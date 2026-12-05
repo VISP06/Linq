@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui
+package com.vishruth.linq.ui
 
 import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.core.Clock
@@ -7,6 +7,8 @@ import com.vishruth.linq.data.PairingInfo
 import com.vishruth.linq.net.client.AddressError
 import com.vishruth.linq.net.client.ApiError
 import com.vishruth.linq.net.client.ServerAddress
+import com.vishruth.linq.net.discovery.DiscoveredServer
+import com.vishruth.linq.net.discovery.FakeDiscoveryService
 import com.vishruth.linq.ui.pairing.PairingUiEvent
 import com.vishruth.linq.ui.pairing.PairingViewModel
 import com.vishruth.linq.ui.pairing.TestResult
@@ -211,5 +213,27 @@ class PairingViewModelTest {
         assertTrue(texts.all { it.isNotBlank() })
         assertEquals(texts.size, texts.toSet().size)
         assertTrue(ApiError.PinExpired.text().contains("Start pairing"))
+    }
+
+    @Test
+    fun laptopsOnTheNetworkAreListedWhileVisibleAndATapOnlyFillsTheAddress() = runTest {
+        val discovery = FakeDiscoveryService(listOf(DiscoveredServer("6f1c2b9a-3d4e-4f5a-8b6c-7d8e9f0a1b2c", "LAPTOP-1", "192.168.1.20", 48722, "1")))
+        val vm = PairingViewModel(repository, Clock { testScheduler.currentTime }, false, onPaired = { paired += it }, discovery = discovery)
+        assertTrue(vm.uiState.value.discoveryAvailable)
+        assertTrue(vm.uiState.value.discovered.isEmpty())
+        vm.onEvent(PairingUiEvent.ScreenVisible(true))
+        runCurrent()
+        assertTrue(discovery.running)
+        val server = vm.uiState.value.discovered.single()
+        vm.onEvent(PairingUiEvent.UseDiscovered(server))
+        assertEquals("192.168.1.20", vm.uiState.value.host)
+        assertEquals("48722", vm.uiState.value.port)
+        assertTrue(repository.pairedWith.isEmpty(), "tapping does not pair")
+        assertFalse(vm.uiState.value.canPair, "the PIN is still required")
+        vm.onEvent(PairingUiEvent.ScreenVisible(false))
+        runCurrent()
+        assertFalse(discovery.running, "discovery stops when the screen is hidden")
+        assertTrue(vm.uiState.value.discovered.isEmpty())
+        assertFalse(viewModel().uiState.value.discoveryAvailable, "no discovery on the desktop")
     }
 }

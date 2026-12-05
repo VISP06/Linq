@@ -142,6 +142,8 @@ class SettingsStore(
 
     override suspend fun loadDeviceName(): String = deviceName.first()
 
+    override suspend fun loadDeviceId(): String = ensureDeviceId()
+
     override suspend fun setLastSyncCursor(cursor: Long) {
         dataStore.edit { it[LAST_SYNC_CURSOR] = cursor }
     }

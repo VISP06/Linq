@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 class FakeSyncSettings(var cursor: Long = 0L, var name: String = "Pixel") : SyncSettings {
     val savedCursors = mutableListOf<Long>()
@@ -11,4 +11,8 @@ class FakeSyncSettings(var cursor: Long = 0L, var name: String = "Pixel") : Sync
     }
 
     override suspend fun loadDeviceName(): String = name
+
+    var deviceId = "phone-1"
+
+    override suspend fun loadDeviceId(): String = deviceId
 }

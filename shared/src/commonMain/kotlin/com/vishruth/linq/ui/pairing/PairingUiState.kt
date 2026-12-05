@@ -1,8 +1,9 @@
-﻿package com.vishruth.linq.ui.pairing
+package com.vishruth.linq.ui.pairing
 
 import com.vishruth.linq.core.Constants
 import com.vishruth.linq.net.client.AddressError
 import com.vishruth.linq.net.client.ApiError
+import com.vishruth.linq.net.discovery.DiscoveredServer
 
 /** Result of "Test connection". */
 sealed interface TestResult {
@@ -29,4 +30,7 @@ data class PairingUiState(
     val showEmulatorShortcut: Boolean = false,
     val canTest: Boolean = false,
     val canPair: Boolean = false,
+    /** True when this platform can look for laptops (Android); the section is hidden otherwise. */
+    val discoveryAvailable: Boolean = false,
+    val discovered: List<DiscoveredServer> = emptyList(),
 )

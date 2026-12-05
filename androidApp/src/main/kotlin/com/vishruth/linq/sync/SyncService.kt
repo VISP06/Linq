@@ -81,7 +81,7 @@ class SyncService : Service() {
             combine(app.graph.sync.state, pairing.pairingState, pendingCount) { state, pairingState, pending ->
                 val info = (pairingState as? PairingState.Paired)?.info ?: return@combine null
                 when (state) {
-                    ConnectionState.CONNECTED -> Strings.connectedTo(info.peerName)
+                    ConnectionState.CONNECTED -> Strings.connectedAt(info.peerName, info.host, info.port)
                     ConnectionState.SEARCHING -> Strings.SYNC_LOOKING
                     ConnectionState.OFFLINE, ConnectionState.QUEUED -> Strings.offlineWaiting(pending)
                 }

@@ -1,5 +1,6 @@
-﻿package com.vishruth.linq.ui.pairing
+package com.vishruth.linq.ui.pairing
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import com.vishruth.linq.net.client.AddressError
 import com.vishruth.linq.net.client.ApiError
+import com.vishruth.linq.net.discovery.DiscoveredServer
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.icons.LinqIcons
 import com.vishruth.linq.ui.theme.LinqTheme
@@ -70,6 +73,7 @@ fun PairingScreen(state: PairingUiState, onEvent: (PairingUiEvent) -> Unit, modi
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 AddressFields(state, onEvent)
+                if (state.discoveryAvailable) DiscoveredLaptops(state.discovered, onEvent)
                 PinField(state, onEvent)
                 Feedback(state)
                 Actions(state, onEvent)
@@ -111,6 +115,29 @@ private fun AddressFields(state: PairingUiState, onEvent: (PairingUiEvent) -> Un
         supportingText = portError?.let { { Text(it.text()) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
     )
+}
+
+/** Laptops seen on this network; a tap fills in the address and port (the PIN is still required). */
+@Composable
+private fun DiscoveredLaptops(servers: List<DiscoveredServer>, onEvent: (PairingUiEvent) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text(Strings.LAPTOPS_ON_NETWORK, style = MaterialTheme.typography.titleSmall)
+        if (servers.isEmpty()) {
+            Text(
+                text = Strings.NO_LAPTOPS_FOUND,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        servers.forEach { server ->
+            ListItem(
+                headlineContent = { Text(server.name) },
+                supportingContent = { Text(Strings.hostAndPort(server.host, server.port)) },
+                leadingContent = { Icon(LinqIcons.Laptop, contentDescription = null) },
+                modifier = Modifier.fillMaxWidth().clickable { onEvent(PairingUiEvent.UseDiscovered(server)) },
+            )
+        }
+    }
 }
 
 @Composable

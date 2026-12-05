@@ -8,6 +8,7 @@ import com.vishruth.linq.data.PairingState
 import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.net.PairingController
 import com.vishruth.linq.net.PairingEvent
+import com.vishruth.linq.net.PhoneReconnect
 import com.vishruth.linq.net.ServerState
 import com.vishruth.linq.platform.CaptureState
 import com.vishruth.linq.platform.ClipboardCaptureControl
@@ -36,6 +37,7 @@ class PhoneSettingsDependencies(
     val startOnBoot: Flow<Boolean>,
     val saveStartOnBoot: suspend (Boolean) -> Unit,
     val system: PhoneSystemSettings,
+    val reconnect: PhoneReconnect? = null,
 )
 
 /** What the desktop's Clipboard section needs. */
@@ -131,6 +133,7 @@ class SettingsViewModel(
             SettingsEvent.OpenBatterySettings -> deps.system.openBatteryOptimizationSettings()
             SettingsEvent.OpenNotificationSettings -> deps.system.openNotificationSettings()
             SettingsEvent.Refresh -> updatePhone { it.copy(notificationsEnabled = deps.system.notificationsEnabled()) }
+            SettingsEvent.FindLaptopAgain -> deps.reconnect?.findLaptopNow()
             SettingsEvent.RequestUnpairPhone -> updatePhone { it.copy(confirmUnpair = true) }
             SettingsEvent.DismissUnpairPhone -> updatePhone { it.copy(confirmUnpair = false) }
             SettingsEvent.ConfirmUnpairPhone -> {
@@ -181,6 +184,9 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             deps.connection.collect { connection -> updatePhone { it.copy(connection = connection) } }
+        }
+        deps.reconnect?.let { reconnect ->
+            viewModelScope.launch { reconnect.lastError.collect { error -> updatePhone { it.copy(lastError = error) } } }
         }
         viewModelScope.launch {
             deps.deviceName.collect { saved ->

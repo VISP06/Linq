@@ -13,7 +13,10 @@ data class DiscoveredServer(
 
 /** Finds Linq laptops on the local network (mDNS on Android). Discovery costs battery: start it only when needed. */
 interface DiscoveryService {
-    /** The laptops seen since [start], without duplicates (one entry per server id). */
+    /**
+     * The laptops seen since [start], one entry per announced service. Two entries may claim the same server id (a
+     * second network, or an impostor): callers must verify each one.
+     */
     val servers: StateFlow<List<DiscoveredServer>>
 
     fun start()

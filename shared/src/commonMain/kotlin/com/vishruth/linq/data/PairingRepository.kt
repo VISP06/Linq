@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.net.HealthResponse
@@ -40,4 +40,10 @@ interface PairingRepository {
     suspend fun onRevoked(token: String): Boolean
 
     fun consumeRevokedNotice()
+
+    /**
+     * The laptop was found (and verified) at a new address: saves [moved] if the pairing still uses its token.
+     * Returns true when it was saved.
+     */
+    suspend fun updateAddress(moved: PairingInfo): Boolean
 }

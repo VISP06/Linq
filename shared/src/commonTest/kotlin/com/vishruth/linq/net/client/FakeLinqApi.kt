@@ -35,7 +35,8 @@ class FakeLinqApi : LinqApi {
 
     override suspend fun health(): AppResult<HealthResponse> = nextHealth.also { calls += "health" }
 
-    var nextVerify: VerifyResult = VerifyResult.Verified
+    /** Not the paired laptop by default, so the port scan of other tests never moves the pairing. */
+    var nextVerify: VerifyResult = VerifyResult.WrongServer
 
     override suspend fun verifyServer(deviceId: String, token: String): VerifyResult = nextVerify.also { calls += "verify" }
 

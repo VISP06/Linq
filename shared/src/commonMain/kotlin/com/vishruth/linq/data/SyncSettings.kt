@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 /** The settings the phone's sync engine reads and writes. */
 interface SyncSettings {
@@ -9,4 +9,7 @@ interface SyncSettings {
 
     /** This phone's current name, sent to the laptop on connect. */
     suspend fun loadDeviceName(): String
+
+    /** This phone's stable device id (sent to `/verify`). */
+    suspend fun loadDeviceId(): String
 }

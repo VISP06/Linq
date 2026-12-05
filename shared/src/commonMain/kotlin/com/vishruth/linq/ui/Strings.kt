@@ -180,6 +180,16 @@ object Strings {
     const val CAPTURE_CLIPBOARD = "Capture my clipboard and send it to my phone"
     const val CAPTURE_CLIPBOARD_HELP = "Text, links and images you copy on this computer appear in Linq and on your phone."
     const val DISCOVERY = "Discovery"
+    const val LAPTOPS_ON_NETWORK = "Laptops on this network"
+    const val NO_LAPTOPS_FOUND = "No laptops found. On an emulator or a hotspot, enter the address manually."
+    const val FIND_LAPTOP_AGAIN = "Find my laptop again"
+    const val SAVED_ADDRESS = "Saved address"
+    const val LAST_ERROR = "Last problem"
+    const val ERROR_HOST_UNREACHABLE = "The laptop does not answer at the saved address and was not found on this network"
+    const val ERROR_WRONG_SERVER = "A device answered as your laptop but could not prove it, so it was ignored"
+    const val ERROR_NETWORK_LOST = "This phone has no network connection"
+    const val ERROR_NOT_PAIRED = "Not paired"
+    const val LOCAL_NETWORK_DENIED = "Linq needs the Nearby devices permission to reach your laptop on the local network."
     const val DISCOVERABLE = "Let my phone find this laptop automatically"
     const val DISCOVERABLE_HELP = "Announces this laptop on the local network (mDNS) so a paired phone finds it again after the address changes. No secrets are announced."
     const val ADVERTISER_OFF = "Not announced on the network"
@@ -199,6 +209,8 @@ object Strings {
     fun advertisingOn(addresses: List<String>) = "Announced on " + addresses.joinToString(", ")
 
     fun advertiserFailed(reason: String) = "Could not announce this laptop: $reason"
+
+    fun hostAndPort(host: String, port: Int) = "$host:$port"
 
     fun savedTo(location: String) = "Saved to $location"
 
@@ -239,6 +251,8 @@ object Strings {
     fun newItemsFromLaptop(count: Int) = "$count new items from your laptop"
 
     fun connectedTo(laptopName: String) = "Connected to $laptopName"
+
+    fun connectedAt(laptopName: String, host: String, port: Int) = "Connected to $laptopName ($host:$port)"
 
     fun offlineWaiting(count: Int) = if (count == 0) OFFLINE else "Offline, $count ${if (count == 1) "item" else "items"} waiting"
 

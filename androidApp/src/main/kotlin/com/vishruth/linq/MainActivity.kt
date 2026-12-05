@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             App(container, todayRequests.receiveAsFlow())
             NotificationPermissionPrompt(container)
+            LocalNetworkPermissionRequest(container)
         }
     }
 

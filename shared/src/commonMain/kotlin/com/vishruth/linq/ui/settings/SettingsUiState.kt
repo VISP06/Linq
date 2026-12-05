@@ -1,6 +1,7 @@
 package com.vishruth.linq.ui.settings
 
 import com.vishruth.linq.model.ConnectionState
+import com.vishruth.linq.net.ConnectionError
 import com.vishruth.linq.net.PairedDeviceInfo
 import com.vishruth.linq.net.ServerState
 import com.vishruth.linq.platform.AdvertiserState
@@ -38,6 +39,8 @@ data class PhoneSettingsState(
     val confirmUnpair: Boolean = false,
     val startOnBoot: Boolean = true,
     val notificationsEnabled: Boolean = true,
+    /** Why the phone is not connected (shown while not connected). */
+    val lastError: ConnectionError? = null,
 ) {
     val canSaveName: Boolean get() = deviceNameError == null && deviceName.trim() != savedDeviceName
 }

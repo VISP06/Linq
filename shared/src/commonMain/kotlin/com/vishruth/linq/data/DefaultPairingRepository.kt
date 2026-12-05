@@ -71,6 +71,14 @@ class DefaultPairingRepository(
         true
     }
 
+    override suspend fun updateAddress(moved: PairingInfo): Boolean = mutex.withLock {
+        val current = settings.pairing.first()
+        if (current == null || current.token != moved.token) return false
+        settings.setPairing(current.copy(host = moved.host, port = moved.port))
+        logger.info(TAG, "Laptop found at ${moved.host}:${moved.port}")
+        true
+    }
+
     override fun consumeRevokedNotice() {
         mutableRevoked.value = false
     }

@@ -35,6 +35,9 @@ sealed interface SettingsEvent {
     /** Desktop: "Let my phone find this laptop automatically". */
     data class DiscoverableChanged(val enabled: Boolean) : SettingsEvent
 
+    /** Phone: look for the laptop now (port scan and discovery). */
+    data object FindLaptopAgain : SettingsEvent
+
     data class AutoCopyChanged(val enabled: Boolean) : SettingsEvent
 
     data object ResumeCapture : SettingsEvent

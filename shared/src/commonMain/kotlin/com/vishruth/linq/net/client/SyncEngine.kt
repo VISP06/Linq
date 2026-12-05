@@ -17,9 +17,11 @@ import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.model.SyncStatus
+import com.vishruth.linq.net.ConnectionError
 import com.vishruth.linq.net.ConnectionStatus
 import com.vishruth.linq.net.ErrorCodes
 import com.vishruth.linq.net.ItemDto
+import com.vishruth.linq.net.PhoneReconnect
 import com.vishruth.linq.net.PostItemRequest
 import com.vishruth.linq.net.SyncedTypes
 import com.vishruth.linq.net.WsEvent
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
@@ -74,14 +77,31 @@ class SyncEngine(
     private val logger: Logger,
     private val backoff: BackoffPolicy = BackoffPolicy(),
     private val pageSize: Int = PAGE_SIZE,
-) : ConnectionStatus, AppService {
+    private val finder: LaptopFinder = LaptopFinder(apiFactory, PortScanner(apiFactory), discovery = null),
+    private val monotonicMillis: () -> Long = monotonicClock(),
+    private val discoveryAfterMillis: Long = DISCOVERY_AFTER_MILLIS,
+    private val discoveryIntervalMillis: Long = DISCOVERY_INTERVAL_MILLIS,
+) : ConnectionStatus, AppService, PhoneReconnect {
     private enum class Phase { UNPAIRED, SEARCHING, CONNECTED, OFFLINE }
 
     private sealed interface Outcome {
         data object Revoked : Outcome
 
-        data class Lost(val wasConnected: Boolean) : Outcome
+        /** The session ended; [error] is why it could not start (null when an open connection dropped). */
+        data class Lost(val wasConnected: Boolean, val error: ApiError? = null) : Outcome
+
+        /** The phone changed networks ([lost] = no network at all): the session was closed on purpose. */
+        data class NetworkReset(val lost: Boolean) : Outcome
     }
+
+    private val resets = Channel<Boolean>(Channel.CONFLATED)
+    private val mutableLastError = MutableStateFlow<ConnectionError?>(ConnectionError.NOT_PAIRED)
+
+    /** Why the phone is not connected right now, for Settings; null while connected or still trying the first time. */
+    override val lastError: StateFlow<ConnectionError?> = mutableLastError.asStateFlow()
+
+    @Volatile
+    private var discoveryRequested = false
 
     private val phase = MutableStateFlow(Phase.UNPAIRED)
     private val kicks = Channel<Unit>(Channel.CONFLATED)
@@ -116,6 +136,25 @@ class SyncEngine(
         kicks.trySend(Unit)
     }
 
+    /**
+     * The phone moved to another network (new Wi-Fi, mobile data): close the current socket (it belongs to the
+     * old network), reset the backoff and reconnect at once. The pending queue is untouched.
+     */
+    fun networkChanged() {
+        resets.trySend(false)
+    }
+
+    /** The phone has no network at all: show Offline right away instead of waiting for a ping timeout. */
+    fun networkLost() {
+        resets.trySend(true)
+    }
+
+    /** "Find my laptop again": run discovery on the next attempt (now), even if it ran recently. */
+    override fun findLaptopNow() {
+        discoveryRequested = true
+        kick()
+    }
+
     override suspend fun start() {
         if (job != null) return
         job = scope.launch {
@@ -123,7 +162,12 @@ class SyncEngine(
                 .map { (it as? PairingState.Paired)?.info }
                 .distinctUntilChanged()
                 .collectLatest { info ->
-                    if (info == null) phase.value = Phase.UNPAIRED else runWhilePaired(info)
+                    if (info == null) {
+                        phase.value = Phase.UNPAIRED
+                        mutableLastError.value = ConnectionError.NOT_PAIRED
+                    } else {
+                        runWhilePaired(info)
+                    }
                 }
         }
     }
@@ -134,24 +178,103 @@ class SyncEngine(
         phase.value = Phase.UNPAIRED
     }
 
+    /**
+     * Reconnect order after a failure: 1) the saved host and port (the next loop); 2) when the saved host does not
+     * answer, the port scan on it; 3) once offline for [discoveryAfterMillis] (and at most every
+     * [discoveryIntervalMillis], or on [findLaptopNow]), discovery. A new address is only used after `/verify`, and
+     * it is saved through [PairingRepository.updateAddress], which restarts this loop with the new pairing.
+     */
     private suspend fun runWhilePaired(info: PairingInfo) {
         val api = apiFactory.create(ServerAddress(info.host, info.port), info.token)
         var attempt = 0
+        var offlineSince: Long? = null
+        var lastDiscovery: Long? = null
         phase.value = Phase.SEARCHING
+        mutableLastError.value = null
         while (true) {
             kicks.tryReceive()
-            when (val outcome = session(api)) {
+            resets.tryReceive()
+            val outcome = sessionOrReset(api)
+            when (outcome) {
                 Outcome.Revoked -> {
                     phase.value = Phase.UNPAIRED
+                    mutableLastError.value = ConnectionError.NOT_PAIRED
                     pairing.onRevoked(info.token)
                     return
                 }
-                is Outcome.Lost -> if (outcome.wasConnected) attempt = 0
+                is Outcome.NetworkReset -> {
+                    attempt = 0
+                    phase.value = Phase.OFFLINE
+                    if (outcome.lost) {
+                        mutableLastError.value = ConnectionError.NETWORK_LOST
+                        offlineSince = offlineSince ?: monotonicMillis()
+                        waitForRetry(backoff.delayMillis(attempt++))
+                    }
+                    continue
+                }
+                is Outcome.Lost -> {
+                    if (outcome.wasConnected) {
+                        attempt = 0
+                        offlineSince = null
+                    }
+                    phase.value = Phase.OFFLINE
+                    val now = monotonicMillis()
+                    val since = offlineSince ?: now.also { offlineSince = it }
+                    if (outcome.error in SAVED_HOST_DOWN) {
+                        val wantsDiscovery = finder.canDiscover && (
+                            discoveryRequested ||
+                                (now - since >= discoveryAfterMillis && lastDiscovery.olderThan(now, discoveryIntervalMillis))
+                            )
+                        val found = findElsewhere(info, wantsDiscovery)
+                        if (wantsDiscovery) {
+                            discoveryRequested = false
+                            lastDiscovery = monotonicMillis()
+                        }
+                        if (found.info != null && pairing.updateAddress(found.info)) return
+                        mutableLastError.value = if (found.sawWrongServer) ConnectionError.WRONG_SERVER else ConnectionError.HOST_UNREACHABLE
+                    } else if (!outcome.wasConnected) {
+                        mutableLastError.value = ConnectionError.HOST_UNREACHABLE
+                    }
+                }
             }
-            phase.value = Phase.OFFLINE
-            withTimeoutOrNull(backoff.delayMillis(attempt++)) { kicks.receive() }
+            if (waitForRetry(backoff.delayMillis(attempt++))) attempt = 0
         }
     }
+
+    /** Runs one session, or ends it early when the network changes. */
+    private suspend fun sessionOrReset(api: LinqApi): Outcome = coroutineScope {
+        val running = async { session(api) }
+        select {
+            running.onAwait { it }
+            resets.onReceive { lost ->
+                running.cancel()
+                logger.info(TAG, if (lost) "Network lost" else "Network changed, reconnecting")
+                Outcome.NetworkReset(lost)
+            }
+        }
+    }
+
+    /** Waits up to [delayMillis] for a kick or a network change. Returns true when the network changed. */
+    private suspend fun waitForRetry(delayMillis: Long): Boolean =
+        withTimeoutOrNull(delayMillis) {
+            select {
+                kicks.onReceive { false }
+                resets.onReceive { lost -> !lost }
+            }
+        } ?: false
+
+    /** The port scan on the saved host, then (when [withDiscovery]) mDNS. */
+    private suspend fun findElsewhere(info: PairingInfo, withDiscovery: Boolean): FindResult {
+        val deviceId = settings.loadDeviceId()
+        finder.scanPorts(info, deviceId)?.let { return FindResult(it) }
+        if (!withDiscovery) return FindResult(null)
+        phase.value = Phase.SEARCHING
+        val found = finder.discover(info, deviceId)
+        phase.value = Phase.OFFLINE
+        return found
+    }
+
+    private fun Long?.olderThan(now: Long, intervalMillis: Long): Boolean = this == null || now - this >= intervalMillis
 
     private suspend fun session(api: LinqApi): Outcome {
         val stream = when (val opened = api.openEvents(settings.loadDeviceName())) {
@@ -345,7 +468,7 @@ class SyncEngine(
 
     private fun failureOutcome(error: ApiError?, wasConnected: Boolean): Outcome {
         logger.info(TAG, "Sync call failed: ${error?.message ?: "unknown"}")
-        return if (error == ApiError.Unauthorized) Outcome.Revoked else Outcome.Lost(wasConnected)
+        return if (error == ApiError.Unauthorized) Outcome.Revoked else Outcome.Lost(wasConnected, error)
     }
 
     /** A tombstone for an event, with placeholder fields in case the phone never had the item. */
@@ -362,6 +485,9 @@ class SyncEngine(
     companion object {
         const val PAGE_SIZE = 200
         const val MAX_PARALLEL_DOWNLOADS = 2
+        const val DISCOVERY_AFTER_MILLIS = 10_000L
+        const val DISCOVERY_INTERVAL_MILLIS = 120_000L
+        private val SAVED_HOST_DOWN = setOf<ApiError>(ApiError.Unreachable, ApiError.Timeout, ApiError.NotLinq)
         private const val INCOMING_BUFFER = 32
         private const val TAG = "Sync"
     }
