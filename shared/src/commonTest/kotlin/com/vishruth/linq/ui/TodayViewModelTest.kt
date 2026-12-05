@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.ui
+package com.vishruth.linq.ui
 
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.Constants
@@ -129,7 +129,7 @@ class TodayViewModelTest {
         assertEquals("  hello world \n", vm.uiState.value.inputText)
         vm.onEvent(TodayEvent.Send)
 
-        val created = repository.items.value.single()
+        val created = repository.live.single()
         assertEquals("hello world", created.text)
         assertEquals(ItemType.TEXT, created.type)
         assertEquals(DeviceSource.LAPTOP, created.source)
@@ -145,7 +145,7 @@ class TodayViewModelTest {
         val vm = viewModel()
         vm.onEvent(TodayEvent.InputChanged(" \n\t "))
         vm.onEvent(TodayEvent.Send)
-        assertTrue(repository.items.value.isEmpty())
+        assertTrue(repository.live.isEmpty())
         assertNull(vm.uiState.value.message)
     }
 
@@ -157,7 +157,7 @@ class TodayViewModelTest {
         vm.onEvent(TodayEvent.InputChanged("see https://example.com"))
         vm.onEvent(TodayEvent.Send)
 
-        val byText = repository.items.value.associateBy { it.text }
+        val byText = repository.live.associateBy { it.text }
         assertEquals(ItemType.LINK, byText.getValue("https://example.com/page").type)
         assertEquals(ItemType.TEXT, byText.getValue("see https://example.com").type)
     }
@@ -168,7 +168,7 @@ class TodayViewModelTest {
         val tooBig = "a".repeat(Constants.MAX_TEXT_BYTES.toInt() + 1)
         vm.onEvent(TodayEvent.InputChanged(tooBig))
         vm.onEvent(TodayEvent.Send)
-        assertTrue(repository.items.value.isEmpty())
+        assertTrue(repository.live.isEmpty())
         assertEquals(MessageType.TEXT_TOO_LARGE, vm.uiState.value.message?.type)
         assertEquals(tooBig, vm.uiState.value.inputText)
     }
@@ -178,7 +178,7 @@ class TodayViewModelTest {
         val vm = viewModel()
         vm.onEvent(TodayEvent.InputChanged("a".repeat(Constants.MAX_TEXT_BYTES.toInt())))
         vm.onEvent(TodayEvent.Send)
-        assertEquals(1, repository.items.value.size)
+        assertEquals(1, repository.live.size)
     }
 
     @Test
@@ -186,7 +186,7 @@ class TodayViewModelTest {
         val vm = viewModel()
         vm.onEvent(TodayEvent.InputChanged("\u00E9".repeat(Constants.MAX_TEXT_BYTES.toInt() / 2 + 1)))
         vm.onEvent(TodayEvent.Send)
-        assertTrue(repository.items.value.isEmpty())
+        assertTrue(repository.live.isEmpty())
         assertEquals(MessageType.TEXT_TOO_LARGE, vm.uiState.value.message?.type)
     }
 
@@ -239,7 +239,7 @@ class TodayViewModelTest {
     }
 
     @Test
-    fun deleteRemovesImmediatelyAndPurgesFileOnlyAfterTheUndoWindow() = runTest {
+    fun deleteHidesImmediatelyAndOnlyDeletesAfterTheUndoWindow() = runTest {
         val file = item("f", DeviceSource.PHONE, 1, ItemType.FILE).copy(localPath = "f/doc.pdf")
         repository.insert(file)
         val vm = viewModel()
@@ -248,19 +248,23 @@ class TodayViewModelTest {
         assertTrue(vm.uiState.value.items.isEmpty())
         assertEquals(MessageType.DELETED, vm.uiState.value.message?.type)
         assertEquals("f", vm.uiState.value.message?.itemId)
-        assertTrue(repository.purged.isEmpty())
+        assertTrue(repository.deleted.isEmpty())
+        assertEquals(listOf("f"), repository.live.map { it.id })
 
         advanceTimeBy(TodayViewModel.UNDO_WINDOW_MILLIS - 1)
         runCurrent()
-        assertTrue(repository.purged.isEmpty())
+        assertTrue(repository.deleted.isEmpty())
 
         advanceTimeBy(2)
         runCurrent()
-        assertEquals(listOf(file), repository.purged)
+        assertEquals(listOf("f"), repository.deleted)
+        assertTrue(repository.live.isEmpty())
+        assertTrue(repository.get("f")?.isDeleted == true)
+        assertTrue(vm.uiState.value.items.isEmpty())
     }
 
     @Test
-    fun undoRestoresTheItemAndNeverPurgesItsFile() = runTest {
+    fun undoCancelsTheDeleteSoNothingIsEverDeleted() = runTest {
         val file = item("f", DeviceSource.PHONE, 1, ItemType.FILE).copy(localPath = "f/doc.pdf")
         repository.insert(file)
         val vm = viewModel()
@@ -271,8 +275,8 @@ class TodayViewModelTest {
 
         advanceTimeBy(TodayViewModel.UNDO_WINDOW_MILLIS * 2)
         runCurrent()
-        assertTrue(repository.purged.isEmpty())
-        assertEquals(listOf(file), repository.items.value)
+        assertTrue(repository.deleted.isEmpty())
+        assertEquals(listOf(file), repository.live)
     }
 
     @Test
@@ -285,27 +289,52 @@ class TodayViewModelTest {
         runCurrent()
         vm.onEvent(TodayEvent.UndoDelete("t"))
         assertTrue(vm.uiState.value.items.isEmpty())
+        assertTrue(repository.live.isEmpty())
     }
 
     @Test
-    fun clearingTheViewModelPurgesPendingFilesImmediately() = runTest {
+    fun deletingTwiceKeepsOneTimer() = runTest {
+        val text = item("t", DeviceSource.PHONE, 1)
+        repository.insert(text)
+        val vm = viewModel()
+        vm.onEvent(TodayEvent.Delete(text))
+        vm.onEvent(TodayEvent.Delete(text))
+        advanceTimeBy(TodayViewModel.UNDO_WINDOW_MILLIS + 1)
+        runCurrent()
+        assertEquals(listOf("t"), repository.deleted)
+    }
+
+    @Test
+    fun failedDeleteShowsErrorAndBringsTheItemBack() = runTest {
+        val text = item("t", DeviceSource.PHONE, 1)
+        repository.insert(text)
+        val vm = viewModel()
+        repository.failDeletes = true
+        vm.onEvent(TodayEvent.Delete(text))
+        advanceTimeBy(TodayViewModel.UNDO_WINDOW_MILLIS + 1)
+        runCurrent()
+        assertEquals(MessageType.ERROR, vm.uiState.value.message?.type)
+        assertEquals(listOf("t"), vm.uiState.value.items.map { it.id })
+    }
+
+    @Test
+    fun clearingTheViewModelDeletesPendingItemsImmediately() = runTest {
         val file = item("f", DeviceSource.PHONE, 1, ItemType.FILE).copy(localPath = "f/doc.pdf")
         repository.insert(file)
         val vm = viewModel()
         vm.onEvent(TodayEvent.Delete(file))
         vm.flushPendingDeletes()
         runCurrent()
-        assertEquals(listOf(file), repository.purged)
+        assertEquals(listOf("f"), repository.deleted)
         vm.onEvent(TodayEvent.UndoDelete("f"))
-        assertTrue(repository.items.value.isEmpty())
+        assertTrue(repository.live.isEmpty())
     }
-
     @Test
     fun sampleActionsAreIgnoredWithoutDebugTools() = runTest {
         val vm = viewModel(sampleData = null)
         vm.onEvent(TodayEvent.AddSampleItems)
         vm.onEvent(TodayEvent.ClearAll)
-        assertTrue(repository.items.value.isEmpty())
+        assertTrue(repository.live.isEmpty())
         assertFalse(vm.uiState.value.debugToolsEnabled)
     }
 
@@ -321,7 +350,7 @@ class TodayViewModelTest {
 
         vm.onEvent(TodayEvent.ClearAll)
         assertTrue(vm.uiState.value.items.isEmpty())
-        assertEquals(2, repository.purged.count { it.localPath != null })
+        assertEquals(5, repository.deleted.size)
     }
 
     @Test
@@ -330,6 +359,6 @@ class TodayViewModelTest {
         val vm = viewModel(SampleData(repository, files, Clock { now }))
         vm.onEvent(TodayEvent.AddSampleItems)
         assertEquals(MessageType.ERROR, vm.uiState.value.message?.type)
-        assertTrue(repository.items.value.isEmpty())
+        assertTrue(repository.live.isEmpty())
     }
 }

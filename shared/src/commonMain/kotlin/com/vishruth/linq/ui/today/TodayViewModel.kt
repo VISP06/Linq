@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -33,8 +34,9 @@ import kotlinx.coroutines.launch
  * State holder for the Today screen. Observes today's items from the repository, applies the filter,
  * and handles every user action through [onEvent].
  *
- * A deleted item leaves the feed at once, but its file is kept for [undoWindowMillis] so the delete can be undone.
- * [purgeScope] outlives this ViewModel and finishes pending file deletions when the ViewModel is cleared.
+ * A deleted item is hidden from the feed at once, but it is only deleted in the repository (tombstone and file
+ * removal) after [undoWindowMillis], so Undo just cancels the timer. [purgeScope] outlives this ViewModel and
+ * finishes pending deletions when the ViewModel is cleared.
  */
 class TodayViewModel(
     private val repository: ItemRepository,
@@ -50,15 +52,16 @@ class TodayViewModel(
     private val mutableState = MutableStateFlow(TodayUiState(debugToolsEnabled = sampleData != null))
     val uiState: StateFlow<TodayUiState> = mutableState.asStateFlow()
 
-    private class PendingDelete(val item: Item, val purgeJob: Job)
-
-    private val pendingDeletes = mutableMapOf<String, PendingDelete>()
+    private val hiddenIds = MutableStateFlow<Set<String>>(emptySet())
+    private val pendingDeletes = mutableMapOf<String, Job>()
     private var nextMessageKey = 0L
 
     init {
         viewModelScope.launch {
             mutableState.map { it.filter }.distinctUntilChanged().collectLatest { filter ->
-                repository.observeToday().map { it.filteredBy(filter) }.collect { items ->
+                combine(repository.observeToday().map { it.filteredBy(filter) }, hiddenIds) { items, hidden ->
+                    items.filter { it.id !in hidden }
+                }.collect { items ->
                     mutableState.update { it.copy(items = items, isLoaded = true) }
                 }
             }
@@ -86,13 +89,12 @@ class TodayViewModel(
         flushPendingDeletes()
     }
 
-    /** Stops the undo timers and deletes the files of all pending deletes right away. */
+    /** Stops the undo timers and deletes all pending items right away. */
     internal fun flushPendingDeletes() {
-        pendingDeletes.values.forEach { pending ->
-            pending.purgeJob.cancel()
-            purgeScope.launch { repository.purgeFile(pending.item) }
-        }
+        val ids = pendingDeletes.keys.toList()
+        pendingDeletes.values.forEach { it.cancel() }
         pendingDeletes.clear()
+        ids.forEach { id -> purgeScope.launch { repository.delete(id) } }
     }
 
     private fun send() {
@@ -129,37 +131,28 @@ class TodayViewModel(
     }
 
     private fun delete(item: Item) {
-        viewModelScope.launch {
-            val removed = when (val result = appResultOf { repository.removeRow(item.id) }) {
-                is AppResult.Success -> result.value ?: return@launch
-                is AppResult.Failure -> return@launch post(MessageType.ERROR)
-            }
-            val purgeJob = launch {
-                delay(undoWindowMillis)
-                pendingDeletes.remove(removed.id)
-                repository.purgeFile(removed)
-            }
-            pendingDeletes[removed.id] = PendingDelete(removed, purgeJob)
-            post(MessageType.DELETED, removed.id)
+        if (pendingDeletes.containsKey(item.id)) return
+        hiddenIds.update { it + item.id }
+        pendingDeletes[item.id] = viewModelScope.launch {
+            delay(undoWindowMillis)
+            val result = appResultOf { repository.delete(item.id) }
+            pendingDeletes.remove(item.id)
+            hiddenIds.update { it - item.id }
+            if (result is AppResult.Failure) post(MessageType.ERROR)
         }
+        post(MessageType.DELETED, item.id)
     }
 
     private fun undoDelete(itemId: String) {
-        val pending = pendingDeletes.remove(itemId) ?: return
-        pending.purgeJob.cancel()
-        viewModelScope.launch {
-            if (appResultOf { repository.insert(pending.item) } is AppResult.Failure) post(MessageType.ERROR)
-        }
+        pendingDeletes.remove(itemId)?.cancel() ?: return
+        hiddenIds.update { it - itemId }
     }
 
-    private suspend fun clearAll(): AppResult<Int> = appResultOf {
-        val pending = pendingDeletes.values.toList()
+    private suspend fun clearAll(): AppResult<Int> {
+        pendingDeletes.values.forEach { it.cancel() }
         pendingDeletes.clear()
-        pending.forEach {
-            it.purgeJob.cancel()
-            repository.purgeFile(it.item)
-        }
-        repository.deleteAll()
+        hiddenIds.value = emptySet()
+        return appResultOf { repository.deleteAll() }
     }
 
     private fun runDebug(action: suspend () -> AppResult<Int>?) {

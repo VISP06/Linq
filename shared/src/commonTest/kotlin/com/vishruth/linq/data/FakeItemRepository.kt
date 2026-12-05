@@ -7,13 +7,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
-/** In-memory [ItemRepository] for tests. Every stored item counts as "today". */
+/** In-memory [ItemRepository] for tests. Every live item counts as "today". Deleting makes a tombstone. */
 class FakeItemRepository : ItemRepository {
     val items = MutableStateFlow<List<Item>>(emptyList())
-    val purged = mutableListOf<Item>()
-    var failInserts = false
 
-    private fun newestFirst(list: List<Item>) = list.sortedByDescending { it.createdAt }
+    /** Ids passed to [delete] that actually deleted something, in order. */
+    val deleted = mutableListOf<String>()
+    var failInserts = false
+    var failDeletes = false
+
+    val live: List<Item> get() = items.value.filterNot { it.isDeleted }
 
     override suspend fun insert(item: Item): Boolean {
         check(!failInserts) { "insert failed" }
@@ -22,7 +25,8 @@ class FakeItemRepository : ItemRepository {
         return true
     }
 
-    override fun observeToday(): Flow<List<Item>> = items.map(::newestFirst)
+    override fun observeToday(): Flow<List<Item>> =
+        items.map { list -> list.filterNot { it.isDeleted }.sortedByDescending { it.createdAt } }
 
     override fun observeByDay(anyTimeOfDayMillis: Long): Flow<List<Item>> = observeToday()
 
@@ -30,24 +34,17 @@ class FakeItemRepository : ItemRepository {
 
     override suspend fun get(id: String): Item? = items.value.firstOrNull { it.id == id }
 
-    override suspend fun delete(id: String): Boolean = removeRow(id)?.also { purged += it } != null
-
-    override suspend fun removeRow(id: String): Item? {
-        val found = get(id) ?: return null
-        items.update { list -> list.filterNot { it.id == id } }
-        return found
+    override suspend fun delete(id: String): Boolean {
+        check(!failDeletes) { "delete failed" }
+        val found = get(id)?.takeIf { !it.isDeleted } ?: return false
+        items.update { list ->
+            list.map { if (it.id == id) found.copy(deletedAt = 1L, text = null, localPath = null, syncStatus = SyncStatus.PENDING) else it }
+        }
+        deleted += id
+        return true
     }
 
-    override suspend fun purgeFile(item: Item) {
-        purged += item
-    }
-
-    override suspend fun deleteAll(): Int {
-        val count = items.value.size
-        purged += items.value
-        items.value = emptyList()
-        return count
-    }
+    override suspend fun deleteAll(): Int = live.count { delete(it.id) }
 
     override suspend fun markSynced(id: String): Boolean = setStatus(id, SyncStatus.SYNCED)
 
@@ -55,7 +52,17 @@ class FakeItemRepository : ItemRepository {
 
     override suspend fun getPending(): List<Item> = items.value.filter { it.syncStatus == SyncStatus.PENDING }
 
-    override suspend fun itemsSince(cursor: Long): List<Item> = items.value.filter { it.createdAt > cursor }
+    override suspend fun nextSeq(): Long = latestSeq() + 1
+
+    override suspend fun latestSeq(): Long = items.value.maxOfOrNull { it.syncSeq ?: 0L } ?: 0L
+
+    override suspend fun itemsAfterSeq(seq: Long, limit: Int): List<Item> =
+        items.value.filter { (it.syncSeq ?: 0L) > seq }.sortedBy { it.syncSeq }.take(limit)
+
+    override suspend fun applyRemote(item: Item): ApplyResult =
+        if (insert(item.copy(syncStatus = SyncStatus.SYNCED))) ApplyResult.APPLIED else ApplyResult.UNCHANGED
+
+    override suspend fun backfillSeq(): Int = 0
 
     override suspend fun deleteOlderThan(days: Int): Int = 0
 

@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.app
+package com.vishruth.linq.app
 
 import com.vishruth.linq.core.AppDispatchers
 import com.vishruth.linq.core.Clock
@@ -35,7 +35,8 @@ class AppContainer(
     val debugTools: Boolean,
     val sendOnEnter: Boolean,
 ) {
-    val repository: ItemRepository = RoomItemRepository(database.itemDao(), fileStore, clock)
+    val repository: ItemRepository =
+        RoomItemRepository(database.itemDao(), fileStore, clock, assignsSeq = localSource == DeviceSource.LAPTOP)
 
     val sampleData: SampleData? = if (debugTools) SampleData(repository, fileStore, clock) else null
 

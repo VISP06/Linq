@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "items",
-    indices = [Index(value = ["createdAt"]), Index(value = ["syncStatus"])],
+    indices = [Index(value = ["createdAt"]), Index(value = ["syncStatus"]), Index(value = ["syncSeq"])],
 )
 data class ItemEntity(
     @PrimaryKey val id: String,
@@ -19,4 +19,6 @@ data class ItemEntity(
     val sizeBytes: Long?,
     val localPath: String?,
     val syncStatus: String,
+    val syncSeq: Long?,
+    val deletedAt: Long?,
 )

@@ -7,9 +7,14 @@ import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.SyncStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
- * [ItemRepository] backed by Room. Deleting an item or cleaning up old items also removes its stored file.
+ * [ItemRepository] backed by Room.
+ *
+ * [assignsSeq] is true on the sync authority (the desktop): it numbers every created and deleted item.
+ * On the phone it is false and sequence numbers only come from the server through [applyRemote].
  * [zoneId] is read on every call so a time zone change is picked up without a restart.
  */
 class RoomItemRepository(
@@ -17,8 +22,16 @@ class RoomItemRepository(
     private val fileStore: FileStore,
     private val clock: Clock,
     private val zoneId: () -> String = ::systemZoneId,
+    private val assignsSeq: Boolean = false,
 ) : ItemRepository {
-    override suspend fun insert(item: Item): Boolean = dao.insert(item.toEntity()) != NOT_INSERTED
+    private val writeMutex = Mutex()
+
+    override suspend fun insert(item: Item): Boolean =
+        if (assignsSeq && item.syncSeq == null) {
+            insertWithNextSeq(item)
+        } else {
+            dao.insert(item.toEntity()) != NOT_INSERTED
+        }
 
     override fun observeToday(): Flow<List<Item>> = observeByDay(clock.nowMillis())
 
@@ -31,11 +44,23 @@ class RoomItemRepository(
 
     override suspend fun get(id: String): Item? = dao.get(id)?.toDomain()
 
-    override suspend fun delete(id: String): Boolean {
+    override suspend fun delete(id: String): Boolean = writeMutex.withLock {
         val entity = dao.get(id) ?: return false
-        dao.delete(id)
+        if (entity.deletedAt != null) return false
+        val now = clock.nowMillis()
+        val changed = if (assignsSeq) {
+            dao.tombstoneWithNextSeq(id, now, SyncStatus.PENDING.name)
+        } else {
+            dao.tombstone(id, now, SyncStatus.PENDING.name, entity.syncSeq)
+        }
+        if (changed == 0) return false
         entity.localPath?.let { fileStore.delete(it) }
-        return true
+        true
+    }
+
+    override suspend fun deleteAll(): Int {
+        val live = dao.getLive()
+        return live.count { delete(it.id) }
     }
 
     override suspend fun markSynced(id: String): Boolean = dao.updateSyncStatus(id, SyncStatus.SYNCED.name) > 0
@@ -44,12 +69,40 @@ class RoomItemRepository(
 
     override suspend fun getPending(): List<Item> = dao.getByStatus(SyncStatus.PENDING.name).map { it.toDomain() }
 
-    override suspend fun itemsSince(cursor: Long): List<Item> = dao.getCreatedAfter(cursor).map { it.toDomain() }
+    override suspend fun nextSeq(): Long = dao.nextSeq()
+
+    override suspend fun latestSeq(): Long = dao.latestSeq()
+
+    override suspend fun itemsAfterSeq(seq: Long, limit: Int): List<Item> {
+        require(limit > 0) { "limit must be positive" }
+        return dao.getAfterSeq(seq, limit).map { it.toDomain() }
+    }
+
+    override suspend fun applyRemote(item: Item): ApplyResult = writeMutex.withLock {
+        val incoming = item.asRemote()
+        val existing = dao.get(incoming.id)
+        when {
+            existing == null -> {
+                insertRemote(incoming)
+                ApplyResult.APPLIED
+            }
+            existing.deletedAt != null -> confirmTombstone(existing, incoming)
+            incoming.isDeleted -> {
+                applyRemoteTombstone(existing, incoming)
+                ApplyResult.APPLIED
+            }
+            else -> acknowledge(existing, incoming)
+        }
+    }
+
+    override suspend fun backfillSeq(): Int = writeMutex.withLock {
+        dao.getUnnumberedIds().count { dao.assignNextSeq(it) > 0 }
+    }
 
     override suspend fun deleteOlderThan(days: Int): Int {
         require(days >= 0) { "days must not be negative" }
         val cutoff = clock.nowMillis() - days * MILLIS_PER_DAY
-        val expired = dao.getCreatedBefore(cutoff)
+        val expired = dao.getExpired(cutoff)
         for (entity in expired) {
             dao.delete(entity.id)
             entity.localPath?.let { fileStore.delete(it) }
@@ -57,21 +110,59 @@ class RoomItemRepository(
         return expired.size
     }
 
-    override suspend fun removeRow(id: String): Item? {
-        val entity = dao.get(id) ?: return null
-        dao.delete(id)
-        return entity.toDomain()
+    private suspend fun insertWithNextSeq(item: Item): Boolean = dao.insertWithNextSeq(
+        id = item.id,
+        createdAt = item.createdAt,
+        source = item.source.name,
+        type = item.type.name,
+        text = item.text,
+        fileName = item.fileName,
+        mimeType = item.mimeType,
+        sizeBytes = item.sizeBytes,
+        localPath = item.localPath,
+        syncStatus = item.syncStatus.name,
+        deletedAt = item.deletedAt,
+    ) != NOT_INSERTED
+
+    private suspend fun insertRemote(incoming: Item) {
+        if (assignsSeq) insertWithNextSeq(incoming.copy(syncSeq = null)) else dao.insert(incoming.toEntity())
     }
 
-    override suspend fun purgeFile(item: Item) {
-        item.localPath?.let { fileStore.delete(it) }
+    private suspend fun applyRemoteTombstone(existing: ItemEntity, incoming: Item) {
+        val deletedAt = requireNotNull(incoming.deletedAt) { "tombstone without deletedAt" }
+        if (assignsSeq) {
+            dao.tombstoneWithNextSeq(existing.id, deletedAt, SyncStatus.SYNCED.name)
+        } else {
+            dao.tombstone(existing.id, deletedAt, SyncStatus.SYNCED.name, incoming.syncSeq ?: existing.syncSeq)
+        }
+        existing.localPath?.let { fileStore.delete(it) }
     }
 
-    override suspend fun deleteAll(): Int {
-        val all = dao.getAll()
-        dao.deleteAll()
-        all.forEach { entity -> entity.localPath?.let { fileStore.delete(it) } }
-        return all.size
+    /** A tombstone already exists. A server tombstone with a sequence confirms it on the phone. */
+    private suspend fun confirmTombstone(existing: ItemEntity, incoming: Item): ApplyResult {
+        val seq = incoming.syncSeq ?: return ApplyResult.UNCHANGED
+        if (assignsSeq || !incoming.isDeleted) return ApplyResult.UNCHANGED
+        if (existing.syncSeq == seq && existing.syncStatus == SyncStatus.SYNCED.name) return ApplyResult.UNCHANGED
+        dao.updateSeqAndStatus(existing.id, seq, SyncStatus.SYNCED.name)
+        return ApplyResult.APPLIED
+    }
+
+    /** A live item exists and a live copy arrived. On the phone this is the server acknowledging our item. */
+    private suspend fun acknowledge(existing: ItemEntity, incoming: Item): ApplyResult {
+        val seq = incoming.syncSeq
+        if (assignsSeq || seq == null || existing.syncSeq == seq) return ApplyResult.UNCHANGED
+        dao.updateSeqAndStatus(existing.id, seq, SyncStatus.SYNCED.name)
+        return ApplyResult.APPLIED
+    }
+
+    /** Remote items are always stored as synced, and a tombstone never keeps content. */
+    private fun Item.asRemote(): Item {
+        val synced = copy(syncStatus = SyncStatus.SYNCED)
+        return if (isDeleted) {
+            synced.copy(text = null, fileName = null, mimeType = null, sizeBytes = null, localPath = null)
+        } else {
+            synced
+        }
     }
 
     private companion object {
@@ -79,4 +170,3 @@ class RoomItemRepository(
         const val MILLIS_PER_DAY = 24L * 60 * 60 * 1000
     }
 }
-

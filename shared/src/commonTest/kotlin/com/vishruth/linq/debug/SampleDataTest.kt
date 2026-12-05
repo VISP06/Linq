@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.debug
+package com.vishruth.linq.debug
 
 import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.core.Clock
@@ -25,7 +25,7 @@ class SampleDataTest {
         val result = SampleData(repository, files, Clock { now }) { "s${ids++}" }.addSamples()
 
         assertEquals(AppResult.Success(5), result)
-        val items = repository.items.value.sortedByDescending { it.createdAt }
+        val items = repository.live.sortedByDescending { it.createdAt }
         assertEquals(listOf(ItemType.TEXT, ItemType.LINK, ItemType.TEXT, ItemType.IMAGE, ItemType.FILE), items.map { it.type })
         assertEquals(
             listOf(DeviceSource.PHONE, DeviceSource.LAPTOP, DeviceSource.PHONE, DeviceSource.LAPTOP, DeviceSource.PHONE),
@@ -43,8 +43,8 @@ class SampleDataTest {
         val files = FakeFileStore()
         SampleData(repository, files, Clock { now }) { "s${ids++}" }.addSamples()
 
-        val image = repository.items.value.first { it.type == ItemType.IMAGE }
-        val file = repository.items.value.first { it.type == ItemType.FILE }
+        val image = repository.live.first { it.type == ItemType.IMAGE }
+        val file = repository.live.first { it.type == ItemType.FILE }
         assertEquals("image/png", image.mimeType)
         assertEquals("Quarterly report.pdf", file.fileName)
         assertEquals(files.files.getValue(assertNotNull(image.localPath)).size.toLong(), image.sizeBytes)

@@ -5,6 +5,9 @@
  *
  * [id] is a UUID created by the originating device, so syncing the same item twice is a no-op.
  * [localPath] is relative to the file store root and is null for text items.
+ * [syncSeq] is the sequence number assigned by the server (the desktop) on every change, and is null
+ * until the server has acknowledged the item. [deletedAt] marks a tombstone: the item was deleted, its
+ * content is gone, and the row only stays so the deletion can propagate to the other device.
  */
 data class Item(
     val id: String,
@@ -17,4 +20,8 @@ data class Item(
     val sizeBytes: Long? = null,
     val localPath: String? = null,
     val syncStatus: SyncStatus = SyncStatus.PENDING,
-)
+    val syncSeq: Long? = null,
+    val deletedAt: Long? = null,
+) {
+    val isDeleted: Boolean get() = deletedAt != null
+}

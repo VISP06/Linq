@@ -1,4 +1,4 @@
-﻿package com.vishruth.linq.data
+package com.vishruth.linq.data
 
 import androidx.room.Room
 import com.vishruth.linq.core.Clock
@@ -11,6 +11,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
@@ -121,37 +122,35 @@ class ItemRepositoryTest {
     }
 
     @Test
-    fun deleteRemovesRowAndFile() = runTest {
-        repo.insert(item("f", now, ItemType.FILE, path = "f/doc.pdf"))
+    fun deleteIsSoftAndRemovesTheFile() = runTest {
+        repo.insert(item("f", now, ItemType.FILE, path = "f/doc.pdf").copy(mimeType = "application/pdf", sizeBytes = 9))
         repo.insert(item("t", now))
+        now += 5
+
         assertTrue(repo.delete("f"))
-        assertNull(repo.get("f"))
+        val tombstone = assertNotNull(repo.get("f"))
+        assertEquals(now, tombstone.deletedAt)
+        assertEquals(SyncStatus.PENDING, tombstone.syncStatus)
+        assertNull(tombstone.localPath)
+        assertNull(tombstone.fileName)
+        assertNull(tombstone.sizeBytes)
         assertEquals(listOf("f/doc.pdf"), files.deleted)
+
         assertTrue(repo.delete("t"))
-        assertEquals(listOf("f/doc.pdf"), files.deleted)
+        assertNull(repo.get("t")?.text)
         assertFalse(repo.delete("t"))
-    }
-
-    @Test
-    fun removeRowKeepsFileUntilPurged() = runTest {
-        val stored = item("f", now, ItemType.FILE, path = "f/doc.pdf")
-        repo.insert(stored)
-        assertEquals(stored, repo.removeRow("f"))
-        assertNull(repo.get("f"))
-        assertEquals(emptyList(), files.deleted)
-        assertNull(repo.removeRow("f"))
-        assertTrue(repo.insert(stored))
-        repo.purgeFile(stored)
+        assertFalse(repo.delete("missing"))
         assertEquals(listOf("f/doc.pdf"), files.deleted)
     }
 
     @Test
-    fun deleteAllRemovesRowsAndFiles() = runTest {
+    fun deleteAllTombstonesEveryLiveItem() = runTest {
         repo.insert(item("a", 1L))
         repo.insert(item("b", 2L, ItemType.FILE, path = "b/x.bin"))
         assertEquals(2, repo.deleteAll())
         assertEquals(emptyList(), repo.observeAll().first())
         assertEquals(listOf("b/x.bin"), files.deleted)
+        assertTrue(repo.get("a")?.isDeleted == true)
         assertEquals(0, repo.deleteAll())
     }
 
@@ -170,16 +169,6 @@ class ItemRepositoryTest {
     }
 
     @Test
-    fun itemsSinceReturnsStrictlyNewerOldestFirst() = runTest {
-        repo.insert(item("a", 10L))
-        repo.insert(item("b", 20L))
-        repo.insert(item("c", 30L))
-        assertEquals(listOf("b", "c"), repo.itemsSince(10L).map { it.id })
-        assertEquals(listOf("a", "b", "c"), repo.itemsSince(0L).map { it.id })
-        assertEquals(emptyList(), repo.itemsSince(30L).map { it.id })
-    }
-
-    @Test
     fun deleteOlderThanRemovesRowsAndFilesOnly() = runTest {
         repo.insert(item("old-file", now - 8 * day, ItemType.FILE, path = "old-file/a.pdf"))
         repo.insert(item("old-text", now - 7 * day - 1))
@@ -188,6 +177,17 @@ class ItemRepositoryTest {
         assertEquals(2, repo.deleteOlderThan(7))
         assertEquals(listOf("fresh", "edge"), repo.observeAll().first().map { it.id })
         assertEquals(listOf("old-file/a.pdf"), files.deleted)
+    }
+
+    @Test
+    fun pendingListIncludesPendingTombstones() = runTest {
+        repo.insert(item("a", 1L))
+        repo.insert(item("b", 2L))
+        repo.markSynced("a")
+        repo.markSynced("b")
+        repo.delete("a")
+        assertEquals(listOf("a"), repo.getPending().map { it.id })
+        assertTrue(repo.getPending().single().isDeleted)
     }
 }
 
