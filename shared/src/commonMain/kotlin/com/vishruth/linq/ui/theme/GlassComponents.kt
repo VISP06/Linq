@@ -1,8 +1,8 @@
 package com.vishruth.linq.ui.theme
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -54,8 +53,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
@@ -157,6 +156,7 @@ private fun Modifier.glassBlur(blur: GlassBlur): Modifier {
 /**
  * A glass surface: translucent [fill] (the solid panel when Reduce transparency is on), a 1 dp white border, a soft
  * shadow and [shape]. [blur] adds a real backdrop blur for bars, dialogs and status pills; cards leave it off.
+ * [hoverEffects] adds the Desktop cursor spotlight, border glow and lift (cards only; nothing on Android).
  * Content is drawn in white.
  */
 @Composable
@@ -165,17 +165,22 @@ fun GlassSurface(
     shape: Shape = GlassShapes.card,
     fill: Color = LocalLinqColors.current.glassFill,
     blur: GlassBlur = GlassBlur.NONE,
+    hoverEffects: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalLinqColors.current
     val solid = fill.takeUnless { LocalReduceTransparency.current } ?: colors.panel
+    val hover = if (hoverEffects) rememberGlassHover(GlassHoverKind.CARD) else NoGlassHover
     Box(
         modifier = modifier
-            .shadow(SHADOW_ELEVATION, shape, clip = false, ambientColor = colors.shadow, spotColor = colors.shadow)
+            .then(hover.track)
+            .then(hover.liftAndShadow(shape, SHADOW_ELEVATION, colors.shadow))
             .clip(shape)
             .glassBlur(blur)
             .background(solid)
-            .border(1.dp, colors.glassBorder, shape),
+            .then(hover.borderGlow(shape))
+            .border(1.dp, colors.glassBorder, shape)
+            .then(hover.spotlight(shape)),
     ) {
         CompositionLocalProvider(LocalContentColor provides colors.text) { content() }
     }
@@ -189,7 +194,7 @@ fun GlassCard(
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(Spacing.sm),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    GlassSurface(modifier = modifier) {
+    GlassSurface(modifier = modifier, hoverEffects = true) {
         Column(modifier = Modifier.padding(contentPadding), verticalArrangement = verticalArrangement, content = content)
     }
 }
@@ -227,6 +232,7 @@ fun GlassPill(
     val colors = LocalLinqColors.current
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction)
+    val hover = rememberGlassHover(GlassHoverKind.CONTROL)
     val reduce = LocalReduceTransparency.current
     val fill = when {
         reduce && emphasized -> colors.buttonFillProminentActive.compositeOver(colors.panel)
@@ -248,9 +254,12 @@ fun GlassPill(
     Row(
         modifier = modifier
             .then(clickable)
+            .then(hover.track)
             .glassBlur(GlassBlur.SMALL)
             .background(fill)
+            .then(hover.borderGlow(GlassShapes.pill))
             .border(1.dp, borderColor, GlassShapes.pill)
+            .then(hover.spotlight(GlassShapes.pill))
             .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs + 2.dp),
@@ -283,6 +292,7 @@ fun GlassButton(
     val colors = LocalLinqColors.current
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction, hoverScale = true)
+    val hover = rememberGlassHover(GlassHoverKind.CONTROL)
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val active = enabled && (hovered || pressed)
@@ -303,9 +313,12 @@ fun GlassButton(
             .focusRing(interaction, GlassShapes.button)
             .clip(GlassShapes.button)
             .clickable(interaction, ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(hover.track)
             .background(base)
             .background(fill)
+            .then(hover.borderGlow(GlassShapes.button))
             .border(1.dp, colors.glassBorder, GlassShapes.button)
+            .then(hover.spotlight(GlassShapes.button))
             .padding(horizontal = Spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
@@ -332,13 +345,17 @@ fun GlassIconButton(
     val colors = LocalLinqColors.current
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction, hoverScale = true)
+    val hover = rememberGlassHover(GlassHoverKind.CONTROL)
     val hovered by interaction.collectIsHoveredAsState()
     IconButton(
         onClick = onClick,
         modifier = modifier
             .pressScaled(scale)
             .focusRing(interaction, CircleShape)
-            .background(if (hovered) colors.buttonFillActive else Color.Transparent, CircleShape),
+            .then(hover.track)
+            .background(if (hovered) colors.buttonFillActive else Color.Transparent, CircleShape)
+            .then(hover.borderGlow(CircleShape))
+            .then(hover.spotlight(CircleShape)),
         interactionSource = interaction,
     ) {
         Icon(icon, contentDescription = contentDescription, tint = tint)

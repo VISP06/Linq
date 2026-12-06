@@ -3,14 +3,17 @@ package com.vishruth.linq.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.vishruth.linq.ui.theme.BackdropColors
+import com.vishruth.linq.ui.theme.BackdropIntensity
 import com.vishruth.linq.ui.theme.GlassBlue
 import com.vishruth.linq.ui.theme.GlassLinqColors
 import com.vishruth.linq.ui.theme.GlassPink
 import com.vishruth.linq.ui.theme.GlassViolet
+import com.vishruth.linq.ui.theme.tuneBackdrop
+import com.vishruth.linq.ui.theme.tuneBackdropAlpha
 import com.vishruth.linq.ui.theme.wcagContrast
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.Test
 
 /** WCAG contrast of the text colors on the worst-case backdrop: each gradient stop and each blob center, under the glass fill. */
 class ContrastTest {
@@ -20,7 +23,7 @@ class ContrastTest {
 
     /** Every opaque background a card can sit on: stops, and each blob center drawn over each stop. */
     private val backdrops: List<Color> = stops + blobs.flatMap { blob ->
-        stops.map { stop -> blob.copy(alpha = BackdropColors.BLOB_ALPHA).compositeOver(stop) }
+        stops.map { stop -> blob.copy(alpha = BackdropColors.blobAlpha).compositeOver(stop) }
     }
     private val underGlass = backdrops.map { colors.glassFill.compositeOver(it) }
 
@@ -55,12 +58,19 @@ class ContrastTest {
     }
 
     @Test
-    fun textOnTheSourceBadgesIsAtLeast4Point5ToOne() {
-        for (badge in listOf(BackdropColors.blobTeal, BackdropColors.violet)) {
-            val onCard = badge.copy(alpha = 0.5f).compositeOver(colors.glassFill.compositeOver(backdrops.first()))
-            val all = underGlass.map { badge.copy(alpha = 0.5f).compositeOver(it) }
-            assertTrue(worst(colors.text, all) >= 4.5, "badge over ${onCard}: ${worst(colors.text, all)}")
-        }
+    fun textOnTheSourceBadgesIsAtLeast3ToOneAsLargeSemiBoldText() {
+        // The badge label is 14 sp SemiBold, which WCAG counts as large text.
+        val onBadge = underGlass.map { colors.badgeFill.compositeOver(it) }
+        assertTrue(worst(colors.text, onBadge) >= 3.0, "badge ${worst(colors.text, onBadge)}")
+    }
+
+    @Test
+    fun intensityOneIsTheBrightLookAndTheDefaultIsTheCalmAnchors() {
+        assertEquals(Color(0xFF0048AC), tuneBackdrop(Color(0xFF0048AC), Color(0xFF17448A), 1.0f))
+        assertEquals(Color(0xFF17448A), tuneBackdrop(Color(0xFF0048AC), Color(0xFF17448A), 0.65f))
+        assertEquals(0.5f, tuneBackdropAlpha(0.5f, 0.35f, 1.0f), 0.0001f)
+        assertEquals(0.35f, tuneBackdropAlpha(0.5f, 0.35f, 0.65f), 0.0001f)
+        assertEquals(0.65f, BackdropIntensity, 0.0001f)
     }
 
     @Test

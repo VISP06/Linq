@@ -3,8 +3,10 @@ package com.vishruth.linq.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.core.Clock
@@ -16,20 +18,20 @@ import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
 import com.vishruth.linq.model.SyncStatus
-import com.vishruth.linq.net.ConnectionError
-import com.vishruth.linq.net.ServerState
 import com.vishruth.linq.net.client.TransferDirection
 import com.vishruth.linq.net.client.TransferProgress
-import com.vishruth.linq.ui.history.HistoryScreen
+import com.vishruth.linq.net.ConnectionError
+import com.vishruth.linq.net.ServerState
 import com.vishruth.linq.ui.history.groupByDay
+import com.vishruth.linq.ui.history.HistoryScreen
 import com.vishruth.linq.ui.pairing.PairingScreen
 import com.vishruth.linq.ui.pairing.PairingUiState
 import com.vishruth.linq.ui.settings.AboutSettingsState
+import com.vishruth.linq.ui.settings.PairingUiState as LaptopPairingUiState
 import com.vishruth.linq.ui.settings.PhoneSettingsState
 import com.vishruth.linq.ui.settings.SettingsScreen
 import com.vishruth.linq.ui.settings.SettingsUiState
 import com.vishruth.linq.ui.settings.StorageSettingsState
-import com.vishruth.linq.ui.settings.PairingUiState as LaptopPairingUiState
 import com.vishruth.linq.ui.theme.GlassBackdrop
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.today.LinqAlertDialog
@@ -41,8 +43,8 @@ import com.vishruth.linq.update.SemanticVersion
 import com.vishruth.linq.update.UpdateCheckResult
 import com.vishruth.linq.update.UpdateStatus
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertTrue
+import kotlin.test.Test
 
 /**
  * Composes, lays out and draws the real screens off-screen (no window, no app instance) on the glass backdrop with and
@@ -187,6 +189,72 @@ class ScreenRenderTest {
     fun pairingRenders() = render("pairing") {
         PairingScreen(state = PairingUiState(host = "10.0.2.2", port = "48721", pin = "123456", showEmulatorShortcut = true), onEvent = {})
     }
+
+    /** Hovers the second card and returns how much brighter it got under the cursor (0..255 scale). */
+    private fun hoverBrightening(reduceMotion: Boolean, reduceTransparency: Boolean, saveAs: String? = null): Double {
+        val scene = ImageComposeScene(540, 1200, Density(1.5f)) {
+            LinqTheme(reduceTransparency = reduceTransparency, reduceMotion = reduceMotion) {
+                GlassBackdrop(Modifier.fillMaxSize()) { todayContent() }
+            }
+        }
+        try {
+            var image = scene.render(0)
+            for (frame in 1..5) image = scene.render(frame * 33_000_000L)
+            val before = brightness(image, 40, 640, 140, 700)
+            scene.sendPointerEvent(PointerEventType.Enter, Offset(300f, 650f))
+            scene.sendPointerEvent(PointerEventType.Move, Offset(90f, 670f))
+            image = scene.render(1_000_000_000L)
+            for (frame in 1..30) image = scene.render(1_000_000_000L + frame * 33_000_000L)
+            saveAs?.let { name -> File(outDir, name).writeBytes(requireNotNull(image.encodeToData()) { "could not encode $name" }.bytes) }
+            val delta = brightness(image, 40, 640, 140, 700) - before
+            scene.sendPointerEvent(PointerEventType.Exit, Offset(2_000f, 2_000f))
+            scene.render(2_000_000_000L)
+            return delta
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun hoveringACardLightensItUnderTheCursor() {
+        assertTrue(hoverBrightening(false, false, "today-hover.png") > 1.0)
+    }
+
+    @Test
+    fun reduceMotionSwitchesTheCursorEffectsOff() {
+        assertTrue(hoverBrightening(reduceMotion = true, reduceTransparency = false) < 0.5)
+    }
+
+    @Test
+    fun reduceTransparencySwitchesTheSpotlightOff() {
+        assertTrue(hoverBrightening(reduceMotion = false, reduceTransparency = true) < 0.5)
+    }
+    /** The mean of the red, green and blue values (0..255) over a pixel rectangle. */
+    private fun brightness(image: org.jetbrains.skia.Image, left: Int, top: Int, right: Int, bottom: Int): Double {
+        val bitmap = org.jetbrains.skia.Bitmap.makeFromImage(image)
+        var sum = 0.0
+        var count = 0
+        for (x in left until right) for (y in top until bottom) {
+            val c = bitmap.getColor(x, y)
+            sum += ((c shr 16) and 0xFF) + ((c shr 8) and 0xFF) + (c and 0xFF)
+            count++
+        }
+        return sum / (3 * count)
+    }
+
+    @Composable
+    private fun todayContent() = TodayScreen(
+        state = TodayUiState(items = items, isLoaded = true, connection = ConnectionState.CONNECTED),
+        onEvent = {},
+        thumbnailLoader = thumbnails,
+        clock = clock,
+        sendOnEnter = true,
+        role = AppRole.PHONE,
+        onOpenHistory = {},
+        onOpenSettings = {},
+        notice = null,
+        onNoticeShown = {},
+    )
 
     @Test
     fun confirmationDialogRendersOverTheFeed() = render("dialog") {
