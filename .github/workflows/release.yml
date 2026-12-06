@@ -51,7 +51,10 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           Write-Output "Releasing Linq $version"
 
+      # The path goes to a step output, not GITHUB_ENV: Gradle configures :androidApp for every task, so the signing
+      # variables must appear together, and only on the build step (a lone LINQ_KEYSTORE_FILE fails as incomplete).
       - name: Decode the release keystore
+        id: keystore
         env:
           LINQ_KEYSTORE_BASE64: ${{ secrets.LINQ_KEYSTORE_BASE64 }}
         run: |
@@ -61,7 +64,7 @@ jobs:
           }
           $path = Join-Path $env:RUNNER_TEMP "linq-release.jks"
           [System.IO.File]::WriteAllBytes($path, [System.Convert]::FromBase64String($env:LINQ_KEYSTORE_BASE64.Trim()))
-          "LINQ_KEYSTORE_FILE=$path" >> $env:GITHUB_ENV
+          "path=$path" >> $env:GITHUB_OUTPUT
 
       - name: Run the tests
         run: ./gradlew.bat :shared:allTests --console=plain
@@ -69,6 +72,7 @@ jobs:
       # linq.requireReleaseSigning makes the build fail instead of falling back to the debug key.
       - name: Build the APK and the Windows installers
         env:
+          LINQ_KEYSTORE_FILE: ${{ steps.keystore.outputs.path }}
           LINQ_KEYSTORE_PASSWORD: ${{ secrets.LINQ_KEYSTORE_PASSWORD }}
           LINQ_KEY_ALIAS: ${{ secrets.LINQ_KEY_ALIAS }}
           LINQ_KEY_PASSWORD: ${{ secrets.LINQ_KEY_PASSWORD }}
