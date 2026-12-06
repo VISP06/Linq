@@ -98,6 +98,12 @@ class SharedFileImporterTest {
     }
 
     @Test
+    fun aDottedNameWithoutARealExtensionGetsOneFromTheType() = runTest {
+        importer().import(listOf(input("Scan 13.55.08", "image/png", png()), input("Version 1.2", "application/pdf", pdf)))
+        assertEquals(setOf("Scan 13.55.08.png", "Version 1.2.pdf"), repository.items.value.map { it.fileName }.toSet())
+    }
+
+    @Test
     fun tooLargeAndEmptyStreamsLeaveNothing() = runTest {
         val summary = importer(maxBytes = 100).import(
             listOf(input("big.pdf", "application/pdf", ByteArray(101) { 1 }), input("empty.txt", "text/plain", ByteArray(0))),

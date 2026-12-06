@@ -23,9 +23,7 @@ import com.vishruth.linq.net.server.SeqBackfillService
 import com.vishruth.linq.net.server.ServerConnectionStatus
 import com.vishruth.linq.net.server.ServerController
 import com.vishruth.linq.net.server.ServerDependencies
-import com.vishruth.linq.platform.AwtOpenFilesDialog
 import com.vishruth.linq.platform.AwtPasteSource
-import com.vishruth.linq.platform.AwtSaveDialog
 import com.vishruth.linq.platform.DesktopFileImporter
 import com.vishruth.linq.platform.DesktopFileOpener
 import com.vishruth.linq.platform.DesktopFileSaver
@@ -35,6 +33,8 @@ import com.vishruth.linq.platform.SystemResumeDetector
 import com.vishruth.linq.platform.UnfinishedImportCleanup
 import com.vishruth.linq.platform.autostart.PowerShellShortcutWriter
 import com.vishruth.linq.platform.autostart.StartupShortcutAutostart
+import com.vishruth.linq.platform.windows.WindowsOpenFilesDialog
+import com.vishruth.linq.platform.windows.WindowsSaveDialog
 import com.vishruth.linq.platform.clipboard.AwtClipboard
 import com.vishruth.linq.platform.clipboard.ClipboardWatcher
 import com.vishruth.linq.platform.clipboard.DesktopImageClipboard
@@ -127,7 +127,7 @@ object DesktopAppContainer {
             scope = scope,
             ioDispatcher = dispatchers.io,
             logger = logger,
-            picker = AwtOpenFilesDialog { window.frame },
+            picker = WindowsOpenFilesDialog({ window.frame }, logger),
             paste = AwtPasteSource(),
             alreadyCaptured = watcher::hasCapturedImage,
         )
@@ -182,7 +182,7 @@ object DesktopAppContainer {
             ),
             clipboardCapture = watcher,
             imageClipboard = DesktopImageClipboard(fileStore, awtClipboard, ownWrites, dispatchers.io),
-            fileSaver = DesktopFileSaver(fileStore, AwtSaveDialog({ window.frame }), dispatchers.io, logger),
+            fileSaver = DesktopFileSaver(fileStore, WindowsSaveDialog({ window.frame }, logger), dispatchers.io, logger),
             fileOpener = opener,
             fileImporter = importer,
             transfers = transfers,

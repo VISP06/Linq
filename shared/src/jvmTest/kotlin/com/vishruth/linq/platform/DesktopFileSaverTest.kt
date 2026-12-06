@@ -22,8 +22,10 @@ class DesktopFileSaverTest {
     private val files = FakeFileStore()
     private val suggested = mutableListOf<String>()
     private var choice: File? = null
-    private val picker = SaveLocationPicker { name ->
-        suggested += name
+    private val requests = mutableListOf<SaveRequest>()
+    private val picker = SaveLocationPicker { request ->
+        requests += request
+        suggested += request.suggestedName
         choice
     }
     private var freeBytes: Long? = null
@@ -98,5 +100,38 @@ class DesktopFileSaverTest {
         assertEquals(SaveResult.Saved(dir.absolutePath, "Report.pdf"), saver.save(file))
         assertEquals(listOf("Report.pdf"), suggested)
         assertContentEquals(pdf, File(dir, "Report.pdf").readBytes())
+    }
+
+    /** Reproduces the bug: Windows hides known extensions, so the dialog hands back the name without ".png". */
+    @Test
+    fun aNameReturnedWithoutExtensionStillSavesAsPng() = runTest {
+        files.files["i/i.png"] = bytes
+        val screenshot = item.copy(fileName = "Screenshot 2026-12-06 13-55-08.png", mimeType = "image/png")
+        choice = File(dir, "Screenshot 2026-12-06 13-55-08")
+        val result = saver.save(screenshot)
+        assertEquals(SaveResult.Saved(dir.absolutePath, "Screenshot 2026-12-06 13-55-08.png"), result)
+        assertTrue(File(dir, "Screenshot 2026-12-06 13-55-08.png").isFile)
+        assertEquals(listOf("Screenshot 2026-12-06 13-55-08.png"), suggested)
+        assertEquals(listOf("PNG image (*.png)", "All files (*.*)"), requests.single().filters.map { it.label })
+    }
+
+    @Test
+    fun aDifferentExtensionTheUserTypedIsKept() = runTest {
+        files.files["i/i.png"] = bytes
+        choice = File(dir, "copy.jpg")
+        assertEquals(SaveResult.Saved(dir.absolutePath, "copy.jpg"), saver.save(item.copy(mimeType = "image/png")))
+    }
+
+    @Test
+    fun anOldItemWithoutExtensionGetsOneFromItsBytes() = runTest {
+        files.files["o/old"] = TestPngHead + bytes
+        choice = File(dir, "Screenshot 2026-12-06 13-55-08")
+        val old = Item("o", 1, DeviceSource.LAPTOP, ItemType.IMAGE, fileName = "Screenshot 2026-12-06 13-55-08", localPath = "o/old", fileStatus = FileStatus.READY)
+        assertEquals(SaveResult.Saved(dir.absolutePath, "Screenshot 2026-12-06 13-55-08.png"), saver.save(old))
+        assertEquals(listOf("Screenshot 2026-12-06 13-55-08.png"), suggested)
+    }
+
+    private companion object {
+        val TestPngHead = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
     }
 }

@@ -55,7 +55,10 @@ class SaveNamesTest {
     fun fileNamesKeepTheirNameAndANormalizedType() {
         assertEquals(SaveTarget("Report.pdf", "application/pdf"), SaveNames.forFile("Report.pdf", "Application/PDF"))
         assertEquals(SaveTarget("notes", "application/octet-stream"), SaveNames.forFile("notes", null))
-        assertEquals(SaveTarget("file", "text/plain"), SaveNames.forFile(" ", "text/plain; charset=utf-8"))
+        assertEquals(SaveTarget("file.txt", "text/plain"), SaveNames.forFile(" ", "text/plain; charset=utf-8"))
+        assertEquals(SaveTarget("report.pdf", "application/pdf"), SaveNames.forFile("report", "application/pdf"))
+        assertEquals(SaveTarget("IMG_0001.heic", "image/heic"), SaveNames.forFile("IMG_0001", "image/heic"))
+        assertEquals(SaveTarget("Version 1.2.zip", "application/zip"), SaveNames.forFile("Version 1.2", "application/zip"))
         assertEquals(SaveTarget("x.pdf.exe", "application/octet-stream"), SaveNames.forFile("..\\x.pdf.exe", "bogus"))
     }
 }

@@ -26,13 +26,6 @@ object FileNameSanitizer {
             add("LPT$i")
         }
     }
-    private val extensionsByMime = mapOf(
-        "image/png" to "png",
-        "image/jpeg" to "jpg",
-        "image/webp" to "webp",
-        "image/gif" to "gif",
-        "application/pdf" to "pdf",
-    )
 
     /**
      * Returns a safe file name. Path parts are dropped, control, invisible and reserved characters removed,
@@ -54,10 +47,11 @@ object FileNameSanitizer {
         return limitLength(cleaned)
     }
 
+    /** Adds the MIME type's extension unless [name] already has a real one (a plain dot, as in "v1.2", is not one). */
     private fun withMimeExtension(name: String, mimeType: String?): String {
-        if (name.contains('.')) return name
-        val extension = mimeType?.substringBefore(';')?.trim()?.lowercase()?.let { extensionsByMime[it] }
-        return if (extension == null) name else "$name.$extension"
+        if (FileExtensions.of(name) != null) return name
+        val extension = FileExtensions.forMime(mimeType) ?: return name
+        return "${name.trimEnd('.', ' ')}.$extension"
     }
 
     private fun limitLength(name: String): String {

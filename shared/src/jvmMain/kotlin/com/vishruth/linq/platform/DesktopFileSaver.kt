@@ -4,7 +4,9 @@ import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.core.Logger
 import com.vishruth.linq.core.info
 import com.vishruth.linq.core.warn
+import com.vishruth.linq.data.FileExtensions
 import com.vishruth.linq.data.FileStore
+import com.vishruth.linq.data.suggestedFileName
 import com.vishruth.linq.data.usableSpaceBytes
 import com.vishruth.linq.model.Item
 import java.io.File
@@ -31,8 +33,12 @@ class DesktopFileSaver(
 ) : FileSaver {
     override suspend fun save(item: Item): SaveResult = withContext(dispatcher) {
         val path = item.localPath ?: return@withContext SaveResult.Failed
-        val target = picker.pick(item.fileName ?: File(path).name)?.absoluteFile ?: return@withContext SaveResult.Cancelled
-        val folder = target.parentFile ?: return@withContext SaveResult.Failed
+        val suggestedName = suggestedFileName(item, readHead(path))
+        val picked = picker.pick(SaveRequest(suggestedName, SaveFilters.forName(suggestedName)))?.absoluteFile
+            ?: return@withContext SaveResult.Cancelled
+        val folder = picked.parentFile ?: return@withContext SaveResult.Failed
+        // The dialog may hand back the name without the extension (Windows hides known extensions); add it back.
+        val target = File(folder, FileExtensions.withExtensionOf(picked.name, suggestedName))
         val size = item.sizeBytes ?: fileStore.sizeOf(path) ?: return@withContext SaveResult.Failed
         val free = freeSpace(folder.path)
         if (free != null && free < size + FileStore.SPACE_MARGIN_BYTES) return@withContext SaveResult.NoSpace
@@ -50,6 +56,21 @@ class DesktopFileSaver(
             failed(item, temp, e)
         } catch (e: SecurityException) {
             failed(item, temp, e, SaveResult.AccessDenied)
+        }
+    }
+
+    /** The first bytes of the stored file, to recognize the type of an old item without extension or MIME type. */
+    private suspend fun readHead(path: String): ByteArray? {
+        val source = (fileStore.open(path) as? AppResult.Success)?.value ?: return null
+        return try {
+            source.use { input ->
+                val head = ByteArray(FileExtensions.SNIFF_BYTES)
+                val read = input.readAtMostTo(head, 0, head.size)
+                if (read <= 0) null else head.copyOf(read)
+            }
+        } catch (e: IOException) {
+            logger.warn(TAG, "Could not read the start of a stored file: ${e::class.simpleName}")
+            null
         }
     }
 

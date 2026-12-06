@@ -29,9 +29,15 @@ object SaveNames {
         return SaveTarget(finalName, expected.mimeType)
     }
 
-    /** A FILE keeps its (sanitized) name and its normalized MIME type, "file" when it has no name. */
+    /**
+     * A FILE keeps its (sanitized) name and its normalized MIME type, "file" when it has no name. A name without an
+     * extension gets the one of a well-known MIME type ("report" + application/pdf -> "report.pdf").
+     */
     fun forFile(fileName: String?, mimeType: String?): SaveTarget =
-        SaveTarget(FileNameSanitizer.sanitize(fileName?.takeIf { it.isNotBlank() } ?: FileNameSanitizer.FALLBACK_NAME), MimeTypes.normalize(mimeType))
+        SaveTarget(
+            FileNameSanitizer.sanitize(fileName?.takeIf { it.isNotBlank() } ?: FileNameSanitizer.FALLBACK_NAME, mimeType),
+            MimeTypes.normalize(mimeType),
+        )
 
     /** [name], or `name (1).ext`, `name (2).ext`... the first one for which [exists] is false. */
     fun uniqueName(name: String, exists: (String) -> Boolean): String {

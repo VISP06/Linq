@@ -6,20 +6,20 @@ import java.awt.Frame
 import java.io.File
 
 /**
- * The native Windows save dialog (it asks before overwriting), parented to [owner] so it opens in front of the Linq
- * window. Opens in [defaultDir] (Downloads) with the suggested name filled in. Must be called off the AWT event
- * thread; it blocks until the user closes it.
+ * The AWT save dialog (the older Windows dialog without a type list), parented to [owner] so it opens in front of the
+ * Linq window. Opens in [defaultDir] (Downloads) with the suggested name filled in. The fallback of
+ * [com.vishruth.linq.platform.windows.WindowsSaveDialog]. Must be called off the AWT event thread; it blocks.
  */
 class AwtSaveDialog(
     private val owner: () -> Frame?,
     private val defaultDir: () -> File = ::downloadsDir,
 ) : SaveLocationPicker {
-    override fun pick(suggestedName: String): File? {
+    override fun pick(request: SaveRequest): File? {
         val dialog = FileDialog(owner(), Strings.SAVE_DIALOG_TITLE, FileDialog.SAVE)
         try {
             val dir = defaultDir()
             if (dir.isDirectory) dialog.directory = dir.absolutePath
-            dialog.file = suggestedName
+            dialog.file = request.suggestedName
             dialog.isVisible = true
             val name = dialog.file ?: return null
             val directory = dialog.directory ?: return null

@@ -82,6 +82,13 @@ object Strings {
     const val FILE_FAILED = "The file could not be transferred"
     const val CLOSE = "Close"
     const val SAVE_DIALOG_TITLE = "Save a copy"
+    const val FILE_TYPE_PNG = "PNG image"
+    const val FILE_TYPE_JPEG = "JPEG image"
+    const val FILE_TYPE_WEBP = "WebP image"
+    const val FILE_TYPE_GIF = "GIF image"
+    const val FILE_TYPE_BMP = "BMP image"
+    const val FILE_TYPE_PDF = "PDF document"
+    const val FILE_TYPE_ALL = "All files"
     const val IMAGE_FALLBACK_NAME = "Image"
     const val FILE_FALLBACK_NAME = "File"
     const val SAVE_PERMISSION_DENIED = "Storage permission is needed to save"
@@ -242,6 +249,11 @@ object Strings {
     fun fileEmpty(fileName: String) = "Empty file skipped: $fileName"
 
     fun fileUnreadable(fileName: String) = "Could not read $fileName"
+
+    /** A save dialog type entry, for example "PNG image (*.png)". */
+    fun fileTypeFilter(label: String, spec: String) = "$label ($spec)"
+
+    fun fileTypeGeneric(extension: String) = "$extension file"
 
     fun pastedImageName(time: String) = "Pasted image $time.png"
 
