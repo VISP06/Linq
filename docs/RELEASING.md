@@ -90,9 +90,12 @@ the missing keys (never the values).
 
 1. `main` is green in CI (`.github/workflows/ci.yml`).
 2. Run the manual checks you need from `docs/QA.md`, at least the "M12" section (installer, release APK smoke test).
-3. Pick the new version `X.Y.Z` (Y and Z from 0 to 99). Set `linq.version=X.Y.Z` in `gradle.properties` **and**
-   `APP_VERSION` in `shared/src/commonMain/kotlin/com/vishruth/linq/core/Constants.kt` (`AppVersionTest` fails if they
-   differ). The Android versionCode becomes `X*10000 + Y*100 + Z` and must grow with every release.
+3. Pick the new version `X.Y.Z` (Y and Z from 0 to 99) and set `linq.version=X.Y.Z` in `gradle.properties`. That is the
+   only edit: the code constant (`BuildInfo.VERSION`) is generated from it at build time, and the Android versionName, the
+   installers and the server's `/health` read the same value. The Android versionCode becomes `X*10000 + Y*100 + Z`
+   and must grow with every release.
+
+   **Bump `linq.version` only; run `:shared:allTests` before tagging.**
 4. Run `.\gradlew.bat :shared:allTests` locally.
 5. Commit and push: `git commit -am "Release X.Y.Z"`, `git push origin main`.
 6. Tag and push the tag: `git tag vX.Y.Z`, `git push origin vX.Y.Z`.

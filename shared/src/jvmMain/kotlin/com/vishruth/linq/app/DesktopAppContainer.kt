@@ -1,21 +1,21 @@
 package com.vishruth.linq.app
 
 import com.vishruth.linq.core.AppResult
+import com.vishruth.linq.core.BuildInfo
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
-import com.vishruth.linq.core.Constants
-import com.vishruth.linq.core.Logger
 import com.vishruth.linq.core.DebugClock
 import com.vishruth.linq.core.DefaultAppDispatchers
+import com.vishruth.linq.core.Logger
 import com.vishruth.linq.core.SystemClock
 import com.vishruth.linq.data.DesktopData
 import com.vishruth.linq.data.RoomItemRepository
 import com.vishruth.linq.data.RoomPairedDeviceRepository
 import com.vishruth.linq.data.SettingsStore
 import com.vishruth.linq.net.client.LinqApiClient
+import com.vishruth.linq.net.client.linqHttpClient
 import com.vishruth.linq.net.client.ServerAddress
 import com.vishruth.linq.net.client.TransferTracker
-import com.vishruth.linq.net.client.linqHttpClient
 import com.vishruth.linq.net.server.ConnectedPhones
 import com.vishruth.linq.net.server.DesktopPairingController
 import com.vishruth.linq.net.server.PairingManager
@@ -24,23 +24,9 @@ import com.vishruth.linq.net.server.SeqBackfillService
 import com.vishruth.linq.net.server.ServerConnectionStatus
 import com.vishruth.linq.net.server.ServerController
 import com.vishruth.linq.net.server.ServerDependencies
-import com.vishruth.linq.platform.AwtPasteSource
-import com.vishruth.linq.platform.DesktopFileImporter
-import com.vishruth.linq.platform.DesktopFileOpener
-import com.vishruth.linq.platform.DesktopFileSaver
-import com.vishruth.linq.platform.DesktopUriOpener
-import com.vishruth.linq.platform.ResumeHandler
-import com.vishruth.linq.platform.SystemResumeDetector
-import com.vishruth.linq.platform.UnfinishedImportCleanup
 import com.vishruth.linq.platform.autostart.PowerShellShortcutWriter
 import com.vishruth.linq.platform.autostart.StartupShortcutAutostart
-import com.vishruth.linq.platform.windows.WindowsOpenFilesDialog
-import com.vishruth.linq.platform.windows.WindowsSaveDialog
-import com.vishruth.linq.platform.windows.isWindows
-import com.vishruth.linq.update.GitHubReleaseUpdateChecker
-import com.vishruth.linq.update.UpdateController
-import com.vishruth.linq.update.UpdatePlatform
-import com.vishruth.linq.update.updateHttpClient
+import com.vishruth.linq.platform.AwtPasteSource
 import com.vishruth.linq.platform.clipboard.AwtClipboard
 import com.vishruth.linq.platform.clipboard.ClipboardWatcher
 import com.vishruth.linq.platform.clipboard.DesktopImageClipboard
@@ -49,15 +35,29 @@ import com.vishruth.linq.platform.clipboard.OwnWriteRegistry
 import com.vishruth.linq.platform.clipboard.RegistryClipboardManager
 import com.vishruth.linq.platform.clipboard.WindowsPrivateClipboardDetector
 import com.vishruth.linq.platform.defaultDeviceName
+import com.vishruth.linq.platform.DesktopFileImporter
+import com.vishruth.linq.platform.DesktopFileOpener
+import com.vishruth.linq.platform.DesktopFileSaver
+import com.vishruth.linq.platform.DesktopUriOpener
 import com.vishruth.linq.platform.discovery.AddressMonitor
 import com.vishruth.linq.platform.discovery.JmdnsRegistrar
 import com.vishruth.linq.platform.discovery.MdnsAdvertiser
+import com.vishruth.linq.platform.ResumeHandler
+import com.vishruth.linq.platform.SystemResumeDetector
+import com.vishruth.linq.platform.UnfinishedImportCleanup
+import com.vishruth.linq.platform.windows.isWindows
+import com.vishruth.linq.platform.windows.WindowsOpenFilesDialog
+import com.vishruth.linq.platform.windows.WindowsSaveDialog
+import com.vishruth.linq.update.GitHubReleaseUpdateChecker
+import com.vishruth.linq.update.UpdateController
+import com.vishruth.linq.update.updateHttpClient
+import com.vishruth.linq.update.UpdatePlatform
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
 
 object DesktopAppContainer {
     /**
@@ -173,13 +173,13 @@ object DesktopAppContainer {
         val updatePlatform = if (isWindows) UpdatePlatform.WINDOWS else UpdatePlatform.OTHER
         // The optional update check uses its own client: never the server, the laptop's clients or any token.
         val updates = UpdateController(
-            checker = GitHubReleaseUpdateChecker(updateHttpClient(), Constants.APP_VERSION, updatePlatform, logger),
+            checker = GitHubReleaseUpdateChecker(updateHttpClient(), BuildInfo.VERSION, updatePlatform, logger),
             settings = settings,
             clock = clock,
             scope = scope,
             uriOpener = uriOpener,
             platform = updatePlatform,
-            currentVersion = Constants.APP_VERSION,
+            currentVersion = BuildInfo.VERSION,
         )
         val container = AppContainer(
             database = database,

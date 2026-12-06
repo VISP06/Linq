@@ -10,6 +10,29 @@ plugins {
     alias(libs.plugins.androidxRoom)
 }
 
+// BuildInfo.VERSION is generated from linq.version in gradle.properties, the only place the version is written.
+val generateBuildInfo by tasks.registering {
+    val version = providers.gradleProperty("linq.version")
+    val outputDir = layout.buildDirectory.dir("generated/linq/commonMain/kotlin")
+    inputs.property("version", version)
+    outputs.dir(outputDir)
+    doLast {
+        val file = outputDir.get().asFile.resolve("com/vishruth/linq/core/BuildInfo.kt")
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            |package com.vishruth.linq.core
+            |
+            |/** Generated from `linq.version` in gradle.properties by `generateBuildInfo`. Do not edit. */
+            |object BuildInfo {
+            |    const val VERSION = "${version.get()}"
+            |}
+            |
+            """.trimMargin(),
+        )
+    }
+}
+
 kotlin {
     compilerOptions {
         // Room's generated actual for LinqDatabaseConstructor triggers the Beta warning for expect/actual classes.
@@ -36,6 +59,9 @@ kotlin {
        }
     }
     sourceSets {
+        commonMain {
+            kotlin.srcDir(files(layout.buildDirectory.dir("generated/linq/commonMain/kotlin")).builtBy(generateBuildInfo))
+        }
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)

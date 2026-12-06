@@ -4,12 +4,12 @@ import androidx.compose.ui.window.application
 import com.vishruth.linq.app.DesktopAppContainer
 import com.vishruth.linq.app.InstanceRole
 import com.vishruth.linq.app.SingleInstanceGuard
+import com.vishruth.linq.core.BuildInfo
 import com.vishruth.linq.core.CompositeLogger
 import com.vishruth.linq.core.ConsoleLogger
-import com.vishruth.linq.core.Constants
-import com.vishruth.linq.core.RotatingFileLogger
 import com.vishruth.linq.core.error
 import com.vishruth.linq.core.info
+import com.vishruth.linq.core.RotatingFileLogger
 import com.vishruth.linq.core.warn
 import com.vishruth.linq.data.DesktopData
 import kotlin.system.exitProcess
@@ -46,7 +46,7 @@ fun main(args: Array<String>) {
     }
 
     val debugTools = System.getProperty(DEBUG_PROPERTY) == "true"
-    logger.info(TAG, "Starting Linq ${Constants.APP_VERSION}${if (debugTools) " with debug tools" else ""}")
+    logger.info(TAG, "Starting Linq ${BuildInfo.VERSION}${if (debugTools) " with debug tools" else ""}")
     val graph = DesktopAppContainer.create(debugTools = debugTools, logger = logger)
     val container = graph.container
     val capture = requireNotNull(container.clipboardCapture) { "the desktop container has a clipboard watcher" }

@@ -1,6 +1,6 @@
 package com.vishruth.linq.net.server
 
-import com.vishruth.linq.core.Constants
+import com.vishruth.linq.core.BuildInfo
 import com.vishruth.linq.core.warn
 import com.vishruth.linq.net.ApiJson
 import com.vishruth.linq.net.ApiPaths
@@ -15,8 +15,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
-import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.authenticate
+import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.bearer
 import io.ktor.server.auth.principal
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
@@ -26,12 +26,12 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
-import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
-import io.ktor.server.websocket.WebSockets
+import io.ktor.server.routing.RoutingContext
 import io.ktor.server.websocket.pingPeriod
 import io.ktor.server.websocket.timeout
+import io.ktor.server.websocket.WebSockets
 import kotlin.time.Duration.Companion.seconds
 
 private const val AUTH_PROVIDER = "linq-bearer"
@@ -64,7 +64,7 @@ fun Application.linqModule(deps: ServerDependencies) {
 
     routing {
         get(ApiPaths.HEALTH) {
-            call.respond(HealthResponse(version = Constants.APP_VERSION, deviceName = deps.deviceName(), serverId = deps.serverId()))
+            call.respond(HealthResponse(version = BuildInfo.VERSION, deviceName = deps.deviceName(), serverId = deps.serverId()))
         }
         post(ApiPaths.PAIR) { handlePair(deps) }
         verifyRoute(deps)

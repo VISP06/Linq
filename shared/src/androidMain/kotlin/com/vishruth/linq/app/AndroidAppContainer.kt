@@ -2,9 +2,9 @@ package com.vishruth.linq.app
 
 import android.content.Context
 import android.provider.Settings
+import com.vishruth.linq.core.BuildInfo
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
-import com.vishruth.linq.core.Constants
 import com.vishruth.linq.core.DebugClock
 import com.vishruth.linq.core.DefaultAppDispatchers
 import com.vishruth.linq.core.SystemClock
@@ -88,13 +88,13 @@ object AndroidAppContainer {
         val uriOpener = AndroidUriOpener(appContext)
         // The optional update check uses its own client: never the laptop's client or the pairing token.
         val updates = UpdateController(
-            checker = GitHubReleaseUpdateChecker(updateHttpClient(), Constants.APP_VERSION, UpdatePlatform.ANDROID, ConsoleLogger),
+            checker = GitHubReleaseUpdateChecker(updateHttpClient(), BuildInfo.VERSION, UpdatePlatform.ANDROID, ConsoleLogger),
             settings = settings,
             clock = clock,
             scope = scope,
             uriOpener = uriOpener,
             platform = UpdatePlatform.ANDROID,
-            currentVersion = Constants.APP_VERSION,
+            currentVersion = BuildInfo.VERSION,
         )
         val container = AppContainer(
             database = database,
