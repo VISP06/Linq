@@ -8,9 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.em
@@ -24,8 +21,8 @@ val LocalReduceTransparency = staticCompositionLocalOf { false }
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
 /**
- * Material 3 theme with Linq's glassmorphism palette: one white-on-gradient scheme that ignores the system dark
- * setting, a typography whose every style carries a subtle text shadow, and the two Appearance flags.
+ * Material 3 theme with Linq's glassmorphism palette: one white-on-black scheme that ignores the system dark
+ * setting, a typography with semibold headings, and the two Appearance flags.
  */
 @Composable
 fun LinqTheme(
@@ -48,13 +45,10 @@ fun LinqTheme(
 
 private const val SELECTION_ALPHA = 0.6f
 
-/** The subtle shadow under all text that keeps it legible on the brighter parts of the gradient. */
-val TextShadow = Shadow(color = Color(0x40000000), offset = Offset(0f, 1f), blurRadius = 2f)
-
 private val base = Typography()
 
 private fun TextStyle.glass(weight: FontWeight? = null, letterSpacing: TextUnit = this.letterSpacing) =
-    copy(fontWeight = weight ?: fontWeight, letterSpacing = letterSpacing, shadow = TextShadow)
+    copy(fontWeight = weight ?: fontWeight, letterSpacing = letterSpacing)
 
 private val LinqTypography = Typography(
     displayLarge = base.displayLarge.glass(FontWeight.SemiBold),

@@ -82,7 +82,7 @@ fun PairingScreen(state: PairingUiState, onEvent: (PairingUiEvent) -> Unit, modi
                     verticalArrangement = Arrangement.spacedBy(Spacing.md),
                 ) {
                     if (state.showRevokedNotice) RevokedNotice { onEvent(PairingUiEvent.DismissRevokedNotice) }
-                    GlassCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), fill = LocalLinqColors.current.groupFill, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         Text(Strings.PAIRING_TITLE, style = MaterialTheme.typography.headlineSmall)
                         Text(
                             text = Strings.PAIRING_EXPLANATION,
@@ -214,7 +214,7 @@ private fun Actions(state: PairingUiState, onEvent: (PairingUiEvent) -> Unit) {
 
 @Composable
 private fun RevokedNotice(onDismiss: () -> Unit) {
-    GlassSurface(modifier = Modifier.fillMaxWidth(), shape = GlassShapes.bar) {
+    GlassSurface(modifier = Modifier.fillMaxWidth(), shape = GlassShapes.bar, fill = LocalLinqColors.current.barFill) {
         Row(
             modifier = Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,

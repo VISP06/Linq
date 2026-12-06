@@ -37,6 +37,7 @@ internal fun ConnectionBanner(error: ConnectionError, onFindLaptop: (() -> Unit)
             .padding(horizontal = Spacing.lg)
             .semantics { liveRegion = LiveRegionMode.Polite },
         shape = GlassShapes.bar,
+        fill = colors.barFill,
     ) {
         // The message gets the full width and the button sits below it, so the banner reads well on narrow phones.
         Column(modifier = Modifier.padding(start = Spacing.md, end = Spacing.xs, top = Spacing.md, bottom = Spacing.xs)) {

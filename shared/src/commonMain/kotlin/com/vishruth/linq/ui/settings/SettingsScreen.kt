@@ -165,7 +165,7 @@ fun SettingsScreen(
 /** One inset glass card of the grouped Settings list. */
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    GlassCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md), content = content)
+    GlassCard(modifier = Modifier.fillMaxWidth(), fill = LocalLinqColors.current.groupFill, verticalArrangement = Arrangement.spacedBy(Spacing.md), content = content)
 }
 private fun SettingsMessage.text(): String = when (this) {
     is SettingsMessage.Paired -> Strings.pairedWith(deviceName)

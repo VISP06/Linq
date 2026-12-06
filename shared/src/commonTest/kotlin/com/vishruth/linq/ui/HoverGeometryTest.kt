@@ -1,5 +1,6 @@
 package com.vishruth.linq.ui
 
+import androidx.compose.ui.graphics.Color
 import com.vishruth.linq.ui.theme.GlassHoverKind
 import com.vishruth.linq.ui.theme.HoverGeometry
 import com.vishruth.linq.ui.theme.ParallaxSpring
@@ -41,10 +42,22 @@ class HoverGeometryTest {
     fun theGlowParametersMatchTheSpec() {
         assertEquals(160f, HoverGeometry.glowRadiusDp(GlassHoverKind.CARD))
         assertEquals(80f, HoverGeometry.glowRadiusDp(GlassHoverKind.CONTROL))
-        assertEquals(0.14f, HoverGeometry.SPOTLIGHT_ALPHA)
+        assertEquals(0.12f, HoverGeometry.SPOTLIGHT_ALPHA)
         assertEquals(0.55f, HoverGeometry.BORDER_GLOW_ALPHA)
         assertEquals(150, HoverGeometry.FADE_MILLIS)
         assertEquals(1.01f, HoverGeometry.CARD_LIFT_SCALE)
+    }
+
+    @Test
+    fun theHighlightIsNearlyWhiteWithAFifteenPercentMixOfTheNearestGlowHue() {
+        assertEquals(0, HoverGeometry.nearestGlow(0.1f, 0.1f))
+        assertEquals(1, HoverGeometry.nearestGlow(0.95f, 0.3f))
+        assertEquals(2, HoverGeometry.nearestGlow(0.0f, 0.8f))
+        assertEquals(3, HoverGeometry.nearestGlow(0.9f, 0.9f))
+        val blue = HoverGeometry.highlight(Color(0xFF0000FF), 0.12f)
+        assertEquals(0.12f, blue.alpha, 0.005f)
+        assertTrue(blue.red in 0.8f..0.9f, "red ${blue.red}")
+        assertTrue(blue.blue > 0.99f)
     }
 
     @Test

@@ -28,9 +28,11 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CoroutineScope
@@ -100,11 +102,22 @@ private class JvmGlassHover(
     private val x = mutableFloatStateOf(0f)
     private val y = mutableFloatStateOf(0f)
     private val glow = Animatable(0f)
-    private val lift = Animatable(0f)
+    private val liftAmount = Animatable(0f)
     private var inside = false
+    private var originX = 0f
+    private var originY = 0f
+    private var rootWidth = 0f
+    private var rootHeight = 0f
     private val radiusDp = HoverGeometry.glowRadiusDp(kind)
 
-    override val track: Modifier = Modifier.pointerInput(this) {
+    override val track: Modifier = Modifier.onGloballyPositioned { coordinates ->
+        val origin = coordinates.positionInRoot()
+        originX = origin.x
+        originY = origin.y
+        val root = coordinates.findRootCoordinates().size
+        rootWidth = root.width.toFloat()
+        rootHeight = root.height.toFloat()
+    }.pointerInput(this) {
         awaitPointerEventScope {
             while (true) {
                 // The initial pass sees events first and consumes nothing: clicks, scrolling and text selection are untouched.
@@ -127,19 +140,19 @@ private class JvmGlassHover(
         inside = value
         val target = if (value) 1f else 0f
         scope.launch { glow.animateTo(target, tween(HoverGeometry.FADE_MILLIS)) }
-        scope.launch { lift.animateTo(target, spring(stiffness = Spring.StiffnessLow)) }
+        scope.launch { liftAmount.animateTo(target, spring(stiffness = Spring.StiffnessLow)) }
     }
 
-    override fun liftAndShadow(shape: Shape, elevation: Dp, shadowColor: Color): Modifier = Modifier.graphicsLayer {
-        val l = lift.value
-        val scale = 1f + (HoverGeometry.CARD_LIFT_SCALE - 1f) * l
+    override val lift: Modifier = Modifier.graphicsLayer {
+        val scale = 1f + (HoverGeometry.CARD_LIFT_SCALE - 1f) * liftAmount.value
         scaleX = scale
         scaleY = scale
-        shadowElevation = (elevation.value + HoverGeometry.CARD_LIFT_ELEVATION_DP * l).dp.toPx()
-        this.shape = shape
-        clip = false
-        ambientShadowColor = shadowColor
-        spotShadowColor = shadowColor
+    }
+
+    /** The index of the backdrop glow nearest to the pointer, so the highlight takes on that glow's hue. */
+    private fun nearestGlow(pointerX: Float, pointerY: Float): Int {
+        if (rootWidth <= 0f || rootHeight <= 0f) return 0
+        return HoverGeometry.nearestGlow((originX + pointerX) / rootWidth, (originY + pointerY) / rootHeight)
     }
 
     override fun borderGlow(shape: Shape): Modifier {
@@ -149,11 +162,7 @@ private class JvmGlassHover(
             val outer = outline.toPath()
             val inner = outline.toInnerPath(BORDER_WIDTH_DP.dp.toPx())
             val radius = radiusDp.dp.toPx()
-            val brush = Brush.radialGradient(
-                listOf(Color.White.copy(alpha = HoverGeometry.BORDER_GLOW_ALPHA), Color.Transparent),
-                center = Offset.Zero,
-                radius = radius,
-            )
+            val brushes = tintedBrushes(HoverGeometry.BORDER_GLOW_ALPHA, radius)
             onDrawWithContent {
                 drawContent()
                 val alpha = glow.value
@@ -162,7 +171,7 @@ private class JvmGlassHover(
                     val cy = HoverGeometry.clampToBounds(y.floatValue, size.height)
                     clipPath(outer) {
                         clipPath(inner, ClipOp.Difference) {
-                            translate(cx, cy) { drawCircle(brush, radius, Offset.Zero, alpha) }
+                            translate(cx, cy) { drawCircle(brushes[nearestGlow(cx, cy)], radius, Offset.Zero, alpha) }
                         }
                     }
                 }
@@ -175,21 +184,22 @@ private class JvmGlassHover(
         return Modifier.drawWithCache {
             val outer = outlineOf(shape).toPath()
             val radius = radiusDp.dp.toPx()
-            val brush = Brush.radialGradient(
-                listOf(Color.White.copy(alpha = HoverGeometry.SPOTLIGHT_ALPHA), Color.Transparent),
-                center = Offset.Zero,
-                radius = radius,
-            )
+            val brushes = tintedBrushes(HoverGeometry.SPOTLIGHT_ALPHA, radius)
             onDrawWithContent {
                 val alpha = glow.value
                 if (alpha > 0f && outer != null) {
                     val cx = HoverGeometry.clampToBounds(x.floatValue, size.width)
                     val cy = HoverGeometry.clampToBounds(y.floatValue, size.height)
-                    clipPath(outer) { translate(cx, cy) { drawCircle(brush, radius, Offset.Zero, alpha) } }
+                    clipPath(outer) { translate(cx, cy) { drawCircle(brushes[nearestGlow(cx, cy)], radius, Offset.Zero, alpha) } }
                 }
                 drawContent()
             }
         }
+    }
+
+    /** One brush per backdrop glow: white with a touch of that glow's hue, fading to transparent. Built once per size. */
+    private fun tintedBrushes(alpha: Float, radius: Float): List<Brush> = BackdropGlows.all.map { glow ->
+        Brush.radialGradient(listOf(HoverGeometry.highlight(glow.color, alpha), Color.Transparent), center = Offset.Zero, radius = radius)
     }
 
     private companion object {
@@ -200,7 +210,7 @@ private class JvmGlassHover(
 /**
  * One pointer listener for the whole window. It stores the target in plain fields and wakes [run], which moves a
  * critically damped spring toward it once per frame and only until it settles (so nothing runs while the mouse rests
- * or has left the window). The blobs read the result in their draw lambda, so nothing recomposes.
+ * or has left the window). The glows read the result in their draw lambda, so nothing recomposes.
  */
 private class JvmBackdropParallax : BackdropParallax {
     private val currentX = mutableFloatStateOf(0f)

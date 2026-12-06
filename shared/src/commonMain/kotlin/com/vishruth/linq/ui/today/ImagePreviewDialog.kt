@@ -29,7 +29,7 @@ import com.vishruth.linq.ui.theme.GlassSurface
 import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
 /**
- * Full-window preview of a stored image (down-sampled to at most 2048 px) on a blurred glass panel over a light scrim.
+ * Full-window preview of a stored image (down-sampled to at most 2048 px) on a blurred glass panel over a dark scrim.
  * Back, Escape, a tap or the close pill dismisses it; the image eases in once decoded.
  */
 @Composable
@@ -37,7 +37,7 @@ fun ImagePreviewDialog(path: String, loader: ThumbnailLoader, onDismiss: () -> U
     val colors = LocalLinqColors.current
     val bitmap by produceState<ImageBitmap?>(initialValue = null, path) { value = loader.loadPreview(path) }
     GlassDialogWindow(onDismiss) {
-        GlassSurface(modifier = Modifier.fillMaxSize().padding(Spacing.sm), shape = GlassShapes.card, blur = GlassBlur.LARGE) {
+        GlassSurface(modifier = Modifier.fillMaxSize().padding(Spacing.sm), shape = GlassShapes.card, fill = colors.dialogFill, blur = GlassBlur.LARGE) {
             val image = bitmap
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (image == null) CircularProgressIndicator(color = colors.text)

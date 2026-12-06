@@ -70,6 +70,7 @@ fun QuickInputBar(
         GlassSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = GlassShapes.bar,
+            fill = colors.barFill,
             blur = GlassBlur.LARGE,
         ) {
             Row(

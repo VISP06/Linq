@@ -52,6 +52,7 @@ fun TodayTopBar(
     GlassSurface(
         modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.md),
         shape = GlassShapes.bar,
+        fill = LocalLinqColors.current.barFill,
         blur = GlassBlur.LARGE,
     ) {
         Row(
@@ -77,7 +78,7 @@ fun TodayTopBar(
 }
 
 /**
- * "Update v1.2.0" in a glass status pill under the top bar, shown only after a check found a newer release.
+ * "Update v1.2.0" in a violet-tinted glass status pill under the top bar, shown only after a check found a newer release.
  * A tap opens the release; the small cross hides it for this version.
  */
 @Composable
@@ -86,11 +87,11 @@ fun UpdatePill(version: String, onOpen: () -> Unit, onDismiss: () -> Unit, modif
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         GlassPill(
             modifier = Modifier.semantics { contentDescription = Strings.updatePillDescription(version) },
-            content = colors.warning,
+            container = colors.updateFill,
             onClick = onOpen,
             onClickLabel = Strings.GET_LATEST_RELEASE,
         ) {
-            Text(Strings.updatePill(version), style = MaterialTheme.typography.labelLarge, color = colors.warning)
+            Text(Strings.updatePill(version), style = MaterialTheme.typography.labelLarge, color = colors.text)
         }
         GlassIconButton(LinqIcons.Close, Strings.DISMISS_UPDATE, onDismiss, tint = colors.textSecondary)
     }

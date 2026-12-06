@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -28,6 +29,7 @@ import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.ui.App
 import com.vishruth.linq.ui.FileDropArea
 import com.vishruth.linq.ui.Strings
+import com.vishruth.linq.ui.theme.BackdropBase
 import java.awt.Dimension
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
@@ -101,6 +103,7 @@ fun ApplicationScope.LinqDesktop(
     ) {
         LaunchedEffect(window) {
             window.minimumSize = Dimension(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
+            window.background = java.awt.Color(BackdropBase.toArgb())
             graph.window.frame = window
         }
         LaunchedEffect(focusRequests) {

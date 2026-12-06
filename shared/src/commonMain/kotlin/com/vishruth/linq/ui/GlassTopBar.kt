@@ -16,6 +16,7 @@ import com.vishruth.linq.ui.theme.GlassBlur
 import com.vishruth.linq.ui.theme.GlassIconButton
 import com.vishruth.linq.ui.theme.GlassShapes
 import com.vishruth.linq.ui.theme.GlassSurface
+import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
 
 /** A floating frosted bar with a title and, when [onBack] is set, a back button (History, Settings, Pairing). */
@@ -24,6 +25,7 @@ fun GlassTopBar(title: String, modifier: Modifier = Modifier, onBack: (() -> Uni
     GlassSurface(
         modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.md),
         shape = GlassShapes.bar,
+        fill = LocalLinqColors.current.barFill,
         blur = GlassBlur.LARGE,
     ) {
         Row(

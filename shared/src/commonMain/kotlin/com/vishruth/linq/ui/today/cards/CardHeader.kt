@@ -72,7 +72,7 @@ fun CardHeader(
     }
 }
 
-/** The "Phone" / "Laptop" badge: a glass pill (white 22% fill, 1 dp white 30% border, white text). */
+/** The "Phone" / "Laptop" badge: a glass pill with a faint accent tint (blue for the laptop, teal for the phone) and white text. */
 @Composable
 fun SourceBadge(source: DeviceSource, modifier: Modifier = Modifier) {
     val colors = LocalLinqColors.current
@@ -80,8 +80,8 @@ fun SourceBadge(source: DeviceSource, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .clip(CircleShape)
-            .background(colors.badgeFill)
-            .border(1.dp, colors.badgeBorder, CircleShape)
+            .background(if (isPhone) colors.phoneBadgeFill else colors.laptopBadgeFill)
+            .border(1.dp, if (isPhone) colors.phoneBadgeBorder else colors.laptopBadgeBorder, CircleShape)
             .padding(horizontal = Spacing.md, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -92,7 +92,6 @@ fun SourceBadge(source: DeviceSource, modifier: Modifier = Modifier) {
             modifier = Modifier.size(Spacing.badgeIcon),
         )
         Spacer(Modifier.width(Spacing.xs))
-        // 14 sp SemiBold counts as large text (3:1) for WCAG, which the white-22% fill needs.
         Text(
             text = if (isPhone) Strings.PHONE else Strings.LAPTOP,
             style = MaterialTheme.typography.labelLarge,

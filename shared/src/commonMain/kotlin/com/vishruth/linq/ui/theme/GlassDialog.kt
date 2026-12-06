@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
 /**
- * A dialog window whose scrim is light (white 8%, never dark). A tap on the scrim dismisses it; [content] is laid out
+ * A dialog window with a dark scrim (black 45%). A tap on the scrim dismisses it; [content] is laid out
  * over the whole window, inside the safe area.
  */
 @Composable
@@ -49,6 +49,7 @@ fun GlassDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Un
                 .widthIn(max = DIALOG_MAX_WIDTH.dp)
                 .pointerInput(Unit) { detectTapGestures { } },
             shape = GlassShapes.dialog,
+            fill = LocalLinqColors.current.dialogFill,
             blur = GlassBlur.LARGE,
         ) {
             Column(modifier = Modifier.padding(Spacing.xl), content = content)

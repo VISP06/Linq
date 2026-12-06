@@ -70,7 +70,7 @@ internal fun FeedOverlays(
 fun LinqSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
     val colors = LocalLinqColors.current
     SnackbarHost(hostState, modifier) { data ->
-        GlassSurface(modifier = Modifier.padding(Spacing.md), shape = GlassShapes.bar, blur = GlassBlur.LARGE) {
+        GlassSurface(modifier = Modifier.padding(Spacing.md), shape = GlassShapes.bar, fill = colors.dialogFill, blur = GlassBlur.LARGE) {
             Snackbar(
                 snackbarData = data,
                 shape = GlassShapes.bar,

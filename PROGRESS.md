@@ -372,6 +372,18 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
 - Fix: `:shared:generateBuildInfo` (in `shared/build.gradle.kts`) writes `BuildInfo.VERSION` from `linq.version` into `shared/build/generated/linq/commonMain/kotlin` (a commonMain source dir built by that task, so it works for the Android and JVM targets, the server and the desktop packaging). `Constants.APP_VERSION` is deleted; the code uses `BuildInfo.VERSION`. The task has `linq.version` as an input, so a bump regenerates it. Android versionName/versionCode, the exe/msi `packageVersion` and the release workflow's tag check already read `linq.version` directly and are unchanged.
 - `AppVersionTest` now checks that `BuildInfo.VERSION` equals the value parsed from gradle.properties (and the `linq.version` test property), that it is X.Y.Z, and that the Android versionName, the desktop `packageVersion` and the server's `/health` use the same source.
 - To release: bump `linq.version` only and run `:shared:allTests` before tagging (`docs/RELEASING.md`).
+### Glass theme: black backdrop (visual tuning, one commit "Glass theme: black backdrop")
+- Backdrop: `BackdropBase` (0xFF07070B) plus four radial glows (blue 0.22, violet 0.26, pink 0.18, teal 0.16 at 420 to 520 dp, in four different corners and edges) in `BackdropGlows.kt`. `BackdropIntensity` (1.0) scales all glow alphas. The gradient, `BackdropColors` and `BackdropTuning.kt` are gone. One draw layer, brushes cached per size, the Desktop cursor parallax stays on the glows. There is no phone scroll parallax in the code, so nothing was added.
+- Window backgrounds: Android window drawable and the Desktop AWT window background are `BackdropBase` (no light flash before the first frame). Android bars stay transparent with light icons.
+- Tokens: card 7%, bars 10%, Settings/Pairing group cards 9%, dialogs, preview and snackbars 12%, pills and buttons 9% (hover/press 16%), selected 20% with a white 50% border. Border is a 1 dp vertical gradient white 22% to 6% (plain white 12% panel border with Reduce transparency). Panel is solid 0xFF14141C.
+- Shadows removed. Bars, dialogs, the preview and snackbars (every surface with a blur) get a white 4% shadow as the outer glow. Cards and the hover lift (scale 1.01) have no shadow.
+- Dialogs, preview and the drop overlay use the dark scrim (black 45%), replacing the earlier "never dark" rule.
+- Haze: the supported path now adds a dark tint (0x07070B at 20%) so blurred content stays visible; the below-Android-12 fallback is the panel color at 70%.
+- Text: white 94% / 70% / 55%. The text shadow is removed from the typography and the mono styles. Error is 0xFFFDA4AF.
+- Badges: laptop blue tint, phone teal tint, update pill violet tint (18% fill), white text. Pills now brighten on hover/press.
+- Cursor effects: spotlight alpha 0.14 to 0.12. Spotlight and border glow take 15% of the hue of the glow nearest to the pointer (window position from `onGloballyPositioned`; four prebuilt brushes, nothing allocated per frame).
+- Contrast test: backgrounds are the base, each glow at its center, and each pair of glows overlapping, under card, bar, group, dialog and pill fills. Hovered and selected fills (16%/20%) are checked for primary text only, since secondary text does not sit on them. Muted (55%) is only used for icons and disabled content and is held to 3:1, not 4.5:1.
+- Worst-case contrast (before, bright gradient -> after, black backdrop): text 5.40 -> 7.79, secondary 5.06 -> 5.16, muted 4.11 -> 3.84, success 3.85 -> 6.08, warning 4.34 -> 6.86, error 3.20 -> 4.52, text on hovered/selected 6.15. Success, warning and error now pass 4.5:1, so the large-text exception from the Glassmorphism restyle is no longer needed.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -581,7 +593,15 @@ Check on the desktop (also at the minimum window size) and on the phone (also wi
 5. The input field text is mono, the placeholder and the buttons stay in the normal font.
 6. The font looks the same on both platforms (Geist Mono, not a system monospace).
 7. Optional: build the installer (`.\gradlew.bat :desktopApp:packageReleaseExe`), install it and check the font is used.
-## Known issues
+### Glass theme: black backdrop
+1. Every screen (Today, History, Settings, Pairing, dialogs, image preview, drop overlay) on the phone emulator and on the desktop: near-black background with soft blue, violet, pink and teal glows, no bright gradient.
+2. Readability of timestamps and other small text (12 sp), help lines and the muted icons on both. Check the success/warning/error colors on cards and the connection chip.
+3. The edge light: borders on cards, bars and pills are brighter at the top than at the bottom. Cards look glassy, not grey.
+4. Dialogs (Clear all, Unpair) and the image preview: dark scrim behind, 12% glass panel with blurred content. Phone below Android 12 (emulator API 30 or lower): bars use the plain dark tint and still read well.
+5. Desktop cursor effects: spotlight and border glow follow the pointer with a faint tint of the nearest glow; cards lift; the glows drift with the mouse; Reduce motion / Reduce transparency switch them off.
+6. Badges (Laptop blue, Phone teal), the update pill (violet), the selected filter pill (brighter fill and border).
+7. If the glows are too weak or strong, change `BackdropIntensity` in `ui/theme/Color.kt`; for an OLED look set `BackdropBase` to `Color(0xFF000000)`. Run `ContrastTest` after.
+8. Revert: `git revert` the commit "Glass theme: black backdrop".## Known issues
 - M0 (resolved in M12): `targetFormats` is now Exe and Msi only.
 - M1: Android createThumbnail and AndroidData are not covered by automated tests (no instrumented tests yet). First real use is in M2/M8.
 - M1 (resolved in M11): Stale files in <root>/.tmp after a crash are now removed by the cleanup run once they are older than 1 day.
@@ -668,3 +688,4 @@ Check on the desktop (also at the minimum window size) and on the phone (also wi
 - Glassmorphism restyle: Haze blur and the Android < 12 fallback are not tested on a device. The light window background before the first frame on Android was not changed. The three status colors are below 4.5:1 in the worst case and rely on the large-text rule (see Decisions).
 - Glass theme tuning: the cursor effects were verified only headlessly (simulated pointer in ImageComposeScene); feel (lift spring, parallax drift speed) needs your eyes on a real desktop.
 - Typography: the layout was checked with headless renders only (Desktop render, Android sizes simulated with Density and font scale); real devices and the installer were not run. The first Desktop frame may briefly show the default font before Geist Mono loads.
+- Glass theme black backdrop: only headless renders were looked at (ScreenRenderTest PNGs). The Haze tint, the Android < 12 fallback, the white 4% outer glow and the pointer-based glow hue were not checked on a device or a real desktop window. The hue uses the element's window position, which may lag behind a fast scroll.

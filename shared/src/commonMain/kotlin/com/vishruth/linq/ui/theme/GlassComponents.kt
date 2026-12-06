@@ -41,8 +41,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawOutline
@@ -50,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -77,13 +80,14 @@ enum class GlassBlur(val radius: Dp) {
     LARGE(20.dp),
 }
 
-/** The soft card shadow (0 8dp 32dp, black 12%) approximated by a 16 dp elevation with a translucent black. */
-private val SHADOW_ELEVATION = 16.dp
+/** Bars and dialogs get a very faint white outer glow (a white 4% shadow); nothing else casts a shadow on the dark backdrop. */
+private val GLOW_ELEVATION = 12.dp
+private const val TINT_ALPHA = 0.2f
 private const val PRESSED_SCALE = 0.97f
 private const val HOVER_SCALE = 1.05f
 private const val HOVER_MILLIS = 150
 private const val DISABLED_ALPHA = 0.4f
-private const val FALLBACK_TINT_ALPHA = 0.6f
+private const val FALLBACK_TINT_ALPHA = 0.7f
 private val FOCUS_RING_WIDTH = 2.dp
 private val FOCUS_RING_OFFSET = 3.dp
 
@@ -136,10 +140,18 @@ fun Modifier.focusRing(interactionSource: InteractionSource, shape: Shape): Modi
     }
 }
 
+/** The edge light of a glass border: white 22% at the top edge fading to white 6% at the bottom edge. */
+private val EdgeLight = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.06f)))
+
+/** The 1 dp border brush of a glass surface: the [EdgeLight] gradient, or the plain panel border with Reduce transparency. */
+@Composable
+private fun glassBorderBrush(): Brush =
+    if (LocalReduceTransparency.current) SolidColor(LocalLinqColors.current.panelBorder) else EdgeLight
+
 private fun blurStyle(radius: Dp, fallbackTint: Color) = HazeBlurStyle {
     blurRadius(radius)
     noiseFactor(0f)
-    colorEffects(emptyList())
+    colorEffects(listOf(HazeColorEffect.tint(Color(0xFF07070B).copy(alpha = TINT_ALPHA))))
     fallbackColorEffect(HazeColorEffect.tint(fallbackTint))
 }
 
@@ -154,8 +166,9 @@ private fun Modifier.glassBlur(blur: GlassBlur): Modifier {
 }
 
 /**
- * A glass surface: translucent [fill] (the solid panel when Reduce transparency is on), a 1 dp white border, a soft
- * shadow and [shape]. [blur] adds a real backdrop blur for bars, dialogs and status pills; cards leave it off.
+ * A glass surface: translucent [fill] (the solid panel when Reduce transparency is on), a 1 dp border that is lighter at
+ * the top edge, [shape], and, when [blur] is set, a very faint outer glow. [blur] adds a real backdrop blur for bars,
+ * dialogs and status pills; cards leave it off.
  * [hoverEffects] adds the Desktop cursor spotlight, border glow and lift (cards only; nothing on Android).
  * Content is drawn in white.
  */
@@ -174,32 +187,34 @@ fun GlassSurface(
     Box(
         modifier = modifier
             .then(hover.track)
-            .then(hover.liftAndShadow(shape, SHADOW_ELEVATION, colors.shadow))
+            .then(hover.lift)
+            .then(if (blur == GlassBlur.NONE) Modifier else Modifier.shadow(GLOW_ELEVATION, shape, clip = false, ambientColor = colors.outerGlow, spotColor = colors.outerGlow))
             .clip(shape)
             .glassBlur(blur)
             .background(solid)
             .then(hover.borderGlow(shape))
-            .border(1.dp, colors.glassBorder, shape)
+            .border(1.dp, glassBorderBrush(), shape)
             .then(hover.spotlight(shape)),
     ) {
         CompositionLocalProvider(LocalContentColor provides colors.text) { content() }
     }
 }
 
-/** A feed or settings card: [GlassSurface] with card corners and padding around a column. */
+/** A feed or settings card: [GlassSurface] with card corners and padding around a column. Settings cards pass the text-heavy groupFill. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
+    fill: Color = LocalLinqColors.current.glassFill,
     contentPadding: PaddingValues = PaddingValues(Spacing.lg),
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(Spacing.sm),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    GlassSurface(modifier = modifier, hoverEffects = true) {
+    GlassSurface(modifier = modifier, fill = fill, hoverEffects = true) {
         Column(modifier = Modifier.padding(contentPadding), verticalArrangement = verticalArrangement, content = content)
     }
 }
 
-/** A lighter "well" inside a card (white 10%, no border): file icons, PIN boxes, nested rows. */
+/** A lighter "well" inside a card (white 9%, no border): file icons, PIN boxes, nested rows. */
 @Composable
 fun GlassWell(modifier: Modifier = Modifier, shape: Shape = GlassShapes.well, content: @Composable BoxScope.() -> Unit) {
     val colors = LocalLinqColors.current
@@ -207,21 +222,21 @@ fun GlassWell(modifier: Modifier = Modifier, shape: Shape = GlassShapes.well, co
     Box(modifier = modifier.clip(shape).background(fill), content = content)
 }
 
-/** The 0.5 dp hairline (white 15%) between rows of a grouped card. */
+/** The 0.5 dp hairline (white 12%) between rows of a grouped card. */
 @Composable
 fun GlassDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(modifier = modifier, thickness = 0.5.dp, color = LocalLinqColors.current.divider)
 }
 
 /**
- * A pill: [container] fill (or the panel with Reduce transparency), a hairline border, a small backdrop blur, a 48 dp
+ * A pill: [container] fill (or the panel with Reduce transparency), a gradient hairline border, a small backdrop blur, a 48 dp
  * touch target when clickable, the hover/press scale and the keyboard focus ring. [emphasized] marks the selected
  * pill with a stronger fill and border. Without [onClick] it is a static label (for example a status chip).
  */
 @Composable
 fun GlassPill(
     modifier: Modifier = Modifier,
-    container: Color = LocalLinqColors.current.glassFill,
+    container: Color = LocalLinqColors.current.buttonFill,
     content: Color = LocalLinqColors.current.text,
     emphasized: Boolean = false,
     onClick: (() -> Unit)? = null,
@@ -233,6 +248,8 @@ fun GlassPill(
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction)
     val hover = rememberGlassHover(GlassHoverKind.CONTROL)
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
     val reduce = LocalReduceTransparency.current
     val fill = when {
         reduce && emphasized -> colors.buttonFillProminentActive.compositeOver(colors.panel)
@@ -240,7 +257,8 @@ fun GlassPill(
         emphasized -> colors.buttonFillProminentActive
         else -> container
     }
-    val borderColor = if (emphasized) Color.White.copy(alpha = EMPHASIZED_BORDER_ALPHA) else colors.glassBorder
+    val highlight = if (onClick != null && !emphasized && (hovered || pressed)) colors.buttonFillActive else Color.Transparent
+    val borderBrush = if (emphasized) SolidColor(Color.White.copy(alpha = EMPHASIZED_BORDER_ALPHA)) else glassBorderBrush()
     val clickable = if (onClick != null) {
         Modifier
             .minimumInteractiveComponentSize()
@@ -257,8 +275,9 @@ fun GlassPill(
             .then(hover.track)
             .glassBlur(GlassBlur.SMALL)
             .background(fill)
+            .background(highlight)
             .then(hover.borderGlow(GlassShapes.pill))
-            .border(1.dp, borderColor, GlassShapes.pill)
+            .border(1.dp, borderBrush, GlassShapes.pill)
             .then(hover.spotlight(GlassShapes.pill))
             .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -268,13 +287,13 @@ fun GlassPill(
     }
 }
 
-private const val EMPHASIZED_BORDER_ALPHA = 0.6f
+private const val EMPHASIZED_BORDER_ALPHA = 0.5f
 
-/** How prominent a [GlassButton] is: [PROMINENT] has a stronger fill (white 20%), [TONAL] the usual white 10%. */
+/** How prominent a [GlassButton] is: [PROMINENT] has a stronger fill (white 16%), [TONAL] the usual white 9%. */
 enum class GlassButtonStyle { PROMINENT, TONAL }
 
 /**
- * A 12 dp-cornered button with an optional leading icon, 48 dp high. 10% white fill that brightens on hover and press,
+ * A 12 dp-cornered button with an optional leading icon, 48 dp high. 9% white fill that brightens to 16% on hover and press,
  * desktop hover scales to 1.05, touch press springs to 0.97 (both off with Reduce motion), keyboard focus ring.
  * [busy] shows a small spinner in place of the icon.
  */
@@ -317,7 +336,7 @@ fun GlassButton(
             .background(base)
             .background(fill)
             .then(hover.borderGlow(GlassShapes.button))
-            .border(1.dp, colors.glassBorder, GlassShapes.button)
+            .border(1.dp, glassBorderBrush(), GlassShapes.button)
             .then(hover.spotlight(GlassShapes.button))
             .padding(horizontal = Spacing.lg),
         verticalAlignment = Alignment.CenterVertically,

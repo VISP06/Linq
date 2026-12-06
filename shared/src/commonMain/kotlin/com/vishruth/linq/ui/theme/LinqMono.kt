@@ -1,4 +1,4 @@
-package com.vishruth.linq.ui.theme
+﻿package com.vishruth.linq.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -54,7 +54,7 @@ internal fun linqMonoStyles(family: FontFamily) = LinqMonoStyles(
 )
 
 private fun mono(family: FontFamily, size: Int, lineHeight: Int, weight: FontWeight) =
-    TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = lineHeight.sp, fontWeight = weight, shadow = TextShadow)
+    TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = lineHeight.sp, fontWeight = weight)
 
 /** Previews and tests that do not use [LinqTheme] get the system monospace font. */
 val LocalLinqMono = staticCompositionLocalOf { linqMonoStyles(FontFamily.Monospace) }

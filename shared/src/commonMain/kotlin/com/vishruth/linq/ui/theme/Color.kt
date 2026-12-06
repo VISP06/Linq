@@ -6,54 +6,27 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/** The glassmorphism accent colors. The backdrop uses deepened versions of them (see [BackdropColors]). */
+/** The glass accent colors: the hues of the backdrop glows, the switch track and the badge tints. */
 val GlassBlue = Color(0xFF0080FF)
 val GlassViolet = Color(0xFF8B00FF)
 val GlassPink = Color(0xFFFF1493)
 val GlassTeal = Color(0xFF20B2AA)
 
 /**
- * How strong the backdrop looks: 1.0 is the earlier bright look, 0.65 (the default) the calmer one. It scales
- * saturation and brightness of every backdrop color and the blob opacity at once (see [tuneBackdrop]); change it here
- * to tune the look. `ContrastTest` checks the text contrast for whatever value is set.
+ * The color under everything: near-black with a hint of blue, so the glass has something to sit on. Try
+ * `Color(0xFF000000)` here for an OLED screen. The Desktop window and the Android window use it before the first frame.
  */
-const val BackdropIntensity = 0.65f
+val BackdropBase = Color(0xFF07070B)
 
 /**
- * The gradient and blob colors actually drawn: the [GlassBlue], [GlassViolet], [GlassPink] and [GlassTeal] hues, deepened
- * and desaturated until white text on the glass reaches WCAG 4.5:1 and the light status colors 3:1 everywhere (see
- * `ContrastTest`). Each color has a bright anchor (intensity 1.0) and a calm anchor (intensity 0.65).
+ * Scales the opacity of all four backdrop glows at once: 1.0 is the designed look, 0.5 halves them, 0 turns them off.
+ * Tune the brightness here; `ContrastTest` checks the text contrast for whatever value is set.
  */
-object BackdropColors {
-    private val brightBlue = Color(0xFF0048AC)
-    private val brightViolet = Color(0xFF6A00D0)
-    private val brightPink = Color(0xFFA60D5E)
-    private val brightTeal = Color(0xFF0A4F4A)
-    private val brightBlobBlue = Color(0xFF0A44A0)
-    private const val BRIGHT_BLOB_ALPHA = 0.5f
+const val BackdropIntensity = 1.0f
 
-    private val calmBlue = Color(0xFF17448A)
-    private val calmViolet = Color(0xFF4F1B92)
-    private val calmPink = Color(0xFF8A1A5F)
-    private val calmTeal = Color(0xFF1B7873)
-    private val calmBlobPink = Color(0xFF9C2570)
-    private val calmBlobBlue = Color(0xFF2A62B8)
-    private const val CALM_BLOB_ALPHA = 0.35f
-
-    val blue = tuneBackdrop(brightBlue, calmBlue, BackdropIntensity)
-    val violet = tuneBackdrop(brightViolet, calmViolet, BackdropIntensity)
-    val pink = tuneBackdrop(brightPink, calmPink, BackdropIntensity)
-    val blobTeal = tuneBackdrop(brightTeal, calmTeal, BackdropIntensity)
-    val blobPink = tuneBackdrop(brightPink, calmBlobPink, BackdropIntensity)
-    val blobBlue = tuneBackdrop(brightBlobBlue, calmBlobBlue, BackdropIntensity)
-
-    /** Opacity of the blob centers. */
-    val blobAlpha = tuneBackdropAlpha(BRIGHT_BLOB_ALPHA, CALM_BLOB_ALPHA, BackdropIntensity)
-}
 /**
  * Linq's glass palette. Read it in composables through [LocalLinqColors]; Material components get [GlassColorScheme].
- * Text is always white on the colorful backdrop: [textSecondary] is white at 95% (still 4.5:1), [textMuted] is white
- * at 80% and is only for icons.
+ * Text is white at three strengths on the near-black backdrop. [textMuted] is for icons and disabled content.
  */
 @Immutable
 data class LinqColors(
@@ -63,46 +36,68 @@ data class LinqColors(
     val success: Color,
     val warning: Color,
     val error: Color,
+    /** Feed cards (white 7%). */
     val glassFill: Color,
-    val glassBorder: Color,
-    val badgeFill: Color,
-    val badgeBorder: Color,
+    /** Top bar, input bar and banners (white 10%). */
+    val barFill: Color,
+    /** Settings group cards, which are text heavy (white 9%). */
+    val groupFill: Color,
+    /** Dialogs, the image preview and snackbars (white 12%). */
+    val dialogFill: Color,
+    /** Small pills and buttons at rest (white 9%). */
     val buttonFill: Color,
+    /** Pills and buttons hovered or pressed (white 16%). */
     val buttonFillActive: Color,
+    /** Prominent buttons at rest (white 16%). */
     val buttonFillProminent: Color,
+    /** Selected pills and items, prominent buttons hovered or pressed (white 20%). */
     val buttonFillProminentActive: Color,
+    val laptopBadgeFill: Color,
+    val laptopBadgeBorder: Color,
+    val phoneBadgeFill: Color,
+    val phoneBadgeBorder: Color,
+    val updateFill: Color,
+    /** The solid surface and its border when Reduce transparency is on. */
     val panel: Color,
-    val shadow: Color,
+    val panelBorder: Color,
+    /** The very faint outer glow of bars and dialogs. */
+    val outerGlow: Color,
     val scrim: Color,
     val divider: Color,
 )
 
 val GlassLinqColors = LinqColors(
-    text = Color.White,
-    textSecondary = Color(0xF2FFFFFF),
-    textMuted = Color(0xCCFFFFFF),
+    text = Color(0xF0FFFFFF),
+    textSecondary = Color(0xB3FFFFFF),
+    textMuted = Color(0x8CFFFFFF),
     success = Color(0xFF86EFAC),
     warning = Color(0xFFFDE68A),
-    error = Color(0xFFFDB4BD),
-    glassFill = Color(0x26FFFFFF),
-    glassBorder = Color(0x33FFFFFF),
-    badgeFill = Color(0x38FFFFFF),
-    badgeBorder = Color(0x4DFFFFFF),
-    buttonFill = Color(0x1AFFFFFF),
-    buttonFillActive = Color(0x33FFFFFF),
-    buttonFillProminent = Color(0x33FFFFFF),
-    buttonFillProminentActive = Color(0x4DFFFFFF),
-    panel = Color(0xD91E143C),
-    shadow = Color(0x1F000000),
-    scrim = Color(0x14FFFFFF),
-    divider = Color(0x26FFFFFF),
+    error = Color(0xFFFDA4AF),
+    glassFill = Color(0x12FFFFFF),
+    barFill = Color(0x1AFFFFFF),
+    groupFill = Color(0x17FFFFFF),
+    dialogFill = Color(0x1FFFFFFF),
+    buttonFill = Color(0x17FFFFFF),
+    buttonFillActive = Color(0x29FFFFFF),
+    buttonFillProminent = Color(0x29FFFFFF),
+    buttonFillProminentActive = Color(0x33FFFFFF),
+    laptopBadgeFill = GlassBlue.copy(alpha = 0.18f),
+    laptopBadgeBorder = GlassBlue.copy(alpha = 0.45f),
+    phoneBadgeFill = GlassTeal.copy(alpha = 0.18f),
+    phoneBadgeBorder = GlassTeal.copy(alpha = 0.45f),
+    updateFill = GlassViolet.copy(alpha = 0.18f),
+    panel = Color(0xFF14141C),
+    panelBorder = Color(0x1FFFFFFF),
+    outerGlow = Color(0x0AFFFFFF),
+    scrim = Color(0x73000000),
+    divider = Color(0x1FFFFFFF),
 )
 
 val LocalLinqColors = staticCompositionLocalOf { GlassLinqColors }
 
 /**
  * The one Material scheme (the system dark setting is ignored): white ink, transparent surfaces and glass-fill
- * containers, so default components (text fields, switches, dialogs, menus) render correctly on the gradient.
+ * containers, so default components (text fields, switches, dialogs, menus) render correctly on the dark backdrop.
  */
 internal val GlassColorScheme: ColorScheme = GlassLinqColors.let { c ->
     darkColorScheme(
@@ -111,7 +106,7 @@ internal val GlassColorScheme: ColorScheme = GlassLinqColors.let { c ->
         tertiary = GlassPink, onTertiary = c.text, tertiaryContainer = c.glassFill, onTertiaryContainer = c.text,
         background = Color.Transparent, onBackground = c.text, surface = Color.Transparent, onSurface = c.text,
         surfaceTint = Color.Transparent, surfaceVariant = c.glassFill, onSurfaceVariant = c.textSecondary,
-        outline = c.textMuted, outlineVariant = c.glassBorder,
+        outline = c.textMuted, outlineVariant = c.panelBorder,
         error = c.error, onError = c.panel, errorContainer = c.glassFill, onErrorContainer = c.error,
         inverseSurface = c.panel, inverseOnSurface = c.text, scrim = c.scrim,
         surfaceContainerLowest = c.glassFill, surfaceContainerLow = c.glassFill, surfaceContainer = c.glassFill,
