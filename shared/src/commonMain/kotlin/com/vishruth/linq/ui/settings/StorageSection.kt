@@ -14,15 +14,15 @@ import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.theme.GlassButton
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.mono
 import com.vishruth.linq.ui.theme.Spacing
-import com.vishruth.linq.ui.theme.TabularNumbers
 
 /** Both platforms: storage used by the database and files, and "Clear all items" (asks first). */
 @Composable
 fun StorageSection(state: StorageSettingsState, onEvent: (SettingsEvent) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(Strings.STORAGE, style = MaterialTheme.typography.titleMedium)
-        state.usedBytes?.let { Text(Strings.storageUsed(formatFileSize(it)), style = MaterialTheme.typography.bodyLarge.merge(TabularNumbers)) }
+        state.usedBytes?.let { Text(Strings.storageUsed(formatFileSize(it)), style = MaterialTheme.mono.body) }
         Text(Strings.STORAGE_HELP, style = MaterialTheme.typography.bodySmall, color = LocalLinqColors.current.textSecondary)
         GlassButton(text = Strings.CLEAR_ALL_DATA, onClick = { onEvent(SettingsEvent.RequestClearAll) }, icon = LinqIcons.Delete, enabled = !state.clearing)
     }

@@ -29,6 +29,7 @@ import com.vishruth.linq.ui.theme.GlassButton
 import com.vishruth.linq.ui.theme.GlassDivider
 import com.vishruth.linq.ui.theme.GlassWell
 import com.vishruth.linq.ui.theme.LinqTheme
+import com.vishruth.linq.ui.theme.mono
 import com.vishruth.linq.ui.theme.Spacing
 import com.vishruth.linq.ui.today.ConnectionChip
 
@@ -54,7 +55,7 @@ fun PhoneSection(state: PhoneSettingsState, onEvent: (SettingsEvent) -> Unit, mo
                         )
                         Text(
                             text = Strings.SAVED_ADDRESS + ": " + state.laptopAddress.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.mono.meta,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

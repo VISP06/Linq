@@ -32,9 +32,9 @@ import com.vishruth.linq.ui.theme.LinqColors
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.LocalReduceMotion
+import com.vishruth.linq.ui.theme.mono
 import com.vishruth.linq.ui.theme.rememberSpinAngle
 import com.vishruth.linq.ui.theme.Spacing
-import com.vishruth.linq.ui.theme.TabularNumbers
 import com.vishruth.linq.update.LatestRelease
 import com.vishruth.linq.update.SemanticVersion
 import com.vishruth.linq.update.UpdateCheckResult
@@ -56,7 +56,7 @@ fun AboutSection(state: AboutSettingsState, onEvent: (SettingsEvent) -> Unit, mo
         Text(Strings.ABOUT_AND_UPDATES, style = MaterialTheme.typography.titleMedium)
         Text(
             text = "${Strings.APP_NAME} \u00B7 ${Strings.appVersion(state.version)}",
-            style = MaterialTheme.typography.bodyLarge.merge(TabularNumbers),
+            style = MaterialTheme.mono.body,
         )
         AnimatedContent(
             targetState = statusLine(state),

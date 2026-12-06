@@ -32,8 +32,8 @@ import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.theme.GlassCard
 import com.vishruth.linq.ui.theme.GlassShapes
 import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.mono
 import com.vishruth.linq.ui.theme.Spacing
-import com.vishruth.linq.ui.theme.TabularNumbers
 import com.vishruth.linq.ui.today.LoadedThumbnail
 import com.vishruth.linq.ui.today.ThumbnailLoader
 
@@ -65,7 +65,7 @@ fun ImageCard(
                 item.fileName,
                 Strings.imageMeta(thumbnail?.width, thumbnail?.height, item.sizeBytes?.let(::formatFileSize)).ifEmpty { null },
             ).joinToString(" \u00B7 "),
-            style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
+            style = MaterialTheme.mono.meta,
             color = LocalLinqColors.current.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.MiddleEllipsis,

@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -32,7 +33,10 @@ fun LinqTheme(
     reduceMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val family = rememberLinqMonoFamily()
+    val mono = remember(family) { linqMonoStyles(family) }
     CompositionLocalProvider(
+        LocalLinqMono provides mono,
         LocalLinqColors provides GlassLinqColors,
         LocalReduceTransparency provides reduceTransparency,
         LocalReduceMotion provides reduceMotion,
@@ -43,9 +47,6 @@ fun LinqTheme(
 }
 
 private const val SELECTION_ALPHA = 0.6f
-
-/** Tabular figures, so times, sizes and PINs do not jitter when digits change. Merge it into a style. */
-val TabularNumbers = TextStyle(fontFeatureSettings = "tnum")
 
 /** The subtle shadow under all text that keeps it legible on the brighter parts of the gradient. */
 val TextShadow = Shadow(color = Color(0x40000000), offset = Offset(0f, 1f), blurRadius = 2f)

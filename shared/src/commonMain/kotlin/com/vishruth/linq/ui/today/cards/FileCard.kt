@@ -31,8 +31,8 @@ import com.vishruth.linq.ui.theme.GlassCard
 import com.vishruth.linq.ui.theme.GlassWell
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.mono
 import com.vishruth.linq.ui.theme.Spacing
-import com.vishruth.linq.ui.theme.TabularNumbers
 
 /** The callbacks of a file card. */
 class FileCardActions(
@@ -88,7 +88,7 @@ fun FileCard(
                 item.sizeBytes?.let {
                     Text(
                         text = formatFileSize(it),
-                        style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
+                        style = MaterialTheme.mono.meta,
                         color = LocalLinqColors.current.textSecondary,
                     )
                 }

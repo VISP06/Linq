@@ -360,6 +360,13 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
   - Reduce motion switches everything off (hover, lift, parallax); Reduce transparency switches the spotlight and border glow off (the lift stays). Keyboard focus rings are unchanged. No `@OptIn` was needed: everything uses stable pointer APIs.
   - Tested headlessly (`ScreenRenderTest`): a simulated mouse hover lightens the card under the cursor by more than 1 level; with Reduce motion on, or with Reduce transparency on, it does not.
 - `SingleInstanceGuardTest.anythingButShowIsIgnored` failed once during `:shared:allTests` and passed on the immediate rerun (timing of local sockets; the test and code are unrelated to this change).
+### Typography: bundled monospace font (one commit)
+- Font: Geist Mono 1.9.2 (SIL OFL 1.1), the static TTF files Regular 400, Medium 500 and SemiBold 600, from the official release https://github.com/vercel/geist-font/releases/tag/v1.9.2 (repository, tag and license verified through the GitHub API; the zip's SHA-256 matched the published digest 15f066d5...d3d8). No Apple font is used. Files are in `shared/src/commonMain/composeResources/font/` (`geist_mono_*.ttf`) with `geist_mono_ofl.txt` (full license) and `geist_mono_notice.txt` (copyright line); they are packaged with the app. Names are lowercase because Compose resources require it. Notices for the font and the libraries from the version catalog: `docs/THIRD_PARTY_NOTICES.md`, linked from the README.
+- Where it is used: `LinqMono.kt` defines `LinqMonoStyles` (`MaterialTheme.mono.body / meta / label / pin / input / field`, 15 / 13 / 12 / 40 / 24 / 15 sp, minimum text size stays 12 sp) and `rememberLinqMonoFamily()`, provided by `LinqTheme`. Mono: text and link card text, timestamps (also "Last seen"), file sizes, image name/size line, the pairing PIN, countdown, addresses (laptop PIN screen, host/port/PIN fields on the phone, discovered laptops, saved address), the storage line, the About version line, and the quick-input field text. Sans (unchanged): buttons, titles, filter pills, settings labels and help text, dialogs, snackbars, file names, placeholders. The `TabularNumbers` workaround is removed.
+- Fallback: if reading the font resource fails, the family becomes `FontFamily.Monospace`. On Desktop the first frame can use the default font for a moment until Compose has loaded the font file (it loads asynchronously there).
+- Layout check (headless renders at 360 dp with font scale 1.3, and the Desktop minimum 420 x 600 dp; `ScreenRenderTest`): found and fixed one problem, the card action row (Show more, Open, Copy) clipped the Copy button on a narrow phone with large text; it is now a `FlowRow` that wraps. Long unbroken URLs and hashes wrap at any character (links end with an ellipsis after 6 lines, "Show more" expands), code keeps its indentation, the PIN stays aligned, file names keep the middle ellipsis. Cards use plain `Text` (copy with the Copy button, as before); nothing was made unselectable.
+- Contrast: unchanged colors, `ContrastTest` still passes.
+- Packaging: the font files are in the minified release APK (`assets/composeResources/.../font/`), 207 KB compressed for the three weights plus the license, so the release APK grows by about 0.2 MB (now 7,395,379 bytes), and in the desktop release distributable (inside the shared jar). I did not run `packageReleaseExe`/`packageReleaseMsi`: they wrap the same distributable. `MonoFontResourcesTest` checks that the three fonts and the license load as resources.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -560,6 +567,15 @@ Quit the installed Linq (tray > Quit) before `.\gradlew.bat :desktopApp:run`, ot
 (d) Settings > Appearance: Reduce motion on, then all cursor effects (and the hover scale) stop; Reduce transparency on, then the spotlight and border glow stop.
 (e) Phone: only the calmer colors and the new badge style changed; there are no cursor effects.
 (f) Compare the readability of timestamps and other small text on both. If the backdrop feels too dull or too bright, change `BackdropIntensity` in `ui/theme/Color.kt` (1.0 = previous bright look, 0.65 = default) and run `ContrastTest`.
+### Typography: bundled monospace font
+Check on the desktop (also at the minimum window size) and on the phone (also with Settings > Display > Font size set to the largest, and on a narrow phone):
+1. Today: a card with long text, one with a very long URL, one with a hash, and one with a code snippet (indentation kept, nothing clipped, Copy/Open/Show more reachable).
+2. A file card and an image card: long file name with the middle ellipsis, size and image dimensions in mono.
+3. Pairing: the PIN screen on the phone (PIN, host and port fields) and on the laptop (Settings > Pair a phone: PIN, countdown, addresses) stay readable and aligned.
+4. Settings (storage line, About version line, last seen on paired phones), dialogs and the top bar and chip: nothing clipped or overlapping.
+5. The input field text is mono, the placeholder and the buttons stay in the normal font.
+6. The font looks the same on both platforms (Geist Mono, not a system monospace).
+7. Optional: build the installer (`.\gradlew.bat :desktopApp:packageReleaseExe`), install it and check the font is used.
 ## Known issues
 - M0 (resolved in M12): `targetFormats` is now Exe and Msi only.
 - M1: Android createThumbnail and AndroidData are not covered by automated tests (no instrumented tests yet). First real use is in M2/M8.
@@ -646,3 +662,4 @@ Quit the installed Linq (tray > Quit) before `.\gradlew.bat :desktopApp:run`, ot
 - Update check: GitHub's anonymous API limit is 60 requests per hour per IP. Shared networks (hostel Wi-Fi) can hit it; the app then says "GitHub is limiting requests right now" and the user can try again later.
 - Glassmorphism restyle: Haze blur and the Android < 12 fallback are not tested on a device. The light window background before the first frame on Android was not changed. The three status colors are below 4.5:1 in the worst case and rely on the large-text rule (see Decisions).
 - Glass theme tuning: the cursor effects were verified only headlessly (simulated pointer in ImageComposeScene); feel (lift spring, parallax drift speed) needs your eyes on a real desktop.
+- Typography: the layout was checked with headless renders only (Desktop render, Android sizes simulated with Density and font scale); real devices and the installer were not run. The first Desktop frame may briefly show the default font before Geist Mono loads.

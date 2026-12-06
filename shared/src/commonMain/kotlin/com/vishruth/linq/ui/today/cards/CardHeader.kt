@@ -24,8 +24,8 @@ import com.vishruth.linq.ui.icons.LinqIcons
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.theme.GlassIconButton
 import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.mono
 import com.vishruth.linq.ui.theme.Spacing
-import com.vishruth.linq.ui.theme.TabularNumbers
 
 /** Whether a card shows "waiting to send" or "not sent". Null means no marker. */
 enum class SyncMarker { PENDING, FAILED }
@@ -46,7 +46,7 @@ fun CardHeader(
         Spacer(Modifier.width(Spacing.sm))
         Text(
             text = formatRelativeTime(createdAt, nowMillis),
-            style = MaterialTheme.typography.labelMedium.merge(TabularNumbers),
+            style = MaterialTheme.mono.label,
             color = LocalLinqColors.current.textSecondary,
             modifier = Modifier.weight(1f),
         )

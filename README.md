@@ -267,7 +267,7 @@ Issues and pull requests are welcome. Please open an issue first for larger chan
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Bundled font (Geist Mono, SIL OFL 1.1) and third-party libraries: [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
 
 ---
 

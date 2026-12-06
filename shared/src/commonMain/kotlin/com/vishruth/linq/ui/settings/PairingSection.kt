@@ -10,8 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.vishruth.linq.ui.format.formatPin
 import com.vishruth.linq.ui.icons.LinqIcons
@@ -21,8 +20,8 @@ import com.vishruth.linq.ui.theme.GlassButtonStyle
 import com.vishruth.linq.ui.theme.GlassWell
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.mono
 import com.vishruth.linq.ui.theme.Spacing
-import com.vishruth.linq.ui.theme.TabularNumbers
 import com.vishruth.linq.ui.today.cards.IconTextButton
 
 @Composable
@@ -61,11 +60,9 @@ private fun ActivePin(state: PairingUiState, pin: String, onCancel: () -> Unit, 
             Text(Strings.PIN_LABEL, style = MaterialTheme.typography.labelLarge)
             Text(
                 text = formatPin(pin),
-                style = MaterialTheme.typography.displayMedium.merge(TabularNumbers),
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.mono.pin,
             )
-            Text(Strings.pinExpiresIn(state.secondsLeft), style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers), color = LocalLinqColors.current.textSecondary)
+            Text(Strings.pinExpiresIn(state.secondsLeft), style = MaterialTheme.mono.meta, color = LocalLinqColors.current.textSecondary)
             Text(Strings.CONNECTION_ADDRESS, style = MaterialTheme.typography.labelLarge)
             if (state.addresses.isEmpty()) {
                 Text(Strings.NO_ADDRESSES, style = MaterialTheme.typography.bodyMedium)
@@ -73,14 +70,14 @@ private fun ActivePin(state: PairingUiState, pin: String, onCancel: () -> Unit, 
                 state.addresses.forEach { address ->
                     Text(
                         text = state.port?.let { "$address:$it" } ?: address,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.mono.body,
                     )
                 }
             }
             Text(
                 text = Strings.EMULATOR_HINT + (state.port?.let { ":$it" } ?: ""),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.mono.meta,
+                textAlign = TextAlign.Center,
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),

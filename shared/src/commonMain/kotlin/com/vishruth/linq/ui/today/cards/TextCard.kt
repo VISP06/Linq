@@ -2,7 +2,9 @@ package com.vishruth.linq.ui.today.cards
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,7 @@ import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.theme.GlassCard
 import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.LocalReduceMotion
+import com.vishruth.linq.ui.theme.mono
 import com.vishruth.linq.ui.theme.Spacing
 
 private const val COLLAPSED_LINES = 6
@@ -51,7 +54,7 @@ fun TextCard(
         CardHeader(item.source, item.createdAt, nowMillis, onDelete, marker = marker, onRetry = onRetry)
         Text(
             text = item.text.orEmpty(),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.mono.body,
             color = LocalLinqColors.current.text,
             textDecoration = if (isLink) TextDecoration.Underline else null,
             maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
@@ -59,16 +62,22 @@ fun TextCard(
             onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
             modifier = Modifier.padding(end = Spacing.md).then(if (LocalReduceMotion.current) Modifier else Modifier.animateContentSize()),
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (overflows || expanded) {
-                TextButton(onClick = { expanded = !expanded }) {
-                    Text(if (expanded) Strings.SHOW_LESS else Strings.SHOW_MORE, color = LocalLinqColors.current.textSecondary)
+        // The buttons wrap to a second line on narrow screens or with large text instead of being clipped.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(end = Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                if (overflows || expanded) {
+                    TextButton(onClick = { expanded = !expanded }) {
+                        Text(if (expanded) Strings.SHOW_LESS else Strings.SHOW_MORE, color = LocalLinqColors.current.textSecondary)
+                    }
                 }
             }
-            Row(modifier = Modifier.weight(1f).padding(end = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
-                if (isLink) IconTextButton(Strings.OPEN, LinqIcons.OpenInNew, onOpen)
-                IconTextButton(Strings.COPY, LinqIcons.ContentCopy, onCopy)
-            }
+            if (isLink) IconTextButton(Strings.OPEN, LinqIcons.OpenInNew, onOpen)
+            IconTextButton(Strings.COPY, LinqIcons.ContentCopy, onCopy)
         }
     }
 }

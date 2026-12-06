@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -38,6 +39,7 @@ import com.vishruth.linq.ui.theme.GlassIconButton
 import com.vishruth.linq.ui.theme.GlassShapes
 import com.vishruth.linq.ui.theme.GlassSurface
 import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.mono
 import com.vishruth.linq.ui.theme.pressScaled
 import com.vishruth.linq.ui.theme.rememberPressScale
 import com.vishruth.linq.ui.theme.Spacing
@@ -99,7 +101,8 @@ fun QuickInputBar(
                                 else -> false
                             }
                         },
-                    placeholder = { Text(Strings.INPUT_HINT) },
+                    textStyle = MaterialTheme.mono.field,
+                    placeholder = { Text(Strings.INPUT_HINT, style = MaterialTheme.typography.bodyLarge) },
                     maxLines = MAX_INPUT_LINES,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,

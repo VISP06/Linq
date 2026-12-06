@@ -66,9 +66,9 @@ class ScreenRenderTest {
     private val update = LatestRelease("v1.2.0", SemanticVersion(1, 2, 0), "https://github.com/VISP06/Linq/releases/tag/v1.2.0", "https://github.com/VISP06/Linq/releases/tag/v1.2.0", null, null)
 
     /** 540 x 1200 px at 1.5x is a 360 x 800 dp phone, the common Android size. */
-    private fun render(name: String, width: Int = 540, height: Int = 1200, content: @Composable () -> Unit) {
+    private fun render(name: String, width: Int = 540, height: Int = 1200, fontScale: Float = 1f, content: @Composable () -> Unit) {
         for (reduced in listOf(false, true)) {
-            val scene = ImageComposeScene(width, height, Density(1.5f)) {
+            val scene = ImageComposeScene(width, height, Density(1.5f, fontScale)) {
                 LinqTheme(reduceTransparency = reduced) { GlassBackdrop(Modifier.fillMaxSize()) { content() } }
             }
             try {
@@ -255,6 +255,59 @@ class ScreenRenderTest {
         notice = null,
         onNoticeShown = {},
     )
+
+    private val longItems = listOf(
+        Item("c1", now - 60_000, DeviceSource.LAPTOP, ItemType.TEXT, text = "fun main() {\n    val greeting = \"Hello, Linq\"\n    println(greeting.uppercase())\n}"),
+        Item("c2", now - 120_000, DeviceSource.PHONE, ItemType.LINK, text = "https://example.com/a/very/long/path/without/any/spaces/that/keeps/going/and/going?query=abcdefghijklmnopqrstuvwxyz0123456789&token=ABCDEF0123456789"),
+        Item("c3", now - 180_000, DeviceSource.PHONE, ItemType.TEXT, text = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a089f86d081884c7d659a2feaa0c55ad015"),
+        Item("c4", now - 240_000, DeviceSource.LAPTOP, ItemType.FILE, fileName = "Quarterly report with a very long file name 2026-12-06 final FINAL v3.pdf", mimeType = "application/pdf", sizeBytes = 123_456_789, fileStatus = FileStatus.READY, localPath = "c4/x.pdf"),
+        Item("c5", now - 300_000, DeviceSource.PHONE, ItemType.TEXT, text = "A normal sentence of text that is long enough to wrap over several lines in a narrow card so that the wider monospace letters can be checked for clipping and overlap."),
+    )
+
+    private fun todayWith(list: List<Item>, role: AppRole = AppRole.PHONE, connection: ConnectionState = ConnectionState.CONNECTED): @Composable () -> Unit = {
+        TodayScreen(
+            state = TodayUiState(items = list, isLoaded = true, connection = connection, showSyncStatus = role == AppRole.PHONE),
+            onEvent = {},
+            thumbnailLoader = thumbnails,
+            clock = clock,
+            sendOnEnter = true,
+            role = role,
+            onOpenHistory = {},
+            onOpenSettings = {},
+            notice = null,
+            onNoticeShown = {},
+        )
+    }
+
+    /** 360 dp wide at font scale 1.3: a small phone with large text. */
+    @Test
+    fun longContentOnASmallPhoneWithLargeText() = render("mono-phone-large", height = 1800, fontScale = 1.3f, content = todayWith(longItems))
+
+    /** The desktop window at its minimum size (420 x 600 dp). */
+    @Test
+    fun longContentAtTheDesktopMinimumSize() =
+        render("mono-desktop-min", width = 630, height = 900, content = todayWith(longItems, AppRole.LAPTOP))
+
+    @Test
+    fun pairingAndSettingsWithLargeText() {
+        render("mono-pairing-large", fontScale = 1.3f) {
+            PairingScreen(state = PairingUiState(host = "192.168.100.200", port = "48721", pin = "123456", showEmulatorShortcut = true), onEvent = {})
+        }
+        render("mono-settings-min", width = 630, height = 2400, fontScale = 1.3f) {
+            SettingsScreen(
+                state = SettingsUiState(
+                    pairingAvailable = true,
+                    server = ServerState.Running(48721),
+                    pairing = LaptopPairingUiState(pin = "123456", secondsLeft = 95, addresses = listOf("192.168.100.200", "10.0.0.5"), port = 48721),
+                    storage = StorageSettingsState(usedBytes = 123_456_789),
+                    about = AboutSettingsState(version = "1.0.1", status = UpdateStatus.Idle),
+                ),
+                onEvent = {},
+                clock = clock,
+                onBack = {},
+            )
+        }
+    }
 
     @Test
     fun confirmationDialogRendersOverTheFeed() = render("dialog") {

@@ -52,8 +52,8 @@ import com.vishruth.linq.ui.theme.glassSource
 import com.vishruth.linq.ui.theme.GlassSurface
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.mono
 import com.vishruth.linq.ui.theme.Spacing
-import com.vishruth.linq.ui.theme.TabularNumbers
 import com.vishruth.linq.ui.today.CenteredColumn
 
 @Composable
@@ -108,6 +108,7 @@ private fun AddressFields(state: PairingUiState, onEvent: (PairingUiEvent) -> Un
     OutlinedTextField(
         value = state.host,
         onValueChange = { onEvent(PairingUiEvent.HostChanged(it)) },
+        textStyle = MaterialTheme.mono.field,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(Strings.LAPTOP_ADDRESS) },
         placeholder = { Text(Strings.LAPTOP_ADDRESS_HINT) },
@@ -125,6 +126,7 @@ private fun AddressFields(state: PairingUiState, onEvent: (PairingUiEvent) -> Un
     OutlinedTextField(
         value = state.port,
         onValueChange = { onEvent(PairingUiEvent.PortChanged(it)) },
+        textStyle = MaterialTheme.mono.field,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(Strings.PORT) },
         singleLine = true,
@@ -149,7 +151,7 @@ private fun DiscoveredLaptops(servers: List<DiscoveredServer>, onEvent: (Pairing
         servers.forEach { server ->
             ListItem(
                 headlineContent = { Text(server.name) },
-                supportingContent = { Text(Strings.hostAndPort(server.host, server.port)) },
+                supportingContent = { Text(Strings.hostAndPort(server.host, server.port), style = MaterialTheme.mono.meta) },
                 leadingContent = { Icon(LinqIcons.Laptop, contentDescription = null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.fillMaxWidth().clickable(onClickLabel = Strings.USE_THIS_LAPTOP, role = Role.Button) { onEvent(PairingUiEvent.UseDiscovered(server)) },
@@ -166,7 +168,7 @@ private fun PinField(state: PairingUiState, onEvent: (PairingUiEvent) -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         label = { Text(Strings.PIN_FIELD) },
         singleLine = true,
-        textStyle = MaterialTheme.typography.headlineMedium.merge(TabularNumbers),
+        textStyle = MaterialTheme.mono.input,
         visualTransformation = PinVisualTransformation,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onEvent(PairingUiEvent.Pair) }),

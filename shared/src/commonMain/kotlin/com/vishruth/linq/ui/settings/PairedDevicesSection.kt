@@ -20,6 +20,7 @@ import com.vishruth.linq.ui.icons.LinqIcons
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.theme.GlassWell
 import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.mono
 import com.vishruth.linq.ui.theme.Spacing
 
 @Composable
@@ -59,7 +60,7 @@ fun PairedDevicesSection(
                             } else {
                                 Strings.lastSeen(formatRelativeTime(device.lastSeenAt, nowMillis))
                             },
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = if (device.online) MaterialTheme.typography.bodyMedium else MaterialTheme.mono.meta,
                             fontWeight = if (device.online) FontWeight.SemiBold else null,
                             color = if (device.online) LocalLinqColors.current.success else LocalLinqColors.current.textSecondary,
                         )
