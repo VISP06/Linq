@@ -28,7 +28,7 @@ val linqVersionCode: Int = run {
  * Release signing, from `keystore.properties` in the repository root (gitignored; keys storeFile, storePassword,
  * keyAlias, keyPassword; storeFile relative to the root) or else from the environment variables
  * LINQ_KEYSTORE_FILE, LINQ_KEYSTORE_PASSWORD, LINQ_KEY_ALIAS and LINQ_KEY_PASSWORD. Null when neither is set:
- * then the release build is signed with the debug key and warns (unless -Plinq.requireReleaseSigning=true, which
+ * then the release build is signed with the debug key and warns (unless "-Plinq.requireReleaseSigning=true", which
  * the release workflow sets, turns that into an error). Values are never printed, only the names of missing keys.
  */
 class ReleaseSigning(val storeFile: File, val storePassword: String, val keyAlias: String, val keyPassword: String)

@@ -221,7 +221,7 @@ and the full checklist: `docs/RELEASING.md`. Pull requests and pushes to `main` 
 .\gradlew.bat :androidApp:lintDebug
 ```
 
-Opt-in real-multicast test: `.\gradlew.bat :shared:jvmTest --tests *JmdnsLoopbackTest -Plinq.mdns.tests=true`.
+Opt-in real-multicast test: `.\gradlew.bat :shared:jvmTest --tests *JmdnsLoopbackTest "-Plinq.mdns.tests=true"` (in PowerShell, quote `-P` arguments that contain a dot).
 The manual end-to-end checklist is `docs/QA.md`.
 
 ## Project layout

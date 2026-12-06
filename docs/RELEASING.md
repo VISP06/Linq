@@ -54,9 +54,15 @@ GitHub: the repository > **Settings > Secrets and variables > Actions > New repo
 | `LINQ_KEY_PASSWORD` | The key password (the same as the keystore password for PKCS12) |
 
 The workflow decodes the keystore into the runner's temporary folder, passes the passwords to Gradle only as
-environment variables of the build step, builds with `-Plinq.requireReleaseSigning=true` (so a missing or incomplete
+environment variables of the build step, builds with `"-Plinq.requireReleaseSigning=true"` (quoted, because PowerShell splits an unquoted `-P` argument at its first dot. So a missing or incomplete
 secret fails the release instead of producing a debug-signed APK), and deletes the keystore at the end, also when a
 step failed. GitHub masks secret values in the logs, and the Gradle build never prints them.
+
+**Why the logs show `***` in odd places:** GitHub replaces every occurrence of a secret's value in the logs with
+`***`. With the key alias `linq`, every "linq" in the log is masked too, for example the step name
+"Check that the tag matches ***.version", `-P***.requireReleaseSigning=true`, `***.log` or paths such as
+`D:\a\***\***`. This is harmless: only the display changes, not the commands or the files. A less common alias avoids
+it, but the alias is part of the keystore and cannot be changed for an existing key without re-creating the keystore.
 
 ### 4. Allow Actions to create releases
 

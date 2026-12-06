@@ -25,7 +25,7 @@
 ```
 All four pass at the end of M0 to M10 with no compiler warnings. At the end of M7: 321 JVM tests and 141 Android host tests pass. At the end of M8: 394 JVM tests and 165 Android host tests pass. At the end of M9: 441 JVM tests and 179 Android host tests pass. At the end of M10: 482 JVM tests (1 opt-in test skipped) and 202 Android host tests pass. At the end of M11: 515 JVM tests (1 opt-in test skipped) and 217 Android host tests pass. At the end of M12: 525 JVM tests (1 opt-in test skipped) and 219 Android host tests pass.
 
-Opt-in real-multicast test (M10): `.\gradlew.bat :shared:jvmTest --tests *JmdnsLoopbackTest -Plinq.mdns.tests=true`.
+Opt-in real-multicast test (M10): `.\gradlew.bat :shared:jvmTest --tests *JmdnsLoopbackTest "-Plinq.mdns.tests=true"` (quote `-P`/`-D` arguments with a dot in PowerShell).
 
 Desktop run with arguments: `.\gradlew.bat :desktopApp:run --args="--minimized"`.
 
@@ -255,6 +255,20 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
   - The release workflow also runs `verifyReleaseKeepRules`, and `SHA256SUMS.txt` uses the `sha256sum` format.
 - Release automation: the README now starts with Download, install steps for both platforms, pairing in 4 steps, the Private-network note and checksum verification. The old "Setup and pairing" section was merged into it. `docs/RELEASING.md` has the one-time secrets setup and the release checklist. `Constants.APP_VERSION` still has to be bumped together with `linq.version`; `AppVersionTest` catches a mismatch, and the checklist says so.
 - Release fix (v1.0.0 run failed in "Run the tests"): the decode step wrote `LINQ_KEYSTORE_FILE` to `GITHUB_ENV`, so it applied to every later step, while the passwords were set only on the build step. Gradle configures `:androidApp` for every invocation, including `:shared:allTests`, so it saw a half-filled signing config and stopped with "incomplete, missing: storePassword, keyAlias, keyPassword". Fix, in `release.yml` only: the decode step now returns the keystore path as a step output, and `LINQ_KEYSTORE_FILE` is set on the build step next to the other three. The Gradle build is unchanged; failing on a half-filled config is intended. CI is not affected because it sets no signing variables. Checked locally: the error reproduces with only `LINQ_KEYSTORE_FILE` set; the YAML parses and only the build step has signing variables (all four); the changed decode step writes `path=...` to `GITHUB_OUTPUT`; `:shared:allTests` passes without the variables; and `assembleRelease` plus `verifyReleaseKeepRules` with all four variables and `-Plinq.requireReleaseSigning=true` signs with the dummy key. Still not run on GitHub: retrying needs a new tag or re-running the workflow (see below).
+- Release fix 2 (v1.0.0 run failed in "Build the APK and the Windows installers"): PowerShell splits an unquoted native-command argument that starts with `-` at its first dot, so `-Plinq.requireReleaseSigning=true` reached Gradle as `-Plinq` plus a task named `.requireReleaseSigning=true` ("Task '.requireReleaseSigning=true' not found"). Fix: the argument is quoted in `release.yml` (`"-Plinq.requireReleaseSigning=true"`), and the PowerShell commands in README, `docs/RELEASING.md`, PROGRESS.md (verified commands), `shared/build.gradle.kts` and the `androidApp/build.gradle.kts` comment are quoted the same way. `ci.yml` and `scripts/*.ps1` have no such argument.
+  - Verified locally. Each `run:` block was extracted from the old (HEAD) and the new YAML, wrapped the way the runner wraps `shell: pwsh` (`$ErrorActionPreference = 'stop'` before, `exit $LASTEXITCODE` after), and dot-sourced through Windows PowerShell 5.1.
+  - The dummy keystore went through the real decode step (base64 into `RUNNER_TEMP`, byte-identical).
+  - The build step got the four `LINQ_KEYSTORE_*` variables. Unquoted, it exited 1 with exactly the CI error. Quoted, it ran the full command: `assembleRelease`, `verifyReleaseKeepRules`, `packageReleaseExe` (up to date) and `packageReleaseMsi`, with signing required. It exited 0, `apksigner` showed the dummy certificate, there was no debug-key warning, and no password appeared in the log.
+  - Other PowerShell trap found while walking the steps: Windows PowerShell 5.1's `>>` writes `GITHUB_OUTPUT` as UTF-16LE (bytes `FF FE`), which the runner cannot parse. The runner uses `pwsh` (UTF-8) so this was not the failure, but both output writes now use `[System.IO.File]::AppendAllText` (UTF-8, no BOM) and work in either shell.
+  - Walked through with realistic inputs:
+    - Tag check: passes for v1.0.0 and fails for v1.0.1 and v1.0.0-rc1, both with CRLF (what `actions/checkout` gives on Windows) and LF in gradle.properties. The output is exactly `version=1.0.0\n`.
+    - Collect: produces the three renamed files and `SHA256SUMS.txt` (UTF-8, no BOM, LF, three lines; the README snippet reports OK for all). A missing installer (VERSION=9.9.9) fails the step.
+    - Cleanup: deletes the keystore, and is a no-op when it is already gone.
+    - Test step: passes without signing variables.
+  - A static check of both workflows now also flags unquoted dotted `-P`/`-D` arguments and `>>` writes to GITHUB_* files; it flags all three in the old file and none in the new one.
+  - Not tested: PowerShell 7 (`pwsh`) is not installed here, and I did not install it, so the PowerShell 7 run in the request was skipped. The quoting behaves the same in both shells for this argument (the CI log shows PowerShell 7 splitting it the same way).
+  - Not tested either: a real GitHub run, and the real secrets.
+  - Note: GitHub masks every "linq" in the logs because the alias secret is `linq`. This is harmless and now explained in `docs/RELEASING.md`.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.

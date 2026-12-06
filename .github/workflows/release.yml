@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 90
     defaults:
       run:
+        # GITHUB_OUTPUT is written with AppendAllText (UTF-8, no BOM) so the scripts also work in Windows PowerShell 5.1,
+        # whose >> writes UTF-16.
         shell: pwsh
     steps:
       - name: Check out
@@ -48,7 +50,7 @@ jobs:
             Write-Error "Tag $($env:TAG) does not match linq.version=$version in gradle.properties"
             exit 1
           }
-          "version=$version" >> $env:GITHUB_OUTPUT
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "version=$version`n")
           Write-Output "Releasing Linq $version"
 
       # The path goes to a step output, not GITHUB_ENV: Gradle configures :androidApp for every task, so the signing
@@ -64,12 +66,13 @@ jobs:
           }
           $path = Join-Path $env:RUNNER_TEMP "linq-release.jks"
           [System.IO.File]::WriteAllBytes($path, [System.Convert]::FromBase64String($env:LINQ_KEYSTORE_BASE64.Trim()))
-          "path=$path" >> $env:GITHUB_OUTPUT
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "path=$path`n")
 
       - name: Run the tests
         run: ./gradlew.bat :shared:allTests --console=plain
 
       # linq.requireReleaseSigning makes the build fail instead of falling back to the debug key.
+      # Quote -P/-D arguments that contain a dot: PowerShell splits -Pa.b=c at the dot into "-Pa" and ".b=c".
       - name: Build the APK and the Windows installers
         env:
           LINQ_KEYSTORE_FILE: ${{ steps.keystore.outputs.path }}
@@ -82,7 +85,7 @@ jobs:
           :androidApp:verifyReleaseKeepRules
           :desktopApp:packageReleaseExe
           :desktopApp:packageReleaseMsi
-          -Plinq.requireReleaseSigning=true
+          "-Plinq.requireReleaseSigning=true"
           --console=plain
 
       - name: Collect the release files and checksums
