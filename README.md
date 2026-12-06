@@ -8,6 +8,72 @@ The Windows app is the server; the phone connects to it. Built with Kotlin Multi
 
 > Screenshots: _to be added_ (Today feed on the phone, desktop window with the tray menu, Settings).
 
+## Download
+
+**[Download the latest release](https://github.com/VISP06/Linq/releases/latest)**. Each release has:
+
+| File | For |
+|---|---|
+| `Linq-<version>-windows.exe` | Windows 10/11 installer (recommended) |
+| `Linq-<version>-windows.msi` | Windows installer in MSI format (same app) |
+| `Linq-<version>-android.apk` | Android 7.0 or newer |
+| `SHA256SUMS.txt` | Checksums to verify the downloads |
+
+### Install on Windows
+
+1. Run `Linq-<version>-windows.exe`. It installs for your user only (no admin rights) and adds Start menu and desktop
+   shortcuts.
+2. The installer is **not code-signed** (a certificate costs money), so Windows warns about it:
+   - **SmartScreen** ("Windows protected your PC"): click **More info**, then **Run anyway**.
+   - **Smart App Control** blocks unsigned apps completely when it is **On**, and there is no "Run anyway". Check
+     Windows Security > App & browser control > Smart App Control. In **Evaluation** mode it may let Linq run; in **On**
+     mode you would have to turn it off (Windows does not let you turn it back on without a reset), so only do that if
+     you are comfortable with it. Company PCs can block unsigned apps by policy too.
+3. Start Linq. When Windows Firewall asks, allow it on **Private networks** (see "Firewall" below). Closing the window
+   keeps Linq in the tray.
+
+### Install on Android
+
+1. Open `Linq-<version>-android.apk` on the phone (download it there, or copy it over).
+2. Android asks to **allow installs from this source** (your browser or file manager): allow it, go back and install.
+3. **Play Protect** may warn because the app is not from the Play Store. Choose **Install anyway** (or "More details >
+   Install anyway"). Linq has no internet features, analytics or ads.
+4. Open Linq and allow **notifications** (Android 13+) so items from the PC show up with a Copy button, and
+   **Nearby devices** (Android 17+) so Linq may reach the PC on your Wi-Fi.
+
+### Pair the phone with the PC
+
+1. On the PC, open Linq > **Settings** (gear icon) > **Start pairing**. A 6-digit PIN and the PC's address
+   (for example `192.168.1.5:48721`) appear. The PIN is valid for 2 minutes and works once.
+2. On the phone, tap your PC under "Laptops on this network", or type the **address** and **port** shown on the PC.
+3. Enter the **PIN** and tap **Pair**.
+4. Both apps show **Connected**. Type something on one side; it appears on the other within about a second.
+
+Both devices must be on the same Wi-Fi, and Windows must treat that Wi-Fi as a **Private network**: if the phone
+cannot find or reach the PC, open Settings > Network & internet > Wi-Fi > your network and set **Network profile
+type** to **Private** (more under "Firewall"). On hostel, hotel or guest Wi-Fi use the phone's hotspot instead (see
+"Hostel, hotel and guest Wi-Fi").
+
+You pair once. To remove a pairing use **Unpair** on either side; five wrong PINs lock pairing for 60 seconds.
+
+### Verify the download (optional)
+
+`SHA256SUMS.txt` lists the SHA-256 hash of each file. Download it next to the files and compare.
+
+Windows (PowerShell, in the download folder):
+
+```powershell
+Get-Content SHA256SUMS.txt | ForEach-Object {
+    $hash, $name = $_ -split '  '
+    if (Test-Path $name) {
+        $ok = (Get-FileHash $name -Algorithm SHA256).Hash -eq $hash
+        "$name : $(if ($ok) { 'OK' } else { 'MISMATCH - do not install' })"
+    }
+}
+```
+
+Linux, macOS or Git Bash: `sha256sum -c --ignore-missing SHA256SUMS.txt`.
+On the phone you can compare the APK's hash with a file manager or checksum app that shows SHA-256.
 ## Features
 
 - **Today feed** on both devices: one list, newest first, with Phone/Laptop badges and All/Phone/Laptop filters.
@@ -33,20 +99,6 @@ The Windows app is the server; the phone connects to it. Built with Kotlin Multi
 - Android 7.0 (API 24) or newer for the phone app.
 - Both on the same Wi-Fi network (or the PC on the phone's hotspot), and the network must let devices talk to each
   other (see "Hostel, hotel and guest Wi-Fi").
-
-## Setup and pairing
-
-1. **Install the desktop app** (`Linq-1.0.0.exe`, see "Build and package") and start Linq. When Windows Firewall
-   asks, allow Linq on **Private networks** (see "Firewall").
-2. **Install the phone app** (`androidApp-release.apk`) and open it. Allow notifications when asked
-   (and "Nearby devices" on Android 17 and newer).
-3. On the PC open **Settings > Pair a phone > Start pairing**. A 6-digit PIN and the PC's address appear. The PIN is
-   valid for 2 minutes and can be used once.
-4. On the phone, pick your PC under "Laptops on this network", or type the address and port shown on the PC
-   (on the Android emulator use `10.0.2.2`). Tap **Test connection** if you like, enter the PIN and tap **Pair**.
-5. Both devices show **Connected**. Type something on one side; it appears on the other within about a second.
-
-You pair once. To remove a pairing use **Unpair** on either side; five wrong PINs lock pairing for 60 seconds.
 
 ## Using Linq
 
@@ -95,8 +147,9 @@ cannot see each other. Then discovery and connections fail even with the right a
 | Phone gets items late while asleep | Phone Settings > Battery optimization: set Linq to "Unrestricted"/"Not optimized". |
 | "Too large (max 25 MB)" | Linq only sends files up to 25 MB and text up to 1 MB. |
 | "Not enough storage" | Free space on the receiving device (Linq keeps a 50 MB margin), then tap Retry. |
-| Windows blocks the installer ("Application Control policy" or SmartScreen) | The installer is not code-signed yet. SmartScreen: More info > Run anyway. Smart App Control or a company policy blocks unsigned apps entirely; run from source instead (`.\gradlew.bat :desktopApp:run`). |
+| Windows blocks the installer ("Application Control policy" or SmartScreen) | The installer is not code-signed. SmartScreen: More info > Run anyway (see "Install on Windows"). Smart App Control or a company policy blocks unsigned apps entirely; run from source instead (`.\gradlew.bat :desktopApp:run`). |
 | "Start with Windows" is greyed out | It only works in the installed app, not in a development run. |
+| Android says "App not installed" when updating | The installed APK was signed with a different key (for example a debug build). Uninstall Linq from the phone, then install the new APK (items on the phone are lost). |
 | A second Linq does not start | Only one runs; starting it again brings the existing window to the front. |
 
 **Logs:** the desktop writes `%APPDATA%\Linq\logs\linq.log` (rotating, at most 5 files of 1 MB). Logs contain ids,
@@ -140,14 +193,27 @@ Requirements: Windows, JDK 17 or newer for Gradle (Android Studio's bundled JBR 
 .\gradlew.bat :androidApp:verifyReleaseKeepRules   # checks R8 kept the classes reached by reflection/JNI
 ```
 
-The release build is minified with R8 (`androidApp/proguard-rules.pro`) and, for now, signed with the debug key so
-it installs on the emulator. Publishing needs a real keystore.
+The release build is minified with R8 (`androidApp/proguard-rules.pro`). It is signed with the release key from`nkeystore.properties` or the `LINQ_KEYSTORE_*` environment variables (see `docs/RELEASING.md`); without either it is`nsigned with the debug key and the build prints a warning, so local builds always work.
 
 **Icons** are generated by `tools\generate-icons.ps1` (Android legacy PNGs, `desktopApp\icons\linq.ico`, the tray
 and window PNGs). The Android adaptive icon is a vector in `androidApp\src\main\res\drawable`.
 
-## Tests
+## Releasing
 
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) when a version tag is pushed:
+
+1. Set `linq.version=X.Y.Z` in `gradle.properties` and `APP_VERSION` in `core/Constants.kt` (a test checks they match).
+   The Android versionCode becomes X*10000 + Y*100 + Z.
+2. Commit: `git commit -am "Release X.Y.Z"` and push it to `main`.
+3. Tag the commit: `git tag vX.Y.Z`.
+4. Push the tag: `git push origin vX.Y.Z`.
+
+The workflow refuses a tag that does not match `linq.version`, runs the tests, builds the signed APK and both Windows
+installers, and publishes them with `SHA256SUMS.txt` and generated release notes. One-time setup (signing secrets)
+and the full checklist: `docs/RELEASING.md`. Pull requests and pushes to `main` run `.github/workflows/ci.yml`
+(tests and debug builds).
+
+## Tests
 ```powershell
 .\gradlew.bat :shared:jvmTest        # JVM tests (desktop and shared logic)
 .\gradlew.bat :shared:allTests       # plus the Android host tests

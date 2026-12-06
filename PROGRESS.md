@@ -14,6 +14,7 @@
 - [x] M10 mDNS discovery + resilience (2026-12-05)
 - [x] M11 History + rollover + cleanup, with M12 autostart and settings merged in (2026-12-05)
 - [x] M12 Hardening, accessibility, Android release and Windows packaging (the old M13 and M14, merged at the user's request) (2026-12-06). The old M12 (autostart, settings) was done in M11; QR pairing was skipped.
+- [x] Release automation (outside the milestone list): release signing, GitHub Actions release and CI workflows, download docs (2026-12-06)
 
 ## Verified commands
 ```powershell
@@ -32,7 +33,7 @@ Android lint (run in M6, M8 to M12): `.\gradlew.bat :androidApp:lintDebug`. No e
 
 Release and packaging (M12, all pass):
 ```powershell
-.\gradlew.bat :androidApp:assembleRelease          # minified, debug-signed APK
+.\gradlew.bat :androidApp:assembleRelease          # minified APK; release key if configured, else debug key with a warning
 .\gradlew.bat :androidApp:verifyReleaseKeepRules   # R8 kept the serializers, Room's database, the SQLite JNI classes
 .\gradlew.bat :desktopApp:packageReleaseExe        # desktopApp\build\compose\binaries\main-release\exe\Linq-1.0.0.exe
 .\gradlew.bat :desktopApp:packageReleaseMsi        # ...\msi\Linq-1.0.0.msi
@@ -244,6 +245,15 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
 - M12: Icons: one design (blue rounded square, white "L"). `tools/generate-icons.ps1` (System.Drawing only) writes the Android legacy PNGs, `desktopApp/icons/linq.ico` (16 to 256 px) and the tray (32 px) and window (256 px) PNGs. The Android adaptive icon is a vector with a monochrome layer; the template `drawable-v24` foreground is gone. The code-drawn tray placeholder (`TrayIcon.kt`) is replaced by `AppIcons`.
 - M12: Windows packaging: Exe and Msi only, package name "Linq" (so the exe is `Linq.exe` and jpackage sets `jpackage.app-path`, which enables "Start with Windows"), per-user install (no admin), Start menu and desktop shortcuts, fixed upgrade UUID. The runtime image has only the modules from `suggestRuntimeModules` plus the reflective ones (java.naming, java.logging, java.sql, jdk.charsets, jdk.crypto.ec). Desktop ProGuard is off for the release build: Ktor, Room, JmDNS and JNA use reflection, service loading and JNI, and shrinking would need a second, untestable rule set for a small size gain. WiX 3.11 is downloaded by the Compose plugin into `build\wix311` (internet once).
 - M12: Packaged smoke check: Windows Application Control on this machine blocks the unsigned `Linq.exe` ("An Application Control policy has blocked this file"), and changing that policy is off limits. So the app jars were run on the same JDK 21 with `--limit-modules` set to exactly the packaged runtime's module list, the packaged resources and `jpackage.app-path`: `/health` answered version 1.0.0, the server and mDNS started, and the log file was written. Then the process was killed.
+- Release automation: Android release signing comes from `keystore.properties` (root, gitignored; keys storeFile, storePassword, keyAlias, keyPassword) or else from `LINQ_KEYSTORE_FILE`, `LINQ_KEYSTORE_PASSWORD`, `LINQ_KEY_ALIAS`, `LINQ_KEY_PASSWORD`. The file wins when both exist. With neither, the release APK is signed with the debug key and `packageRelease` prints a warning, so local builds never break. A half-filled configuration fails and names only the missing keys. Both sources are read through Gradle providers (`fileContents`, `environmentVariable`), so the configuration cache tracks them.
+- Release automation: `-Plinq.requireReleaseSigning=true` turns the debug fallback into an error. The release workflow sets it, so missing secrets fail the release instead of publishing a debug-signed APK. This goes beyond the request but costs one property.
+- Release automation: `versionCode = major*10000 + minor*100 + patch` from `linq.version` (1.0.0 = 10000). The build fails if the version is not X.Y.Z or if minor/patch are above 99, which would make versionCodes collide.
+- Release automation: both workflows run on `windows-latest` with Azul Zulu 21, matching `gradle/gradle-daemon-jvm.properties`. CI uses Windows too, because some JVM tests cover Windows-only code. Actions are pinned to the latest major tags as of today: `actions/checkout@v7`, `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6`, `softprops/action-gh-release@v3` (checked with the GitHub API).
+  - The tag and secrets reach scripts only through `env:`, never pasted into `run:`.
+  - The keystore passwords are set only on the build step.
+  - The decoded keystore lives in `RUNNER_TEMP` and is deleted in an `if: always()` step.
+  - The release workflow also runs `verifyReleaseKeepRules`, and `SHA256SUMS.txt` uses the `sha256sum` format.
+- Release automation: the README now starts with Download, install steps for both platforms, pairing in 4 steps, the Private-network note and checksum verification. The old "Setup and pairing" section was merged into it. `docs/RELEASING.md` has the one-time secrets setup and the release checklist. `Constants.APP_VERSION` still has to be bumped together with `linq.version`; `AppVersionTest` catches a mismatch, and the checklist says so.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -389,6 +399,25 @@ The complete, deduplicated checklist for all milestones is now `docs/QA.md`; its
 2. Install the release APK over the debug one (`adb install -r androidApp\build\outputs\apk\release\androidApp-release.apk`), check the "L" launcher icon, then pair and send text, a link, an image and a PDF both ways (the R8 smoke test).
 3. Open `%APPDATA%\Linq\logs\linq.log`: events only, no texts, PINs or tokens.
 4. Desktop keyboard: Tab through the window, Esc from History/Settings with focus anywhere. Android TalkBack: icon buttons, the chip and the Settings switches are announced.
+### Release automation
+Local checks done by the agent:
+- `:androidApp:assembleRelease` with no keystore printed the debug-key warning, and `apksigner` showed "CN=Android Debug".
+- With a dummy PKCS12 keystore (made with keytool in `build/`, since deleted), both the env-var path and the `keystore.properties` path signed with "CN=Linq Test", and the password never appeared in the output.
+- An incomplete `keystore.properties` failed with "missing: storePassword, keyPassword".
+- `-Plinq.requireReleaseSigning=true` with no keystore failed as intended.
+- `aapt2` showed versionCode 10000 and versionName 1.0.0.
+- Both workflow files parsed with the `yaml` npm package (strict, unique keys; installed into a temporary `build/` folder, since deleted). A structural check confirmed `on`, `permissions`, `runs-on`, that every action is pinned to a major tag, and that no `${{ }}` expression appears inside `run:`.
+- The release workflow's own PowerShell steps, extracted from the YAML, were run locally in Windows PowerShell 5.1 with fake `GITHUB_OUTPUT`/`GITHUB_ENV`/`RUNNER_TEMP`:
+  - The tag check passed for v1.0.0 and failed for v1.0.1.
+  - The decode step refused an empty secret and decoded the dummy keystore byte-identical.
+  - The collect step produced the three renamed files and `SHA256SUMS.txt`, and the README's verification snippet reported OK for all three.
+  - The cleanup step removed the keystore.
+
+For you, once:
+1. Create the release keystore and the four secrets as in `docs/RELEASING.md`.
+2. Push this commit to `main`: the "CI" workflow should go green in the Actions tab.
+3. Release 1.0.0: `git tag v1.0.0`, then `git push origin v1.0.0`. The "Release" workflow should publish "Linq 1.0.0" with 4 files and generated notes.
+4. Download the files, verify them with the README snippet, install the APK and the exe as described in the README Download section, and pair. If the emulator still has a debug-signed Linq, uninstall it first (different key).
 ## Known issues
 - M0 (resolved in M12): `targetFormats` is now Exe and Msi only.
 - M1: Android createThumbnail and AndroidData are not covered by automated tests (no instrumented tests yet). First real use is in M2/M8.
@@ -455,3 +484,10 @@ The complete, deduplicated checklist for all milestones is now `docs/QA.md`; its
 - M12: Android logs still go to logcat only (`System.out`); there is no log file on the phone (not required).
 - M12: The Ktor server prints "SLF4J: No SLF4J providers were found" at start. Harmless: Ktor's own logging is off; Linq logs through its own logger.
 - M12: The template's `compose.uiTooling` dependency is in `androidMain` and ends up in the release APK (R8 strips most of it). Left as set up by the template.
+- Release automation, NOT tested:
+  - No GitHub Actions run has happened (they cannot run locally). Untested on a real runner: `actions/setup-java@v6` with Zulu 21; `gradle/actions/setup-gradle@v6`; the Android SDK preinstalled on `windows-latest` providing compileSdk 37 and the matching build tools (AGP should download missing parts); the WiX download in CI; `softprops/action-gh-release@v3` creating the release and uploading the four files; the `contents: write` token being enough; and the run time (expect 15 to 30 minutes).
+  - The workflow scripts were tried in Windows PowerShell 5.1, but the runner uses PowerShell 7 (`shell: pwsh`). Both should behave the same for these scripts; only the file encoding of `>> $env:GITHUB_OUTPUT` differs, and on pwsh it is UTF-8 as GitHub expects.
+  - Signing was tested only with a dummy keystore, never with the real release key or real secrets.
+  - An APK signed with the real key has not been installed on a device.
+- Release automation: debug-signed and release-signed APKs have different keys, so Android refuses to update one with the other ("App not installed"). Uninstall first; the phone's items are lost. The README troubleshooting table says so.
+- Release automation: the Windows installers are still unsigned. SmartScreen warns, and Smart App Control in its On state blocks them (README Download section).
