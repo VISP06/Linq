@@ -10,8 +10,12 @@ The Windows app is the server; the phone connects to it. Built with Kotlin Multi
 
 ## Download
 
-**[Download the latest release](https://github.com/VISP06/Linq/releases/latest)**. Each release has:
+Linq sends text, links, screenshots and files up to 25 MB between your Android phone and your Windows PC over your
+own Wi-Fi, in both directions, in about a second. Copy something on the PC and it is on the phone; share something
+on the phone and it is on the PC's clipboard. There is no cloud and no account: the two devices talk to each other
+directly, and nothing leaves your network.
 
+**[Download the latest release](https://github.com/VISP06/Linq/releases/latest)**. Each release has:
 | File | For |
 |---|---|
 | `Linq-<version>-windows.exe` | Windows 10/11 installer (recommended) |
@@ -19,11 +23,20 @@ The Windows app is the server; the phone connects to it. Built with Kotlin Multi
 | `Linq-<version>-android.apk` | Android 7.0 or newer |
 | `SHA256SUMS.txt` | Checksums to verify the downloads |
 
+**System requirements**
+
+- **Windows:** Windows 10 or 11, 64-bit (x64). About 150 MB for the program (the Java runtime is included,
+  nothing else to install), plus space for your items, which are kept for 7 days. No admin rights needed.
+- **Android:** Android 7.0 (API 24) or newer.
+- **Network:** both devices on the same Wi-Fi (or the PC on the phone's hotspot), on a network that lets devices
+  reach each other. No internet connection is needed.
 ### Install on Windows
 
+Free code signing provided by SignPath.io, certificate by SignPath Foundation. Status: **applying**, so the current
+installers are still unsigned; see the [code signing policy](docs/CODE_SIGNING_POLICY.md).
 1. Run `Linq-<version>-windows.exe`. It installs for your user only (no admin rights) and adds Start menu and desktop
    shortcuts.
-2. The installer is **not code-signed** (a certificate costs money), so Windows warns about it:
+2. Until code signing is live, the installer is **not signed**, so Windows warns about it:
    - **SmartScreen** ("Windows protected your PC"): click **More info**, then **Run anyway**.
    - **Smart App Control** blocks unsigned apps completely when it is **On**, and there is no "Run anyway". Check
      Windows Security > App & browser control > Smart App Control. In **Evaluation** mode it may let Linq run; in **On**
@@ -41,8 +54,18 @@ The Windows app is the server; the phone connects to it. Built with Kotlin Multi
 4. Open Linq and allow **notifications** (Android 13+) so items from the PC show up with a Copy button, and
    **Nearby devices** (Android 17+) so Linq may reach the PC on your Wi-Fi.
 
-### Pair the phone with the PC
+### Uninstall
 
+- **Windows:** first turn off Settings > **Start with Windows** in Linq if you turned it on (the uninstaller does not
+  remove that startup shortcut; otherwise delete `Linq.lnk` from `shell:startup` afterwards). Quit Linq from the tray
+  icon. Then open Windows **Settings > Apps > Installed apps**, find **Linq**, click **...** > **Uninstall**. This
+  removes the program from `%LOCALAPPDATA%\Linq`. Your items, files, settings and logs in `%APPDATA%\Linq` are kept
+  so a reinstall picks them up; delete that folder to remove them too.
+- **Android:** long-press the Linq icon > **Uninstall** (or Settings > Apps > Linq > Uninstall). This removes the app
+  and all its items. To also remove the phone from the PC's list, tap **Unpair this phone** in Linq first, or Unpair
+  it later in the PC's Settings.
+
+### Pair the phone with the PC
 1. On the PC, open Linq > **Settings** (gear icon) > **Start pairing**. A 6-digit PIN and the PC's address
    (for example `192.168.1.5:48721`) appear. The PIN is valid for 2 minutes and works once.
 2. On the phone, tap your PC under "Laptops on this network", or type the **address** and **port** shown on the PC.
@@ -95,10 +118,7 @@ On the phone you can compare the APK's hash with a file manager or checksum app 
 
 ## Requirements
 
-- Windows 10 or 11 (64-bit) for the desktop app.
-- Android 7.0 (API 24) or newer for the phone app.
-- Both on the same Wi-Fi network (or the PC on the phone's hotspot), and the network must let devices talk to each
-  other (see "Hostel, hotel and guest Wi-Fi").
+See **System requirements** under Download above.
 
 ## Using Linq
 
@@ -231,6 +251,11 @@ The manual end-to-end checklist is `docs/QA.md`.
 - `:androidApp`: the Android app shell (activities, foreground service, share target, notifications).
 - `:desktopApp`: the Windows app shell (window, tray, packaging).
 - `PRD.md` is the product spec, `PROGRESS.md` the milestone log with decisions and known issues.
+
+## Code signing and security
+
+- [Code signing policy](docs/CODE_SIGNING_POLICY.md): what is signed, by whom, and how to verify a download.
+- [Security policy](SECURITY.md): how to report a vulnerability privately.
 
 ## Privacy
 

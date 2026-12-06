@@ -269,6 +269,15 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
   - Not tested: PowerShell 7 (`pwsh`) is not installed here, and I did not install it, so the PowerShell 7 run in the request was skipped. The quoting behaves the same in both shells for this argument (the CI log shows PowerShell 7 splitting it the same way).
   - Not tested either: a real GitHub run, and the real secrets.
   - Note: GitHub masks every "linq" in the logs because the alias secret is `linq`. This is harmless and now explained in `docs/RELEASING.md`.
+- Code signing prep (docs only, 2026-12-06): added `docs/CODE_SIGNING_POLICY.md` (SignPath Foundation attribution, status "applying", scope, roles, CI-only tag releases, privacy, verification) and `SECURITY.md` (GitHub private reporting plus an email placeholder). README: a what-it-does paragraph, system requirements and uninstall steps in Download; the attribution line above the Windows install steps; links to both policies. The Smart App Control note stays until signing is live. The duplicate "Requirements" section now points to Download.
+- Code signing prep, uninstall entry: inspected the built `Linq-1.0.0.msi` read-only through the Windows Installer COM API, and the MSI embedded in `Linq-1.0.0.exe`. No installer was run.
+  - The embedded MSI (at byte 595864) has the same ProductCode `{3AFB0643-...}`, UpgradeCode `{6F0F5B7E-...}`, version and flags, so both formats install the same product.
+  - It is a regular Windows Installer product: ProductName "Linq", Manufacturer "Vishruth", ProductVersion 1.0.0, the fixed UpgradeCode, and `ARPPRODUCTICON` set.
+  - Neither `ARPSYSTEMCOMPONENT` nor `ARPNOREMOVE` is set, so Windows Installer registers an entry in Installed apps that can be uninstalled.
+  - jpackage custom actions set `ARPINSTALLLOCATION`, `ARPCOMMENTS`, `ARPCONTACT` and `ARPSIZE`.
+  - The install is per user: `ALLUSERS` is not set, the summary word count is 10 (compressed, no elevation), and `INSTALLDIR` is `LocalAppDataFolder\Linq`.
+  - The Upgrade table handles upgrades and blocks downgrades.
+  - The uninstall entry appears only for the user who installed Linq. Its Windows Installer data lives under `HKLM\...\Installer\UserData\<user SID>`, not in a machine-wide `HKLM\...\Uninstall` key.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -506,3 +515,6 @@ For you, once:
   - An APK signed with the real key has not been installed on a device.
 - Release automation: debug-signed and release-signed APKs have different keys, so Android refuses to update one with the other ("App not installed"). Uninstall first; the phone's items are lost. The README troubleshooting table says so.
 - Release automation: the Windows installers are still unsigned. SmartScreen warns, and Smart App Control in its On state blocks them (README Download section).
+- Code signing prep: the uninstall entry was confirmed from the MSI tables only, not by installing and uninstalling (installers are not run on this machine). Please check once: install `Linq-<version>-windows.exe`, confirm "Linq" with the icon in Settings > Apps > Installed apps, uninstall it there, and confirm `%LOCALAPPDATA%\Linq` is gone while `%APPDATA%\Linq` stays.
+- Code signing prep: the uninstaller does not remove the `Linq.lnk` startup shortcut that "Start with Windows" creates; the app writes it at runtime, so it is not part of the MSI. The README tells users to turn the setting off first. A real fix would be a jpackage/WiX uninstall action or a different autostart mechanism; not done, because this task was docs only.
+- Code signing prep: `SECURITY.md` still has the placeholder `<security contact email, to be filled in>`. GitHub private vulnerability reporting must be enabled under Settings > Code security (Private vulnerability reporting) for the "Report a vulnerability" button to appear.
