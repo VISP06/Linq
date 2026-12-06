@@ -132,4 +132,32 @@ class SettingsStoreTest {
         store.clearPairing()
         assertNull(store.pairing.first())
     }
-}
+
+    @Test
+    fun reduceTransparencyDefaultsToOffAndIsPersistedAsALiveFlow() = runTest {
+        val store = newStore()
+        assertFalse(store.reduceTransparency.first())
+        store.setReduceTransparency(true)
+        assertTrue(store.reduceTransparency.first())
+        store.setReduceTransparency(false)
+        assertFalse(store.reduceTransparency.first())
+    }
+
+    @Test
+    fun reduceMotionFollowsTheSystemUntilTheUserChooses() = runTest {
+        var systemOff = true
+        val store = SettingsStore(createSettingsDataStore(file.absolutePath, scope), "Test PC", systemReduceMotion = { systemOff })
+        assertTrue(store.reduceMotion.first())
+        systemOff = false
+        assertFalse(store.reduceMotion.first())
+        store.setReduceMotion(true)
+        assertTrue(store.reduceMotion.first())
+        systemOff = true
+        store.setReduceMotion(false)
+        assertFalse(store.reduceMotion.first())
+    }
+
+    @Test
+    fun reduceMotionIsOffByDefaultWhenTheSystemAnimates() = runTest {
+        assertFalse(newStore().reduceMotion.first())
+    }}

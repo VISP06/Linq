@@ -14,6 +14,11 @@ object Strings {
     const val HISTORY_EMPTY = "Nothing older than today yet. Items are kept for 7 days."
     val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
     const val SHIFT_CLOCK = "Shift clock +1 day"
+    const val APPEARANCE = "Appearance"
+    const val REDUCE_TRANSPARENCY = "Reduce transparency"
+    const val REDUCE_TRANSPARENCY_HELP = "Solid panels instead of frosted glass, and no blur."
+    const val REDUCE_MOTION = "Reduce motion"
+    const val REDUCE_MOTION_HELP = "No scaling, springs or fades. Changes happen at once."
     const val STORAGE = "Storage"
     const val CLEAR_ALL_DATA = "Clear all items"
     const val CLEAR_ALL_TITLE = "Clear all items?"

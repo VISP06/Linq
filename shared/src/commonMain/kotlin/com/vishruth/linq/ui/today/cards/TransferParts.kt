@@ -8,9 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,8 +18,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
@@ -27,6 +28,8 @@ import com.vishruth.linq.model.SyncStatus
 import com.vishruth.linq.net.client.TransferDirection
 import com.vishruth.linq.net.client.TransferProgress
 import com.vishruth.linq.ui.Strings
+import com.vishruth.linq.ui.theme.glassEnter
+import com.vishruth.linq.ui.theme.glassExit
 import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
 
@@ -58,14 +61,14 @@ internal fun TransferProgressBar(transfer: TransferProgress?, modifier: Modifier
             LinearProgressIndicator(
                 progress = { smooth },
                 modifier = Modifier.fillMaxWidth(),
-                color = colors.ink,
-                trackColor = colors.recessed,
+                color = colors.text,
+                trackColor = colors.buttonFillActive,
                 strokeCap = StrokeCap.Round,
                 gapSize = 0.dp,
                 drawStopIndicator = {},
             )
         } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = colors.ink, trackColor = colors.recessed, strokeCap = StrokeCap.Round, gapSize = 0.dp)
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = colors.text, trackColor = colors.buttonFillActive, strokeCap = StrokeCap.Round, gapSize = 0.dp)
         }
         Text(
             text = when (transfer?.direction) {
@@ -74,7 +77,7 @@ internal fun TransferProgressBar(transfer: TransferProgress?, modifier: Modifier
                 TransferDirection.DOWNLOAD, null -> Strings.DOWNLOADING
             },
             style = MaterialTheme.typography.labelSmall,
-            color = colors.inkSecondary,
+            color = colors.textSecondary,
         )
     }
 }
@@ -85,7 +88,8 @@ internal fun TransferFailure(reason: String?, isImage: Boolean, showRetry: Boole
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = Strings.transferFailure(reason, isImage),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
             color = LocalLinqColors.current.error,
             modifier = Modifier.weight(1f),
         )
@@ -96,7 +100,7 @@ internal fun TransferFailure(reason: String?, isImage: Boolean, showRetry: Boole
 /** [TransferProgressBar] that fades and expands in while [visible], and collapses away when the transfer ends. */
 @Composable
 internal fun AnimatedTransferProgress(visible: Boolean, transfer: TransferProgress?) {
-    AnimatedVisibility(visible = visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+    AnimatedVisibility(visible = visible, enter = glassEnter(fadeIn() + expandVertically()), exit = glassExit(fadeOut() + shrinkVertically())) {
         TransferProgressBar(transfer)
     }
 }

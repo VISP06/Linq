@@ -16,17 +16,17 @@ import com.vishruth.linq.platform.ClipboardCaptureControl
 import com.vishruth.linq.platform.ClipboardManager
 import com.vishruth.linq.platform.DiscoveryAdvertiser
 import com.vishruth.linq.platform.PhoneSystemSettings
-import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.format.formatPin
+import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.update.UpdateController
 import com.vishruth.linq.update.UpdatePlatform
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -50,6 +50,14 @@ class ClipboardSettingsDependencies(
     val autoCopyEnabled: Flow<Boolean>,
     val saveAutoCopyEnabled: suspend (Boolean) -> Unit,
     val control: ClipboardCaptureControl,
+)
+
+/** Both platforms: the Appearance switches and where they are saved. */
+class AppearanceDependencies(
+    val reduceTransparency: Flow<Boolean>,
+    val saveReduceTransparency: suspend (Boolean) -> Unit,
+    val reduceMotion: Flow<Boolean>,
+    val saveReduceMotion: suspend (Boolean) -> Unit,
 )
 
 /** Both platforms: how much the app stores and how to remove it all from this device (not propagated). */
@@ -80,6 +88,7 @@ class SettingsViewModel(
     private val storage: StorageDependencies? = null,
     private val autostart: Autostart? = null,
     private val updates: UpdateController? = null,
+    private val appearance: AppearanceDependencies? = null,
     private val tickMillis: Long = TICK_MILLIS,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(
@@ -90,6 +99,7 @@ class SettingsViewModel(
             discovery = discoveryDeps?.let { DiscoverySettingsState() },
             storage = storage?.let { StorageSettingsState() },
             autostart = autostart?.let { AutostartSettingsState(unavailableReason = it.unavailableReason) },
+            appearance = appearance?.let { AppearanceSettingsState() },
             about = updates?.let { AboutSettingsState(version = it.currentVersion, showDebugApkNote = it.platform == UpdatePlatform.ANDROID) },
         ),
     )
@@ -101,6 +111,7 @@ class SettingsViewModel(
         if (phone != null) observePhone(phone)
         if (clipboardDeps != null) observeClipboard(clipboardDeps)
         if (discoveryDeps != null) observeDiscovery(discoveryDeps)
+        appearance?.let(::observeAppearance)
         refreshStorage()
         refreshAutostart()
         updates?.let(::observeUpdates)
@@ -115,6 +126,7 @@ class SettingsViewModel(
         clipboardDeps?.let { if (onClipboardEvent(it, event)) return }
         if (onStorageEvent(event)) return
         if (onUpdateEvent(event)) return
+        if (onAppearanceEvent(event)) return
         if (event is SettingsEvent.StartWithWindowsChanged) {
             setAutostart(event.enabled)
             return
@@ -135,6 +147,24 @@ class SettingsViewModel(
             }
             SettingsEvent.DismissUnpair -> mutableState.update { it.copy(confirmUnpair = null) }
             else -> Unit
+        }
+    }
+
+    /** The Appearance switches. Returns true if [event] was one of them. */
+    private fun onAppearanceEvent(event: SettingsEvent): Boolean {
+        val deps = appearance ?: return false
+        when (event) {
+            is SettingsEvent.ReduceTransparencyChanged -> viewModelScope.launch { deps.saveReduceTransparency(event.enabled) }
+            is SettingsEvent.ReduceMotionChanged -> viewModelScope.launch { deps.saveReduceMotion(event.enabled) }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun observeAppearance(deps: AppearanceDependencies) {
+        viewModelScope.launch {
+            combine(deps.reduceTransparency, deps.reduceMotion) { transparency, motion -> AppearanceSettingsState(transparency, motion) }
+                .collect { appearance -> mutableState.update { it.copy(appearance = appearance) } }
         }
     }
 

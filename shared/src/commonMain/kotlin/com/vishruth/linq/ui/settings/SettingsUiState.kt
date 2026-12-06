@@ -65,6 +65,12 @@ data class DiscoverySettingsState(
     val status: AdvertiserState = AdvertiserState.Off,
 )
 
+/** Both platforms: the two Appearance switches. */
+data class AppearanceSettingsState(
+    val reduceTransparency: Boolean = false,
+    val reduceMotion: Boolean = false,
+)
+
 /** Both platforms: storage used on this device and the "Clear all items" confirmation. */
 data class StorageSettingsState(
     val usedBytes: Long? = null,
@@ -106,4 +112,5 @@ data class SettingsUiState(
     val storage: StorageSettingsState? = null,
     val autostart: AutostartSettingsState? = null,
     val about: AboutSettingsState? = null,
+    val appearance: AppearanceSettingsState? = null,
 )

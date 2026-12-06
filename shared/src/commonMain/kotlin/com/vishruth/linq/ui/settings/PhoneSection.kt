@@ -2,10 +2,10 @@ package com.vishruth.linq.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -16,18 +16,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.model.ConnectionState
+import com.vishruth.linq.ui.icons.LinqIcons
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.text
-import com.vishruth.linq.ui.icons.LinqIcons
 import com.vishruth.linq.ui.theme.GlassButton
 import com.vishruth.linq.ui.theme.GlassDivider
+import com.vishruth.linq.ui.theme.GlassWell
 import com.vishruth.linq.ui.theme.LinqTheme
-import com.vishruth.linq.ui.theme.RecessedWell
 import com.vishruth.linq.ui.theme.Spacing
 import com.vishruth.linq.ui.today.ConnectionChip
 
@@ -37,7 +38,7 @@ fun PhoneSection(state: PhoneSettingsState, onEvent: (SettingsEvent) -> Unit, mo
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(Strings.PAIRED_LAPTOP, style = MaterialTheme.typography.titleMedium)
-            RecessedWell(modifier = Modifier.fillMaxWidth()) {
+            GlassWell(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.padding(Spacing.lg),
                     verticalAlignment = Alignment.CenterVertically,
@@ -63,7 +64,8 @@ fun PhoneSection(state: PhoneSettingsState, onEvent: (SettingsEvent) -> Unit, mo
             state.lastError?.takeIf { state.connection != ConnectionState.CONNECTED }?.let { error ->
                 Text(
                     text = Strings.LAST_ERROR + ": " + error.text(),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error,
                 )
             }

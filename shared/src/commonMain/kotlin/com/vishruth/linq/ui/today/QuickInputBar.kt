@@ -3,14 +3,14 @@ package com.vishruth.linq.ui.today
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -20,27 +20,27 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.icons.LinqIcons
-import com.vishruth.linq.ui.theme.GlassElevation
+import com.vishruth.linq.ui.Strings
+import com.vishruth.linq.ui.theme.GlassBlur
 import com.vishruth.linq.ui.theme.GlassIconButton
 import com.vishruth.linq.ui.theme.GlassShapes
 import com.vishruth.linq.ui.theme.GlassSurface
 import com.vishruth.linq.ui.theme.LocalLinqColors
-import com.vishruth.linq.ui.theme.Spacing
 import com.vishruth.linq.ui.theme.pressScaled
 import com.vishruth.linq.ui.theme.rememberPressScale
+import com.vishruth.linq.ui.theme.Spacing
 
 private const val MAX_INPUT_LINES = 4
 
@@ -68,8 +68,7 @@ fun QuickInputBar(
         GlassSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = GlassShapes.bar,
-            fill = colors.glassBar,
-            elevation = GlassElevation.bar,
+            blur = GlassBlur.LARGE,
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = Spacing.xs, vertical = Spacing.xs),
@@ -109,11 +108,11 @@ fun QuickInputBar(
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
                         disabledIndicatorColor = Color.Transparent,
-                        cursorColor = colors.ink,
-                        focusedTextColor = colors.ink,
-                        unfocusedTextColor = colors.ink,
-                        focusedPlaceholderColor = colors.inkMuted,
-                        unfocusedPlaceholderColor = colors.inkMuted,
+                        cursorColor = colors.text,
+                        focusedTextColor = colors.text,
+                        unfocusedTextColor = colors.text,
+                        focusedPlaceholderColor = colors.textSecondary,
+                        unfocusedPlaceholderColor = colors.textSecondary,
                     ),
                 )
                 SendButton(enabled = text.isNotBlank(), onSend = onSend)
@@ -122,7 +121,7 @@ fun QuickInputBar(
     }
 }
 
-/** The carbon-ink round send button; it fades to the recessed paper tone when there is nothing to send. */
+/** The round glass send button; it dims when there is nothing to send. */
 @Composable
 private fun SendButton(enabled: Boolean, onSend: () -> Unit) {
     val colors = LocalLinqColors.current
@@ -134,10 +133,10 @@ private fun SendButton(enabled: Boolean, onSend: () -> Unit) {
         modifier = Modifier.pressScaled(scale),
         interactionSource = interaction,
         colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = colors.selection,
-            contentColor = colors.onSelection,
-            disabledContainerColor = colors.recessed,
-            disabledContentColor = colors.inkMuted,
+            containerColor = colors.buttonFillProminentActive,
+            contentColor = colors.text,
+            disabledContainerColor = colors.buttonFill,
+            disabledContentColor = colors.textMuted,
         ),
     ) {
         Icon(LinqIcons.Send, contentDescription = Strings.SEND)

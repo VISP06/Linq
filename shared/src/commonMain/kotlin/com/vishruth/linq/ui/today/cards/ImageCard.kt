@@ -1,16 +1,16 @@
 package com.vishruth.linq.ui.today.cards
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,22 +18,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.net.client.TransferProgress
-import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.format.formatFileSize
 import com.vishruth.linq.ui.icons.LinqIcons
+import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.theme.GlassCard
 import com.vishruth.linq.ui.theme.GlassShapes
-import com.vishruth.linq.ui.theme.TabularNumbers
 import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
+import com.vishruth.linq.ui.theme.TabularNumbers
 import com.vishruth.linq.ui.today.LoadedThumbnail
 import com.vishruth.linq.ui.today.ThumbnailLoader
 
@@ -66,7 +66,7 @@ fun ImageCard(
                 Strings.imageMeta(thumbnail?.width, thumbnail?.height, item.sizeBytes?.let(::formatFileSize)).ifEmpty { null },
             ).joinToString(" \u00B7 "),
             style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
-            color = LocalLinqColors.current.inkSecondary,
+            color = LocalLinqColors.current.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.MiddleEllipsis,
         )
@@ -97,7 +97,7 @@ private fun Preview(thumbnail: LoadedThumbnail?, state: FileCardState, onOpen: (
             .fillMaxWidth()
             .padding(end = Spacing.md)
             .clip(GlassShapes.well)
-            .background(LocalLinqColors.current.recessed),
+            .background(LocalLinqColors.current.buttonFill),
         contentAlignment = Alignment.Center,
     ) {
         if (thumbnail != null) {
@@ -112,7 +112,7 @@ private fun Preview(thumbnail: LoadedThumbnail?, state: FileCardState, onOpen: (
                 Icon(
                     imageVector = if (state == FileCardState.FAILED) LinqIcons.Error else LinqIcons.Image,
                     contentDescription = Strings.IMAGE_PREVIEW,
-                    tint = LocalLinqColors.current.inkMuted,
+                    tint = LocalLinqColors.current.textMuted,
                 )
             }
         }

@@ -1,18 +1,19 @@
 package com.vishruth.linq.ui.today
 
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,9 +26,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.net.client.TransferProgress
-import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.icons.LinqIcons
+import com.vishruth.linq.ui.Strings
+import com.vishruth.linq.ui.theme.glassSource
 import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.LocalReduceMotion
 import com.vishruth.linq.ui.theme.Spacing
 import com.vishruth.linq.ui.today.cards.ItemCard
 import com.vishruth.linq.ui.today.cards.ItemCardActions
@@ -52,7 +55,7 @@ fun FeedList(
     val listState = rememberLazyListState()
     LaunchedEffect(items.first().id) { listState.animateScrollToItem(0) }
     LazyColumn(
-        modifier = modifier,
+        modifier = modifier.glassSource(),
         state = listState,
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -80,12 +83,12 @@ private fun EmptyState(modifier: Modifier = Modifier) {
                 imageVector = LinqIcons.Inbox,
                 contentDescription = null,
                 modifier = Modifier.size(Spacing.emptyStateIcon),
-                tint = LocalLinqColors.current.inkMuted,
+                tint = LocalLinqColors.current.textMuted,
             )
             Text(
                 text = Strings.EMPTY_FEED,
                 style = MaterialTheme.typography.bodyLarge,
-                color = LocalLinqColors.current.inkSecondary,
+                color = LocalLinqColors.current.textSecondary,
                 textAlign = TextAlign.Center,
             )
         }
@@ -105,8 +108,10 @@ internal fun itemCardActions(item: Item, onEvent: (TodayEvent) -> Unit) = ItemCa
 )
 
 /** Spring placement for cards moving in the feed (new items push the others down smoothly). */
+@Composable
 internal fun feedPlacementSpec(): FiniteAnimationSpec<IntOffset> =
-    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+    if (LocalReduceMotion.current) snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
 
 /** Fade for cards arriving or leaving the feed. */
-internal fun feedFadeSpec(): FiniteAnimationSpec<Float> = spring(stiffness = Spring.StiffnessMediumLow)
+@Composable
+internal fun feedFadeSpec(): FiniteAnimationSpec<Float> = if (LocalReduceMotion.current) snap() else spring(stiffness = Spring.StiffnessMediumLow)

@@ -1,11 +1,11 @@
 package com.vishruth.linq.ui.today
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -24,9 +24,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.model.ConnectionState
-import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.icons.LinqIcons
-import com.vishruth.linq.ui.theme.GlassElevation
+import com.vishruth.linq.ui.Strings
+import com.vishruth.linq.ui.theme.GlassBlur
 import com.vishruth.linq.ui.theme.GlassIconButton
 import com.vishruth.linq.ui.theme.GlassPill
 import com.vishruth.linq.ui.theme.GlassShapes
@@ -49,12 +49,10 @@ fun TodayTopBar(
     modifier: Modifier = Modifier,
     onShiftClock: (() -> Unit)? = null,
 ) {
-    val colors = LocalLinqColors.current
     GlassSurface(
         modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.md),
         shape = GlassShapes.bar,
-        fill = colors.glassBar,
-        elevation = GlassElevation.bar,
+        blur = GlassBlur.LARGE,
     ) {
         Row(
             modifier = Modifier.heightIn(min = BAR_HEIGHT).padding(start = Spacing.lg, end = Spacing.xs),
@@ -79,7 +77,7 @@ fun TodayTopBar(
 }
 
 /**
- * "Update v1.2.0" in an E-Ink highlighter pill under the top bar, shown only after a check found a newer release.
+ * "Update v1.2.0" in a glass status pill under the top bar, shown only after a check found a newer release.
  * A tap opens the release; the small cross hides it for this version.
  */
 @Composable
@@ -88,14 +86,13 @@ fun UpdatePill(version: String, onOpen: () -> Unit, onDismiss: () -> Unit, modif
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         GlassPill(
             modifier = Modifier.semantics { contentDescription = Strings.updatePillDescription(version) },
-            container = colors.highlight,
-            content = colors.onHighlight,
+            content = colors.warning,
             onClick = onOpen,
             onClickLabel = Strings.GET_LATEST_RELEASE,
         ) {
-            Text(Strings.updatePill(version), style = MaterialTheme.typography.labelLarge, color = colors.onHighlight)
+            Text(Strings.updatePill(version), style = MaterialTheme.typography.labelLarge, color = colors.warning)
         }
-        GlassIconButton(LinqIcons.Close, Strings.DISMISS_UPDATE, onDismiss, tint = colors.inkSecondary)
+        GlassIconButton(LinqIcons.Close, Strings.DISMISS_UPDATE, onDismiss, tint = colors.textSecondary)
     }
 }
 
@@ -107,7 +104,7 @@ private fun DebugMenu(onAddSamples: () -> Unit, onClearAll: () -> Unit, onShiftC
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = LocalLinqColors.current.glassModal,
+            containerColor = LocalLinqColors.current.panel,
             shape = GlassShapes.well,
         ) {
             DropdownMenuItem(

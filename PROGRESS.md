@@ -1,4 +1,4 @@
-﻿# Progress
+# Progress
 
 ## Milestones
 - [x] M0 Foundation (2026-12-05)
@@ -327,6 +327,25 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
   - This needed Skiko's native renderer on the test classpath: `jvmTest` now has `compose.desktop.currentOs`, the plugin accessor `desktopApp` already uses (test only).
   - The renders found and fixed two real layout bugs at 360 dp. The connection banner squeezed its message into a one-word column next to "Find my laptop again" (it now stacks: message above, button right-aligned below). "Cancel" on the laptop PIN card was crushed to "Ca / nce / l" (button labels are now single-line, and button rows that can overflow use FlowRow).
   - The R8 keep check also covers the update DTO serializers now.
+### Glassmorphism restyle (not a milestone, one separate commit "Glassmorphism theme")
+- Replaced the paper-and-ink theme on both platforms. Visual only: layout, spacing, behaviour, navigation and tests are unchanged apart from the theme API (`LinqTheme(reduceTransparency, reduceMotion)`; the `darkTheme` parameter is gone because there is one scheme).
+- Style "avoid" cases that apply to Linq: accessibility (white text on a bright, colorful gradient) and low-end performance (blur). Mitigations: the contrast test below, Settings > Appearance switches (Reduce transparency, Reduce motion), and blur only on a few small surfaces.
+- Haze `dev.chrisbanes.haze:haze` and `haze-blur` 2.2.0 (latest stable, added through the version catalog). It works with Kotlin 2.4.21 and Compose Multiplatform 1.12.2 without changes. API used (2.x): `rememberHazeState`, `Modifier.hazeSource`, `Modifier.hazeBlur(HazeInput.Sources(state), HazeBlurStyle { ... })`. `HazeInput.Sources` is used because it also works across the dialog window. Below Android 12 Haze draws a plain tint instead of a blur; I set that tint to the solid-panel color at 60% so bars and pills stay readable over scrolling text (a white tint would put white text on white text). Not verified on a device.
+- Blur is applied only to: the top bars, the quick input bar, dialogs, the image preview, snackbars and pills (connection chip, update pill, filter pills). Cards and settings groups use fill + border + shadow only. The gradient and 3 blobs are one cached draw pass (`drawWithCache`, radial gradients, no `Modifier.blur`). The backdrop is drawn once in `App` behind the screen crossfade, so the crossfade never shows the window behind it.
+- Dialogs: Material `AlertDialog` replaced by `GlassDialog` (Compose `Dialog` window, light white 8% scrim). Android needs `expect/actual` (`DialogPlatform`) to remove the window dim; desktop sets `scrimColor` transparent.
+- Shadow: Compose has no x/y/blur shadow, so the card shadow is `Modifier.shadow(16.dp)` in black 12% (an approximation of 0 8dp 32dp).
+- Gradient and blob colors: the spec's tokens (GlassBlue/Violet/Pink/Teal) are kept, but the drawn gradient uses deepened versions of the same hues (`BackdropColors`), because the original ones cannot reach the contrast targets.
+- Contrast (WCAG, worst case = each gradient stop and each blob center over each stop, with the 15% white glass fill on top; `ContrastTest`):
+  - Before (spec tokens): white text min 2.61:1 (teal blob over blue), white 95% secondary text 2.43:1; stops alone 3.13 / 5.07 / 3.32.
+  - Fix 1, raise the white fill to 25%: white text min 2.32:1, i.e. worse (white fill lightens the background under white text). Not applied; `ContrastTest` asserts this.
+  - Fix 2 and 3, deepen the stops and blob colors within their hue, blob opacity kept at 50%: white text min 5.78:1, secondary text (white 95%) min 5.37:1. Stops: blue 0048AC, violet 6A00D0, pink A60D5E. Blobs: teal 0A4F4A, pink A60D5E, blue 0A44A0.
+  - The mandated status colors (success 86EFAC, warning FDE68A, error FDA4AF) reach 4.12 / 4.64 / 3.06:1 in the worst case, below 4.5. Fix 4: every place that uses them for text now uses 14 sp SemiBold or larger, which WCAG counts as large text (3:1). The test asserts 3:1.
+  - Minimum text size is 12 sp (`labelSmall` raised from 11 sp). Muted white (80%) is used for icons only.
+- Reduce motion default: `SettingsStore.reduceMotion` follows Android's `ANIMATOR_DURATION_SCALE == 0` until the user flips the switch (then the stored value wins). Desktop default is off. When on: no press/hover scale, no feed placement/fade springs, no screen crossfade, no `AnimatedVisibility`/`AnimatedContent` transitions, no chip color easing (the update refresh icon still spins, it shows progress).
+- Android system bars: transparent with light icons (`SystemBarStyle.dark`). The activity's window background before the first frame is still the old light theme (a brief flash on cold start is possible).
+- `PROMINENT` buttons are white 20% fill (the spec has only one button fill), hover/pressed 30%.
+- Verified: `:shared:jvmTest`, `:shared:allTests`, `:desktopApp:build`, `:androidApp:assembleDebug`, `:androidApp:lintDebug` all pass. New tests: `ContrastTest`, `AppearanceSettingsTest`, 3 in `SettingsStoreTest`.
+- Headless render: `ScreenRenderTest` (ImageComposeScene) now renders every screen with and without Reduce transparency, plus a dialog over the feed, to `shared/build/screen-renders/` (not committed). I looked at Today, Phone settings and the dialog: text is legible, backdrop and blur are present. One thing looks off in the render: a small bright spot at the left edge of the input bar (probably the blur sampling the progress bar behind it). Check on the real UI.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -510,6 +529,16 @@ Quit the installed Linq (tray > Quit) before `.\gradlew.bat :desktopApp:run`, ot
 6. After the next real release (for example v1.0.2), on a 1.0.1 build: Check says "Version 1.0.2 is available.", **Get latest release** opens the `-windows.exe` (PC) or `-android.apk` (phone) download in the browser, and the yellow "Update v1.0.2" pill shows under the top bar. Tap it: same link. Tap the cross: it disappears and stays gone after a restart (until an even newer release).
 7. Turn on "Check for updates automatically", restart: one check (visible in `%APPDATA%\Linq\logs\linq.log` as "Update check: latest ..."). Restart again within 24 h: no second check.
 8. Android: the card shows "If you installed a debug build, uninstall it before installing the release APK." TalkBack reads the chip, the update pill ("Version ... is available. Opens the release.") and each switch with its state.
+### Glassmorphism restyle
+1. Every screen (Today, History, Settings, Pairing, the dialogs, the image preview, the drop overlay) on the phone emulator and on the desktop. Switch the system to light and then dark mode: it must look the same.
+2. Add sample items (debug menu) or send ~30 notes, then scroll the feed slowly under the top bar and the input bar: the blur should be visible, text under the bars should not be hard to read.
+3. Phone: open the keyboard in the input bar (the bar moves up, nothing is cut off). On an Android 11 or older emulator, check that the bars still read well (they use a plain dark-violet tint instead of the blur).
+4. Desktop: shrink the window to its minimum size (420 x 600): nothing overlaps or is cut.
+5. Desktop: press Tab through the screens: every button, pill and icon shows a 2 dp white focus ring; Esc still leaves History/Settings and closes dialogs.
+6. Settings > Appearance: "Reduce transparency" makes every surface solid dark violet with no blur and takes effect at once; "Reduce motion" removes hover/press scaling, list and screen animations. Both survive a restart. On the phone with "Remove animations" on (or animator scale 0 in developer options), Reduce motion should be on by default.
+7. Phone, in bright light or outdoors: can you read the smallest text (12 sp timestamps and help lines)? If not, tell me and I will raise the sizes.
+8. Phone: scroll a long feed quickly and look for jank (blur on the bars is the expensive part). If it stutters, turn on Reduce transparency to compare.
+9. Revert: `git revert` the commit "Glassmorphism theme" (a separate commit).
 ## Known issues
 - M0 (resolved in M12): `targetFormats` is now Exe and Msi only.
 - M1: Android createThumbnail and AndroidData are not covered by automated tests (no instrumented tests yet). First real use is in M2/M8.
@@ -594,3 +623,4 @@ Quit the installed Linq (tray > Quit) before `.\gradlew.bat :desktopApp:run`, ot
 - UI redesign: the frosted surfaces are translucent, not blurred (see Decisions). Content under the floating bars shows through faintly instead of being blurred.
 - Update check: never run from the app against the live API by the agent. The client, parsing, asset choice, errors and the token separation are covered with MockEngine tests, and the real response shape was checked once from the shell. Manual checks 4 to 7 cover the real path. CIO's HTTPS from the packaged desktop runtime (modules include `jdk.crypto.ec`) is expected to work but was not tried.
 - Update check: GitHub's anonymous API limit is 60 requests per hour per IP. Shared networks (hostel Wi-Fi) can hit it; the app then says "GitHub is limiting requests right now" and the user can try again later.
+- Glassmorphism restyle: Haze blur and the Android < 12 fallback are not tested on a device. The light window background before the first frame on Android was not changed. The three status colors are below 4.5:1 in the worst case and rely on the large-text rule (see Decisions).

@@ -1,25 +1,29 @@
 package com.vishruth.linq.data
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.vishruth.linq.update.UpdateSettings
 import kotlin.uuid.Uuid
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
 
-/** Persistent app settings. Reads are Flows, writes are suspend functions. */
+/**
+ * Persistent app settings. Reads are Flows, writes are suspend functions. [systemReduceMotion] is the default of
+ * [reduceMotion] until the user chooses (the phone passes "Android animations are off").
+ */
 class SettingsStore(
     private val dataStore: DataStore<Preferences>,
     private val defaultDeviceName: String,
+    private val systemReduceMotion: () -> Boolean = { false },
     private val newId: () -> String = { Uuid.random().toString() },
 ) : SyncSettings, UpdateSettings {
     /** Stable id of this device. Generated on first use and never changes afterwards. */
@@ -79,6 +83,16 @@ class SettingsStore(
     /** Phone only: the notification permission prompt was already shown (or declined), so do not ask again. */
     val notificationPromptDone: Flow<Boolean> = dataStore.data
         .map { it[NOTIFICATION_PROMPT_DONE] ?: false }
+        .distinctUntilChanged()
+
+    /** Appearance: draw every glass surface as the solid panel, without blur. Off by default. */
+    val reduceTransparency: Flow<Boolean> = dataStore.data
+        .map { it[REDUCE_TRANSPARENCY] ?: DEFAULT_REDUCE_TRANSPARENCY }
+        .distinctUntilChanged()
+
+    /** Appearance: no scale, hover, spring or crossfade animations. Until the user chooses it follows the system. */
+    val reduceMotion: Flow<Boolean> = dataStore.data
+        .map { it[REDUCE_MOTION] ?: systemReduceMotion() }
         .distinctUntilChanged()
 
     override val autoCheckUpdates: Flow<Boolean> = dataStore.data
@@ -184,6 +198,14 @@ class SettingsStore(
     override suspend fun setDismissedUpdateTag(tag: String) {
         dataStore.edit { it[DISMISSED_UPDATE_TAG] = tag }
     }
+    suspend fun setReduceTransparency(enabled: Boolean) {
+        dataStore.edit { it[REDUCE_TRANSPARENCY] = enabled }
+    }
+
+    suspend fun setReduceMotion(enabled: Boolean) {
+        dataStore.edit { it[REDUCE_MOTION] = enabled }
+    }
+
     suspend fun setStartWithWindows(enabled: Boolean) {
         dataStore.edit { it[START_WITH_WINDOWS] = enabled }
     }
@@ -202,10 +224,13 @@ class SettingsStore(
         const val DEFAULT_START_WITH_WINDOWS = false
         const val DEFAULT_START_ON_BOOT = true
         const val DEFAULT_DISCOVERABLE = true
+        const val DEFAULT_REDUCE_TRANSPARENCY = false
 
         /** The update check never runs on its own unless the user turns it on. */
         const val DEFAULT_AUTO_CHECK_UPDATES = false
 
+        val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
+        val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
         val DEVICE_ID = stringPreferencesKey("device_id")
         val DEVICE_NAME = stringPreferencesKey("device_name")
         val PAIRING_HOST = stringPreferencesKey("pairing_host")

@@ -2,9 +2,11 @@ package com.vishruth.linq
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import com.vishruth.linq.notify.NotificationPermissionPrompt
 import com.vishruth.linq.ui.App
@@ -15,7 +17,11 @@ class MainActivity : ComponentActivity() {
     private val todayRequests = Channel<Unit>(Channel.CONFLATED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Transparent bars with light icons: the screens always draw the dark-ish gradient behind them.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         handle(intent)
 

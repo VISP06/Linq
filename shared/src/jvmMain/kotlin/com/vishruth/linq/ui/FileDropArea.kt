@@ -21,14 +21,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.DragData
 import androidx.compose.ui.draganddrop.dragData
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
 import com.vishruth.linq.ui.icons.LinqIcons
-import com.vishruth.linq.ui.theme.GlassElevation
+import com.vishruth.linq.ui.theme.GlassBlur
 import com.vishruth.linq.ui.theme.GlassShapes
 import com.vishruth.linq.ui.theme.GlassSurface
 import com.vishruth.linq.ui.theme.LinqTheme
@@ -85,13 +85,13 @@ private fun DropOverlay() {
     LinqTheme {
         val colors = LocalLinqColors.current
         Box(
-            modifier = Modifier.fillMaxSize().background(colors.glassModal).padding(Spacing.lg),
+            modifier = Modifier.fillMaxSize().background(colors.scrim).padding(Spacing.lg),
             contentAlignment = Alignment.Center,
         ) {
             GlassSurface(
-                modifier = Modifier.fillMaxSize().border(Spacing.dropBorder, colors.ink, GlassShapes.card),
+                modifier = Modifier.fillMaxSize().border(Spacing.dropBorder, colors.text, GlassShapes.card),
                 shape = GlassShapes.card,
-                elevation = GlassElevation.modal,
+                blur = GlassBlur.LARGE,
             ) {
                 Column(
                     modifier = Modifier.align(Alignment.Center),
@@ -101,10 +101,10 @@ private fun DropOverlay() {
                     Icon(
                         imageVector = LinqIcons.AttachFile,
                         contentDescription = null,
-                        tint = colors.ink,
+                        tint = colors.text,
                         modifier = Modifier.size(Spacing.emptyStateIcon),
                     )
-                    Text(text = Strings.DROP_FILES, style = MaterialTheme.typography.titleLarge, color = colors.ink)
+                    Text(text = Strings.DROP_FILES, style = MaterialTheme.typography.titleLarge, color = colors.text)
                 }
             }
         }

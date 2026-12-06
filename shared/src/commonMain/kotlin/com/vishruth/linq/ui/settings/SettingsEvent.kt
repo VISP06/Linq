@@ -64,4 +64,10 @@ sealed interface SettingsEvent {
     data object OpenLatestRelease : SettingsEvent
 
     data class AutoCheckUpdatesChanged(val enabled: Boolean) : SettingsEvent
+
+    /** Appearance: "Reduce transparency". */
+    data class ReduceTransparencyChanged(val enabled: Boolean) : SettingsEvent
+
+    /** Appearance: "Reduce motion". */
+    data class ReduceMotionChanged(val enabled: Boolean) : SettingsEvent
 }

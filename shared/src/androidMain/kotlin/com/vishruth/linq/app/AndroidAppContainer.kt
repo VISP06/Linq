@@ -1,6 +1,7 @@
 package com.vishruth.linq.app
 
 import android.content.Context
+import android.provider.Settings
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
 import com.vishruth.linq.core.Constants
@@ -12,13 +13,13 @@ import com.vishruth.linq.data.DefaultPairingRepository
 import com.vishruth.linq.data.RoomItemRepository
 import com.vishruth.linq.data.SettingsStore
 import com.vishruth.linq.model.DeviceSource
-import com.vishruth.linq.net.client.LinqApiClient
 import com.vishruth.linq.net.client.LaptopFinder
+import com.vishruth.linq.net.client.LinqApiClient
 import com.vishruth.linq.net.client.LinqApiFactory
+import com.vishruth.linq.net.client.linqHttpClient
 import com.vishruth.linq.net.client.PortScanner
 import com.vishruth.linq.net.client.SyncEngine
 import com.vishruth.linq.net.client.TransferTracker
-import com.vishruth.linq.net.client.linqHttpClient
 import com.vishruth.linq.platform.AndroidClipboardManager
 import com.vishruth.linq.platform.AndroidEmulatorDetector
 import com.vishruth.linq.platform.AndroidFileOpener
@@ -27,16 +28,16 @@ import com.vishruth.linq.platform.AndroidImageClipboard
 import com.vishruth.linq.platform.AndroidNetworkWatcher
 import com.vishruth.linq.platform.AndroidPhoneSystemSettings
 import com.vishruth.linq.platform.AndroidUriOpener
-import com.vishruth.linq.platform.LocalNetworkAccess
-import com.vishruth.linq.platform.StoragePermission
-import com.vishruth.linq.platform.StoredFiles
 import com.vishruth.linq.platform.defaultDeviceName
 import com.vishruth.linq.platform.discovery.NsdDiscoveryService
+import com.vishruth.linq.platform.LocalNetworkAccess
 import com.vishruth.linq.platform.share.SharedFileImporter
+import com.vishruth.linq.platform.StoragePermission
+import com.vishruth.linq.platform.StoredFiles
 import com.vishruth.linq.update.GitHubReleaseUpdateChecker
 import com.vishruth.linq.update.UpdateController
-import com.vishruth.linq.update.UpdatePlatform
 import com.vishruth.linq.update.updateHttpClient
+import com.vishruth.linq.update.UpdatePlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
@@ -45,6 +46,10 @@ import kotlinx.coroutines.SupervisorJob
  * drives directly.
  */
 class AndroidAppGraph(val container: AppContainer, val sync: SyncEngine, val shareImporter: SharedFileImporter)
+
+/** True when Android's animator duration scale is 0 (Settings > Developer options, or "Remove animations"). */
+private fun animationsDisabled(context: Context): Boolean =
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
 object AndroidAppContainer {
     /**
@@ -60,7 +65,11 @@ object AndroidAppContainer {
         val appContext = context.applicationContext
         val database = AndroidData.createDatabase(appContext)
         val fileStore = AndroidData.createFileStore(appContext, dispatchers)
-        val settings = SettingsStore(AndroidData.createSettingsDataStore(appContext, scope), defaultDeviceName())
+        val settings = SettingsStore(
+            AndroidData.createSettingsDataStore(appContext, scope),
+            defaultDeviceName(),
+            systemReduceMotion = { animationsDisabled(appContext) },
+        )
 
         val httpClient = linqHttpClient()
         val apiFactory = LinqApiFactory { address, token ->

@@ -1,6 +1,9 @@
 package com.vishruth.linq.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.vishruth.linq.app.AppRole
@@ -27,7 +30,9 @@ import com.vishruth.linq.ui.settings.SettingsScreen
 import com.vishruth.linq.ui.settings.SettingsUiState
 import com.vishruth.linq.ui.settings.StorageSettingsState
 import com.vishruth.linq.ui.settings.PairingUiState as LaptopPairingUiState
+import com.vishruth.linq.ui.theme.GlassBackdrop
 import com.vishruth.linq.ui.theme.LinqTheme
+import com.vishruth.linq.ui.today.LinqAlertDialog
 import com.vishruth.linq.ui.today.ThumbnailLoader
 import com.vishruth.linq.ui.today.TodayScreen
 import com.vishruth.linq.ui.today.TodayUiState
@@ -40,8 +45,8 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * Composes, lays out and draws the real screens off-screen (no window, no app instance) in light and dark mode, over
- * several frames so the animations run. Catches composition-time crashes the ViewModel tests cannot see, and writes
+ * Composes, lays out and draws the real screens off-screen (no window, no app instance) on the glass backdrop with and
+ * without Reduce transparency, over several frames so the animations run. Catches composition-time crashes the ViewModel tests cannot see, and writes
  * PNGs to `shared/build/screen-renders/` for a visual check.
  */
 class ScreenRenderTest {
@@ -60,13 +65,15 @@ class ScreenRenderTest {
 
     /** 540 x 1200 px at 1.5x is a 360 x 800 dp phone, the common Android size. */
     private fun render(name: String, width: Int = 540, height: Int = 1200, content: @Composable () -> Unit) {
-        for (dark in listOf(false, true)) {
-            val scene = ImageComposeScene(width, height, Density(1.5f)) { LinqTheme(darkTheme = dark) { content() } }
+        for (reduced in listOf(false, true)) {
+            val scene = ImageComposeScene(width, height, Density(1.5f)) {
+                LinqTheme(reduceTransparency = reduced) { GlassBackdrop(Modifier.fillMaxSize()) { content() } }
+            }
             try {
                 var image = scene.render(0)
                 for (frame in 1..30) image = scene.render(frame * 33_000_000L)
                 val png = requireNotNull(image.encodeToData()) { "could not encode $name" }.bytes
-                val file = File(outDir, "$name-${if (dark) "dark" else "light"}.png")
+                val file = File(outDir, "$name-${if (reduced) "solid" else "glass"}.png")
                 file.writeBytes(png)
                 assertTrue(file.length() > 1_000, "$name rendered an image")
             } finally {
@@ -179,5 +186,24 @@ class ScreenRenderTest {
     @Test
     fun pairingRenders() = render("pairing") {
         PairingScreen(state = PairingUiState(host = "10.0.2.2", port = "48721", pin = "123456", showEmulatorShortcut = true), onEvent = {})
+    }
+
+    @Test
+    fun confirmationDialogRendersOverTheFeed() = render("dialog") {
+        Box {
+            TodayScreen(
+                state = TodayUiState(items = items, isLoaded = true, connection = ConnectionState.CONNECTED),
+                onEvent = {},
+                thumbnailLoader = thumbnails,
+                clock = clock,
+                sendOnEnter = true,
+                role = AppRole.PHONE,
+                onOpenHistory = {},
+                onOpenSettings = {},
+                notice = null,
+                onNoticeShown = {},
+            )
+            LinqAlertDialog(onDismiss = {}, title = Strings.CLEAR_ALL_TITLE, text = Strings.CLEAR_ALL_TEXT, confirmLabel = Strings.CLEAR, onConfirm = {})
+        }
     }
 }

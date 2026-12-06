@@ -2,9 +2,9 @@ package com.vishruth.linq.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
+import com.vishruth.linq.ui.theme.GlassTeal
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
@@ -42,22 +43,22 @@ internal fun SwitchRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(help, style = MaterialTheme.typography.bodySmall, color = LocalLinqColors.current.inkSecondary)
+            Text(help, style = MaterialTheme.typography.bodySmall, color = LocalLinqColors.current.textSecondary)
         }
         Switch(checked = checked, onCheckedChange = null, enabled = enabled, colors = linqSwitchColors())
     }
 }
 
-/** iOS-like E-Ink switch: carbon-ink track with a paper thumb when on, recessed paper track when off. */
+/** Glass switch: a white thumb on a teal track when on, on a white 20% track with a white outline when off. */
 @Composable
 internal fun linqSwitchColors() = LocalLinqColors.current.let { colors ->
     SwitchDefaults.colors(
-        checkedThumbColor = colors.onSelection,
-        checkedTrackColor = colors.selection,
-        checkedBorderColor = colors.selection,
-        uncheckedThumbColor = colors.canvas,
-        uncheckedTrackColor = colors.recessed,
-        uncheckedBorderColor = colors.inkMuted,
+        checkedThumbColor = colors.text,
+        checkedTrackColor = GlassTeal,
+        checkedBorderColor = colors.text,
+        uncheckedThumbColor = colors.text,
+        uncheckedTrackColor = colors.buttonFillProminent,
+        uncheckedBorderColor = colors.text,
     )
 }
 

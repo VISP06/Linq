@@ -4,15 +4,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -20,20 +20,21 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.net.ServerState
 import com.vishruth.linq.ui.GlassTopBar
 import com.vishruth.linq.ui.Strings
-import com.vishruth.linq.ui.theme.AmbientBackdrop
 import com.vishruth.linq.ui.theme.GlassCard
+import com.vishruth.linq.ui.theme.glassSource
 import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
 import com.vishruth.linq.ui.today.CenteredColumn
@@ -70,7 +71,7 @@ fun SettingsScreen(
         onEvent(SettingsEvent.MessageShown(message.key))
     }
 
-    AmbientBackdrop(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
@@ -89,6 +90,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .widthIn(max = Spacing.maxContentWidth)
                         .fillMaxWidth()
+                        .glassSource()
                         .verticalScroll(rememberScrollState())
                         .padding(start = Spacing.lg, end = Spacing.lg, top = bars.calculateTopPadding() + Spacing.xs, bottom = Spacing.lg),
                     verticalArrangement = Arrangement.spacedBy(Spacing.lg),
@@ -105,7 +107,8 @@ fun SettingsScreen(
                             Text(
                                 text = state.server.label(),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = if (state.server is ServerState.Failed) colors.error else colors.inkSecondary,
+                                fontWeight = if (state.server is ServerState.Failed) FontWeight.SemiBold else null,
+                                color = if (state.server is ServerState.Failed) colors.error else colors.textSecondary,
                             )
                         }
                         state.clipboard?.let { SettingsCard { ClipboardSection(it, onEvent) } }
@@ -120,6 +123,7 @@ fun SettingsScreen(
                     }
                     state.phone?.let { SettingsCard { PhoneSection(it, onEvent) } }
                     state.autostart?.let { SettingsCard { AutostartSection(it, onEvent) } }
+                    state.appearance?.let { SettingsCard { AppearanceSection(it, onEvent) } }
                     state.storage?.let { SettingsCard { StorageSection(it, onEvent) } }
                     state.about?.let { SettingsCard { AboutSection(it, onEvent) } }
                 }
@@ -158,7 +162,7 @@ fun SettingsScreen(
     }
 }
 
-/** One inset frosted card of the grouped Settings list. */
+/** One inset glass card of the grouped Settings list. */
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     GlassCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md), content = content)

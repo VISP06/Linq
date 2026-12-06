@@ -4,43 +4,36 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -48,19 +41,24 @@ import com.vishruth.linq.net.client.AddressError
 import com.vishruth.linq.net.client.ApiError
 import com.vishruth.linq.net.discovery.DiscoveredServer
 import com.vishruth.linq.ui.GlassTopBar
-import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.icons.LinqIcons
-import com.vishruth.linq.ui.theme.AmbientBackdrop
+import com.vishruth.linq.ui.Strings
+import com.vishruth.linq.ui.theme.GlassButton
+import com.vishruth.linq.ui.theme.GlassButtonStyle
 import com.vishruth.linq.ui.theme.GlassCard
+import com.vishruth.linq.ui.theme.GlassPill
+import com.vishruth.linq.ui.theme.GlassShapes
+import com.vishruth.linq.ui.theme.glassSource
+import com.vishruth.linq.ui.theme.GlassSurface
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.Spacing
 import com.vishruth.linq.ui.theme.TabularNumbers
 import com.vishruth.linq.ui.today.CenteredColumn
-import com.vishruth.linq.ui.theme.Spacing
 
 @Composable
 fun PairingScreen(state: PairingUiState, onEvent: (PairingUiEvent) -> Unit, modifier: Modifier = Modifier) {
-    AmbientBackdrop(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
@@ -78,6 +76,7 @@ fun PairingScreen(state: PairingUiState, onEvent: (PairingUiEvent) -> Unit, modi
                     modifier = Modifier
                         .widthIn(max = Spacing.maxContentWidth)
                         .fillMaxWidth()
+                        .glassSource()
                         .verticalScroll(rememberScrollState())
                         .padding(start = Spacing.lg, end = Spacing.lg, top = bars.calculateTopPadding() + Spacing.xs, bottom = Spacing.lg),
                     verticalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -88,7 +87,7 @@ fun PairingScreen(state: PairingUiState, onEvent: (PairingUiEvent) -> Unit, modi
                         Text(
                             text = Strings.PAIRING_EXPLANATION,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = LocalLinqColors.current.inkSecondary,
+                            color = LocalLinqColors.current.textSecondary,
                         )
                         AddressFields(state, onEvent)
                         if (state.discoveryAvailable) DiscoveredLaptops(state.discovered, onEvent)
@@ -118,11 +117,10 @@ private fun AddressFields(state: PairingUiState, onEvent: (PairingUiEvent) -> Un
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
     )
     if (state.showEmulatorShortcut) {
-        AssistChip(
-            onClick = { onEvent(PairingUiEvent.UseEmulatorAddress) },
-            label = { Text(Strings.USE_EMULATOR_ADDRESS) },
-            leadingIcon = { Icon(LinqIcons.Laptop, contentDescription = null, modifier = Modifier.size(Spacing.badgeIcon)) },
-        )
+        GlassPill(onClick = { onEvent(PairingUiEvent.UseEmulatorAddress) }) {
+            Icon(LinqIcons.Laptop, contentDescription = null, modifier = Modifier.size(Spacing.badgeIcon))
+            Text(Strings.USE_EMULATOR_ADDRESS, style = MaterialTheme.typography.labelLarge)
+        }
     }
     OutlinedTextField(
         value = state.port,
@@ -168,7 +166,7 @@ private fun PinField(state: PairingUiState, onEvent: (PairingUiEvent) -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         label = { Text(Strings.PIN_FIELD) },
         singleLine = true,
-        textStyle = MaterialTheme.typography.headlineSmall.merge(TabularNumbers),
+        textStyle = MaterialTheme.typography.headlineMedium.merge(TabularNumbers),
         visualTransformation = PinVisualTransformation,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onEvent(PairingUiEvent.Pair) }),
@@ -182,6 +180,7 @@ private fun Feedback(state: PairingUiState) {
         error != null -> Text(
             text = error.text(state.lockedSecondsLeft),
             style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.error,
         )
         state.testResult is TestResult.Found -> Text(
@@ -200,37 +199,30 @@ private fun Feedback(state: PairingUiState) {
 @Composable
 private fun Actions(state: PairingUiState, onEvent: (PairingUiEvent) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { onEvent(PairingUiEvent.TestConnection) }, enabled = state.canTest) {
-            if (state.isTesting) Progress()
-            Text(Strings.TEST_CONNECTION)
-        }
-        Button(onClick = { onEvent(PairingUiEvent.Pair) }, enabled = state.canPair) {
-            if (state.isPairing) Progress()
-            Text(Strings.PAIR)
-        }
+        GlassButton(text = Strings.TEST_CONNECTION, onClick = { onEvent(PairingUiEvent.TestConnection) }, enabled = state.canTest, busy = state.isTesting)
+        GlassButton(
+            text = Strings.PAIR,
+            onClick = { onEvent(PairingUiEvent.Pair) },
+            enabled = state.canPair,
+            style = GlassButtonStyle.PROMINENT,
+            busy = state.isPairing,
+        )
     }
 }
 
 @Composable
-private fun Progress() {
-    CircularProgressIndicator(modifier = Modifier.size(ButtonDefaults.IconSize), strokeWidth = Spacing.progressStroke)
-    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-}
-
-@Composable
 private fun RevokedNotice(onDismiss: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
-    ) {
+    GlassSurface(modifier = Modifier.fillMaxWidth(), shape = GlassShapes.bar) {
         Row(
             modifier = Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(Strings.REVOKED_NOTICE, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(
+                Strings.REVOKED_NOTICE,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.weight(1f),
+            )
             TextButton(onClick = onDismiss) { Text(Strings.OK) }
         }
     }

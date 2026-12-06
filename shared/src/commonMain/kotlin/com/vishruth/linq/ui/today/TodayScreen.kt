@@ -9,37 +9,38 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
 import com.vishruth.linq.app.AppRole
 import com.vishruth.linq.core.Clock
-import com.vishruth.linq.ui.theme.AmbientBackdrop
+import com.vishruth.linq.ui.theme.glassEnter
+import com.vishruth.linq.ui.theme.glassExit
 import com.vishruth.linq.ui.theme.Spacing
 import kotlinx.coroutines.delay
 
 private const val CLOCK_TICK_MILLIS = 30_000L
 
 /**
- * Today: the feed scrolls underneath a floating frosted top bar (with the filter pills, the connection banner and the
- * update pill) and a floating compose pill, on the paper canvas with its soft light blooms.
+ * Today: the feed scrolls underneath a floating blurred glass top bar (with the filter pills, the connection banner and the
+ * update pill) and a floating glass compose bar, over the shared glass backdrop.
  */
 @Composable
 fun TodayScreen(
@@ -71,7 +72,7 @@ fun TodayScreen(
 
     FeedOverlays(state, onEvent, thumbnailLoader, snackbarHostState)
 
-    AmbientBackdrop(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
@@ -92,8 +93,8 @@ fun TodayScreen(
                     AnimatedVisibility(
                         visible = release != null,
                         modifier = Modifier.align(Alignment.End),
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
+                        enter = glassEnter(fadeIn() + expandVertically()),
+                        exit = glassExit(fadeOut() + shrinkVertically()),
                     ) {
                         UpdatePill(
                             version = release?.version?.toString() ?: release?.tag.orEmpty(),
@@ -103,7 +104,11 @@ fun TodayScreen(
                         )
                     }
                     val error = state.visibleConnectionError
-                    AnimatedVisibility(visible = error != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    AnimatedVisibility(
+                        visible = error != null,
+                        enter = glassEnter(fadeIn() + expandVertically()),
+                        exit = glassExit(fadeOut() + shrinkVertically()),
+                    ) {
                         error?.let {
                             ConnectionBanner(
                                 error = it,

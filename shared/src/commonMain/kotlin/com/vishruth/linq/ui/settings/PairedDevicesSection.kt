@@ -2,9 +2,9 @@ package com.vishruth.linq.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,13 +12,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.vishruth.linq.net.PairedDeviceInfo
-import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.format.formatRelativeTime
 import com.vishruth.linq.ui.icons.LinqIcons
+import com.vishruth.linq.ui.Strings
+import com.vishruth.linq.ui.theme.GlassWell
 import com.vishruth.linq.ui.theme.LocalLinqColors
-import com.vishruth.linq.ui.theme.RecessedWell
 import com.vishruth.linq.ui.theme.Spacing
 
 @Composable
@@ -38,7 +39,7 @@ fun PairedDevicesSection(
             )
         }
         devices.forEach { device ->
-            RecessedWell(modifier = Modifier.fillMaxWidth()) {
+            GlassWell(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
@@ -58,8 +59,9 @@ fun PairedDevicesSection(
                             } else {
                                 Strings.lastSeen(formatRelativeTime(device.lastSeenAt, nowMillis))
                             },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (device.online) LocalLinqColors.current.success else LocalLinqColors.current.inkSecondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (device.online) FontWeight.SemiBold else null,
+                            color = if (device.online) LocalLinqColors.current.success else LocalLinqColors.current.textSecondary,
                         )
                     }
                     TextButton(onClick = { onUnpair(device) }) { Text(Strings.UNPAIR, color = LocalLinqColors.current.error) }

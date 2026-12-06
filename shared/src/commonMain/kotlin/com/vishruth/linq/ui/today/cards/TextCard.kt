@@ -2,10 +2,10 @@ package com.vishruth.linq.ui.today.cards
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,10 +20,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.ItemType
-import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.icons.LinqIcons
+import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.theme.GlassCard
 import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.LocalReduceMotion
 import com.vishruth.linq.ui.theme.Spacing
 
 private const val COLLAPSED_LINES = 6
@@ -51,17 +52,17 @@ fun TextCard(
         Text(
             text = item.text.orEmpty(),
             style = MaterialTheme.typography.bodyLarge,
-            color = LocalLinqColors.current.ink,
+            color = LocalLinqColors.current.text,
             textDecoration = if (isLink) TextDecoration.Underline else null,
             maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
             overflow = TextOverflow.Ellipsis,
             onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
-            modifier = Modifier.padding(end = Spacing.md).animateContentSize(),
+            modifier = Modifier.padding(end = Spacing.md).then(if (LocalReduceMotion.current) Modifier else Modifier.animateContentSize()),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (overflows || expanded) {
                 TextButton(onClick = { expanded = !expanded }) {
-                    Text(if (expanded) Strings.SHOW_LESS else Strings.SHOW_MORE, color = LocalLinqColors.current.inkSecondary)
+                    Text(if (expanded) Strings.SHOW_LESS else Strings.SHOW_MORE, color = LocalLinqColors.current.textSecondary)
                 }
             }
             Row(modifier = Modifier.weight(1f).padding(end = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
