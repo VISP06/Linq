@@ -27,6 +27,12 @@ import com.vishruth.linq.platform.OpenResult
 import com.vishruth.linq.platform.SaveResult
 import com.vishruth.linq.platform.UriOpener
 import com.vishruth.linq.ui.today.Feed
+import com.vishruth.linq.update.FakeUpdateSettings
+import com.vishruth.linq.update.RecordingUriOpener
+import com.vishruth.linq.update.UpdateCheckResult
+import com.vishruth.linq.update.UpdateController
+import com.vishruth.linq.update.UpdatePlatform
+import com.vishruth.linq.update.release
 import com.vishruth.linq.ui.today.MessageType
 import com.vishruth.linq.ui.today.TodayEvent
 import com.vishruth.linq.ui.today.TodayViewModel
@@ -109,6 +115,7 @@ class TodayViewModelTest {
         shiftClock: (() -> Unit)? = null,
         connectionError: StateFlow<ConnectionError?>? = null,
         findLaptop: (() -> Unit)? = null,
+        updates: UpdateController? = null,
     ) = TodayViewModel(
         repository = repository,
         clipboard = clipboard,
@@ -130,6 +137,7 @@ class TodayViewModelTest {
         shiftClock = shiftClock,
         connectionError = connectionError,
         findLaptop = findLaptop,
+        updates = updates,
         newId = { "id-${ids++}" },
     )
 
@@ -755,5 +763,36 @@ class TodayViewModelTest {
         val desktop = viewModel()
         assertNull(desktop.uiState.value.visibleConnectionError)
         assertFalse(desktop.uiState.value.canFindLaptop)
+    }
+
+    @Test
+    fun theUpdatePillAppearsOnlyAfterACheckFoundANewerReleaseAndCanBeDismissed() = runTest {
+        val settings = FakeUpdateSettings()
+        val updateOpener = RecordingUriOpener()
+        var result: UpdateCheckResult = UpdateCheckResult.UpToDate(release("v1.0.1"))
+        val updates = UpdateController({ result }, settings, Clock { now }, backgroundScope, updateOpener, UpdatePlatform.ANDROID, "1.0.1")
+        val vm = viewModel(updates = updates)
+        runCurrent()
+        assertNull(vm.uiState.value.updateRelease, "no pill before any check")
+
+        updates.check()
+        runCurrent()
+        assertNull(vm.uiState.value.updateRelease, "no pill when up to date")
+
+        result = UpdateCheckResult.Available(release("v1.2.0"))
+        updates.check()
+        runCurrent()
+        assertEquals("v1.2.0", vm.uiState.value.updateRelease?.tag)
+
+        vm.onEvent(TodayEvent.OpenUpdate)
+        assertEquals(listOf("https://github.com/VISP06/Linq/releases/download/v1.2.0/Linq-android.apk"), updateOpener.opened)
+
+        vm.onEvent(TodayEvent.DismissUpdate)
+        runCurrent()
+        assertNull(vm.uiState.value.updateRelease)
+        assertEquals("v1.2.0", settings.dismissedUpdateTag.value)
+
+        val history = viewModel(feed = Feed.HISTORY)
+        assertNull(history.uiState.value.updateRelease, "History never shows the pill")
     }
 }

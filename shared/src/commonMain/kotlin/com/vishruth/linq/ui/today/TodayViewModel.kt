@@ -29,6 +29,7 @@ import com.vishruth.linq.platform.SaveResult
 import com.vishruth.linq.platform.UriOpener
 import com.vishruth.linq.ui.history.groupByDay
 import com.vishruth.linq.net.ConnectionError
+import com.vishruth.linq.update.UpdateController
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -77,6 +78,7 @@ class TodayViewModel(
     private val shiftClock: (() -> Unit)? = null,
     private val connectionError: StateFlow<ConnectionError?>? = null,
     private val findLaptop: (() -> Unit)? = null,
+    private val updates: UpdateController? = null,
     private val undoWindowMillis: Long = UNDO_WINDOW_MILLIS,
     private val newId: () -> String = { Uuid.random().toString() },
 ) : ViewModel() {
@@ -98,6 +100,12 @@ class TodayViewModel(
     init {
         viewModelScope.launch {
             connection.collect { state -> mutableState.update { it.copy(connection = state) } }
+        }
+        updates?.let { controller ->
+            viewModelScope.launch {
+                combine(controller.status, controller.dismissedTag) { status, dismissed -> UpdateController.pillRelease(status, dismissed) }
+                    .collect { release -> mutableState.update { it.copy(updateRelease = release) } }
+            }
         }
         connectionError?.let { errors ->
             viewModelScope.launch { errors.collect { error -> mutableState.update { it.copy(connectionError = error) } } }
@@ -148,6 +156,8 @@ class TodayViewModel(
             TodayEvent.ClearAll -> runDebug { clearAll() }
             TodayEvent.ShiftClock -> shiftClock?.invoke()
             TodayEvent.FindLaptop -> findLaptop?.invoke()
+            TodayEvent.OpenUpdate -> updates?.let { if (!it.openLatestRelease()) post(MessageType.OPEN_FAILED) }
+            TodayEvent.DismissUpdate -> mutableState.value.updateRelease?.let { release -> updates?.dismiss(release.tag) }
         }
     }
 

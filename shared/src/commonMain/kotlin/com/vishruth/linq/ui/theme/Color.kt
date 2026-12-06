@@ -1,61 +1,130 @@
-﻿package com.vishruth.linq.ui.theme
+package com.vishruth.linq.ui.theme
 
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-internal val LightColors = lightColorScheme(
-    primary = Color(0xFF2F5BEA),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDCE1FF),
-    onPrimaryContainer = Color(0xFF001551),
-    secondary = Color(0xFF5A5D72),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFDFE1F9),
-    onSecondaryContainer = Color(0xFF171A2C),
-    tertiary = Color(0xFF7A5260),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFD8E7),
-    onTertiaryContainer = Color(0xFF2E1121),
-    background = Color(0xFFFBF8FF),
-    onBackground = Color(0xFF1B1B1F),
-    surface = Color(0xFFFBF8FF),
-    onSurface = Color(0xFF1B1B1F),
-    surfaceVariant = Color(0xFFE3E1EC),
-    onSurfaceVariant = Color(0xFF45464F),
-    outline = Color(0xFF767680),
-    outlineVariant = Color(0xFFC6C5D0),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF5F2FA),
-    surfaceContainer = Color(0xFFEFEDF4),
-    surfaceContainerHigh = Color(0xFFE9E7EF),
-    surfaceContainerHighest = Color(0xFFE4E1E9),
+/**
+ * Linq's paper-and-ink palette: a warm paper canvas, frosted translucent glass on top, ink text and calm semantic
+ * accents (no saturated gradients). Read it in composables through [LocalLinqColors]; Material components get the
+ * matching [LightColors]/[DarkColors] schemes.
+ */
+@Immutable
+data class LinqColors(
+    val canvas: Color,
+    val recessed: Color,
+    val bloomStone: Color,
+    val bloomSage: Color,
+    val glassBar: Color,
+    val glassCard: Color,
+    val glassModal: Color,
+    val specularTop: Color,
+    val specularBottom: Color,
+    val shadow: Color,
+    val ink: Color,
+    val inkSecondary: Color,
+    val inkMuted: Color,
+    val divider: Color,
+    val success: Color,
+    val successFill: Color,
+    val warning: Color,
+    val warningFill: Color,
+    val error: Color,
+    val errorFill: Color,
+    val selection: Color,
+    val onSelection: Color,
+    val highlight: Color,
+    val onHighlight: Color,
 )
 
-internal val DarkColors = darkColorScheme(
-    primary = Color(0xFFB7C4FF),
-    onPrimary = Color(0xFF002584),
-    primaryContainer = Color(0xFF0F3CC7),
-    onPrimaryContainer = Color(0xFFDCE1FF),
-    secondary = Color(0xFFC2C5DD),
-    onSecondary = Color(0xFF2B2F42),
-    secondaryContainer = Color(0xFF424659),
-    onSecondaryContainer = Color(0xFFDFE1F9),
-    tertiary = Color(0xFFE9B9CB),
-    onTertiary = Color(0xFF462636),
-    tertiaryContainer = Color(0xFF5F3C4D),
-    onTertiaryContainer = Color(0xFFFFD8E7),
-    background = Color(0xFF121316),
-    onBackground = Color(0xFFE4E1E6),
-    surface = Color(0xFF121316),
-    onSurface = Color(0xFFE4E1E6),
-    surfaceVariant = Color(0xFF46464F),
-    onSurfaceVariant = Color(0xFFC7C5D0),
-    outline = Color(0xFF90909A),
-    outlineVariant = Color(0xFF46464F),
-    surfaceContainerLowest = Color(0xFF0D0E11),
-    surfaceContainerLow = Color(0xFF1B1B1F),
-    surfaceContainer = Color(0xFF1F1F23),
-    surfaceContainerHigh = Color(0xFF292A2D),
-    surfaceContainerHighest = Color(0xFF343438),
+/** The light palette (the reference design). Ink on paper reaches WCAG AA or better for all text pairs. */
+val LightLinqColors = LinqColors(
+    canvas = Color(0xFFFDFBF7),
+    recessed = Color(0xFFF4F1EA),
+    bloomStone = Color(0xFFEAE4D6),
+    bloomSage = Color(0xFFE3E9E5),
+    glassBar = Color(0xD9FDFBF7),
+    glassCard = Color(0xCCFFFFFF),
+    glassModal = Color(0xECF9F7F2),
+    specularTop = Color(0xCCFFFFFF),
+    specularBottom = Color(0x1F1A1A1A),
+    shadow = Color(0x331A1A1A),
+    ink = Color(0xFF1A1A1A),
+    inkSecondary = Color(0xFF4A4A4A),
+    inkMuted = Color(0xFF737373),
+    divider = Color(0x141A1A1A),
+    success = Color(0xFF1B5E3F),
+    successFill = Color(0xFFE4F1EA),
+    warning = Color(0xFF7C4D00),
+    warningFill = Color(0xFFFBF1D8),
+    error = Color(0xFFA6261E),
+    errorFill = Color(0xFFF9E8E7),
+    selection = Color(0xFF1A1A1A),
+    onSelection = Color(0xFFFDFBF7),
+    highlight = Color(0xFFF5E97E),
+    onHighlight = Color(0xFF1A1A1A),
 )
+
+/**
+ * The dark counterpart (the system dark theme): the same restrained idea as light ink on charcoal paper. Not part of
+ * the reference design; derived so dark mode keeps working.
+ */
+val DarkLinqColors = LinqColors(
+    canvas = Color(0xFF151412),
+    recessed = Color(0xFF1F1D1A),
+    bloomStone = Color(0xFF2A261F),
+    bloomSage = Color(0xFF1D2622),
+    glassBar = Color(0xD91C1B18),
+    glassCard = Color(0xCC24221E),
+    glassModal = Color(0xEC201E1B),
+    specularTop = Color(0x33FFFFFF),
+    specularBottom = Color(0x29000000),
+    shadow = Color(0x66000000),
+    ink = Color(0xFFECE8DF),
+    inkSecondary = Color(0xFFC4BFB4),
+    inkMuted = Color(0xFF9C978D),
+    divider = Color(0x1FECE8DF),
+    success = Color(0xFF93D3B0),
+    successFill = Color(0xFF16311F),
+    warning = Color(0xFFE9C47A),
+    warningFill = Color(0xFF3A2D11),
+    error = Color(0xFFF2A59E),
+    errorFill = Color(0xFF3E1815),
+    selection = Color(0xFFECE8DF),
+    onSelection = Color(0xFF151412),
+    highlight = Color(0xFFF5E97E),
+    onHighlight = Color(0xFF1A1A1A),
+)
+
+val LocalLinqColors = staticCompositionLocalOf { LightLinqColors }
+
+private fun schemeFor(c: LinqColors, dark: Boolean) = if (dark) {
+    darkColorScheme(
+        primary = c.ink, onPrimary = c.canvas, primaryContainer = c.recessed, onPrimaryContainer = c.ink,
+        secondary = c.inkSecondary, onSecondary = c.canvas, secondaryContainer = c.bloomSage, onSecondaryContainer = c.ink,
+        tertiary = c.warning, onTertiary = c.canvas, tertiaryContainer = c.bloomStone, onTertiaryContainer = c.ink,
+        background = c.canvas, onBackground = c.ink, surface = c.canvas, onSurface = c.ink, surfaceTint = c.canvas,
+        surfaceVariant = c.recessed, onSurfaceVariant = c.inkSecondary, outline = c.inkMuted, outlineVariant = Color(0xFF3A3731),
+        error = c.error, onError = c.canvas, errorContainer = c.errorFill, onErrorContainer = c.error,
+        inverseSurface = c.ink, inverseOnSurface = c.canvas, scrim = Color.Black,
+        surfaceContainerLowest = Color(0xFF100F0D), surfaceContainerLow = Color(0xFF1A1916), surfaceContainer = c.recessed,
+        surfaceContainerHigh = Color(0xFF262420), surfaceContainerHighest = Color(0xFF2E2B26),
+    )
+} else {
+    lightColorScheme(
+        primary = c.ink, onPrimary = c.canvas, primaryContainer = c.recessed, onPrimaryContainer = c.ink,
+        secondary = c.inkSecondary, onSecondary = c.canvas, secondaryContainer = c.bloomSage, onSecondaryContainer = c.ink,
+        tertiary = c.warning, onTertiary = c.canvas, tertiaryContainer = c.bloomStone, onTertiaryContainer = c.ink,
+        background = c.canvas, onBackground = c.ink, surface = c.canvas, onSurface = c.ink, surfaceTint = c.canvas,
+        surfaceVariant = c.recessed, onSurfaceVariant = c.inkSecondary, outline = c.inkMuted, outlineVariant = Color(0xFFDDD7CB),
+        error = c.error, onError = Color.White, errorContainer = c.errorFill, onErrorContainer = c.error,
+        inverseSurface = c.ink, inverseOnSurface = c.canvas, scrim = Color.Black,
+        surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFAF8F3), surfaceContainer = c.recessed,
+        surfaceContainerHigh = Color(0xFFEEEAE1), surfaceContainerHighest = Color(0xFFE8E3D8),
+    )
+}
+
+internal val LightColors = schemeFor(LightLinqColors, dark = false)
+internal val DarkColors = schemeFor(DarkLinqColors, dark = true)

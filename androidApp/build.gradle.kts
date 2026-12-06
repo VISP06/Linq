@@ -141,6 +141,8 @@ val verifyReleaseKeepRules by tasks.registering {
             "com.vishruth.linq.net.HealthResponse\$\$serializer",
             "com.vishruth.linq.net.PairResponse\$\$serializer",
             "com.vishruth.linq.net.ErrorResponse\$\$serializer",
+            "com.vishruth.linq.update.GitHubReleaseDto\$\$serializer",
+            "com.vishruth.linq.update.GitHubAssetDto\$\$serializer",
             "com.vishruth.linq.data.LinqDatabase_Impl",
             "androidx.sqlite.driver.bundled.BundledSQLiteDriverKt",
         )

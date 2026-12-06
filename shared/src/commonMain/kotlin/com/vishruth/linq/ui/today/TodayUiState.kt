@@ -6,6 +6,7 @@ import com.vishruth.linq.model.Item
 import com.vishruth.linq.net.ConnectionError
 import com.vishruth.linq.net.client.TransferProgress
 import com.vishruth.linq.ui.history.DayGroup
+import com.vishruth.linq.update.LatestRelease
 
 enum class MessageType {
     COPIED,
@@ -66,6 +67,8 @@ data class TodayUiState(
     val connectionError: ConnectionError? = null,
     /** Phone: the banner offers "Find my laptop again". */
     val canFindLaptop: Boolean = false,
+    /** A newer release found by an update check that the user has not dismissed: the top bar shows an "Update" pill. */
+    val updateRelease: LatestRelease? = null,
 ) {
     /** The banner shows only while disconnected, so a stale error never sits above a working feed. */
     val visibleConnectionError: ConnectionError? get() = connectionError.takeIf { connection != ConnectionState.CONNECTED }

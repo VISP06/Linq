@@ -284,3 +284,5 @@ Each milestone ends with: build green, tests listed pass, `PROGRESS.md` updated,
 5. The laptop captures its clipboard automatically and starts with Windows.
 6. Today feed rolls over at midnight; History is grouped by day; data older than 7 days is purged.
 7. Nothing leaves the local network. No analytics, no cloud SDKs (Firebase, Supabase, Crashlytics, etc.).
+   > Exception added on the owner's request (2026-12-06): the optional, anonymous update check against the public
+   > GitHub API (manual; automatic once a day only when the user turns it on). It sends no personal data.

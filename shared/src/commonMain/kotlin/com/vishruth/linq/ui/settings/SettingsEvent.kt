@@ -56,4 +56,12 @@ sealed interface SettingsEvent {
     data object ConfirmUnpairPhone : SettingsEvent
 
     data object DismissUnpairPhone : SettingsEvent
+
+    /** "Check for updates" (the only time the app contacts GitHub, unless automatic checks are on). */
+    data object CheckForUpdates : SettingsEvent
+
+    /** "Get latest release": opens the installer or the release page in the browser. */
+    data object OpenLatestRelease : SettingsEvent
+
+    data class AutoCheckUpdatesChanged(val enabled: Boolean) : SettingsEvent
 }

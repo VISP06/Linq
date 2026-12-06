@@ -58,7 +58,8 @@ on the phone and it is ready to paste on the PC.
 - Background sync through a foreground service, optionally started when the phone boots.
 
 **Privacy**
-- No cloud servers, accounts, analytics or telemetry. Data goes only to your own paired device on your local network.
+- No cloud servers, accounts, analytics or telemetry. Your items go only to your own paired device on your local network.
+- An optional **Check for updates** in Settings (manual; automatic once a day only if you turn it on) asks the GitHub API for the latest release and opens it in your browser. It sends no personal data.
 
 ## Download
 
@@ -100,7 +101,7 @@ installers are still unsigned; see the [code signing policy](docs/CODE_SIGNING_P
 1. Open `Linq-<version>-android.apk` on the phone (download it there, or copy it over).
 2. Android asks to **allow installs from this source** (your browser or file manager): allow it, go back and install.
 3. **Play Protect** may warn because the app is not from the Play Store. Choose **Install anyway** (or "More details >
-   Install anyway"). Linq has no internet features, analytics or ads.
+   Install anyway"). Linq has no analytics or ads; its only internet use is the optional update check.
 4. Open Linq and allow **notifications** (Android 13+) so items from the PC show up with a Copy button, and
    **Nearby devices** (Android 17+) so Linq may reach the PC on your Wi-Fi.
 
@@ -251,6 +252,11 @@ pushed; see [docs/RELEASING.md](docs/RELEASING.md). The manual test checklist is
 
 - Linq has no cloud servers, accounts, analytics or telemetry. It sends data only to your own paired device over the
   local network, and only when you copy, share, type or add something.
+- The only other network request Linq ever makes is the optional update check: one anonymous request to the public
+  GitHub API (`api.github.com/repos/VISP06/Linq/releases/latest`), only when you tap **Check for updates** in Settings,
+  or at most once a day at start if you turn on automatic checks (off by default). It sends no personal data: no
+  account, device id, pairing token or item, only the app version in the User-Agent. Linq never downloads or installs
+  an update itself; **Get latest release** opens the file in your browser.
 - What gets code-signed, by whom, and how to verify a download: [code signing policy](docs/CODE_SIGNING_POLICY.md).
 - Found a vulnerability? Please report it privately as described in [SECURITY.md](SECURITY.md).
 

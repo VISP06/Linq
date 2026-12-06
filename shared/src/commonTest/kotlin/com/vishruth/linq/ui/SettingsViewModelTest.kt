@@ -26,6 +26,16 @@ import com.vishruth.linq.ui.settings.SettingsEvent
 import com.vishruth.linq.ui.settings.SettingsMessage
 import com.vishruth.linq.ui.settings.SettingsViewModel
 import com.vishruth.linq.ui.settings.StorageDependencies
+import com.vishruth.linq.update.FakeUpdateSettings
+import com.vishruth.linq.update.RecordingUriOpener
+import com.vishruth.linq.update.UpdateCheckResult
+import com.vishruth.linq.update.UpdateChecker
+import com.vishruth.linq.update.UpdateController
+import com.vishruth.linq.update.UpdateFailure
+import com.vishruth.linq.update.UpdatePlatform
+import com.vishruth.linq.update.UpdateStatus
+import com.vishruth.linq.update.release
+import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -454,5 +464,69 @@ class SettingsViewModelTest {
         assertEquals("not installed", disabled.uiState.value.autostart?.unavailableReason)
         disabled.onEvent(SettingsEvent.StartWithWindowsChanged(true))
         assertTrue(unavailable.requests.isEmpty())
+    }
+
+    private fun TestScope.updateController(
+        platform: UpdatePlatform = UpdatePlatform.ANDROID,
+        settings: FakeUpdateSettings = FakeUpdateSettings(),
+        opener: RecordingUriOpener = RecordingUriOpener(),
+        checker: UpdateChecker,
+    ) = UpdateController(checker, settings, Clock { now }, backgroundScope, opener, platform, "1.0.1")
+
+    @Test
+    fun aboutShowsTheVersionAndTheDebugApkNoteOnlyOnAndroid() = runTest {
+        val android = SettingsViewModel(null, RecordingClipboard(), Clock { now }, updates = updateController { UpdateCheckResult.Failed(UpdateFailure.OFFLINE) })
+        val about = assertNotNull(android.uiState.value.about)
+        assertEquals("1.0.1", about.version)
+        assertTrue(about.showDebugApkNote)
+        assertEquals(UpdateStatus.Idle, about.status, "nothing is checked until the user asks")
+
+        val desktop = SettingsViewModel(null, RecordingClipboard(), Clock { now }, updates = updateController(UpdatePlatform.WINDOWS) { UpdateCheckResult.Failed(UpdateFailure.OFFLINE) })
+        assertFalse(assertNotNull(desktop.uiState.value.about).showDebugApkNote)
+        assertNull(SettingsViewModel(null, RecordingClipboard(), Clock { now }).uiState.value.about)
+    }
+
+    @Test
+    fun checkForUpdatesGoesThroughCheckingToAvailableAndOpensTheRelease() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val opener = RecordingUriOpener()
+        val vm = SettingsViewModel(null, RecordingClipboard(), Clock { now }, updates = updateController(opener = opener) {
+            gate.await()
+            UpdateCheckResult.Available(release("v1.2.0"))
+        })
+        vm.onEvent(SettingsEvent.CheckForUpdates)
+        runCurrent()
+        assertEquals(UpdateStatus.Checking, vm.uiState.value.about?.status)
+        gate.complete(Unit)
+        runCurrent()
+        val result = assertIs<UpdateStatus.Done>(vm.uiState.value.about?.status).result
+        assertEquals("v1.2.0", assertIs<UpdateCheckResult.Available>(result).latest.tag)
+
+        vm.onEvent(SettingsEvent.OpenLatestRelease)
+        assertEquals(listOf("https://github.com/VISP06/Linq/releases/download/v1.2.0/Linq-android.apk"), opener.opened)
+        opener.succeeds = false
+        vm.onEvent(SettingsEvent.OpenLatestRelease)
+        assertIs<SettingsMessage.OpenFailed>(vm.uiState.value.message)
+    }
+
+    @Test
+    fun aFailedCheckCanBeRetriedAndTheAutoSwitchIsSaved() = runTest {
+        val results = mutableListOf<UpdateCheckResult>(
+            UpdateCheckResult.Failed(UpdateFailure.RATE_LIMITED, 403),
+            UpdateCheckResult.UpToDate(release("v1.0.1")),
+        )
+        val settings = FakeUpdateSettings()
+        val vm = SettingsViewModel(null, RecordingClipboard(), Clock { now }, updates = updateController(settings = settings) { results.removeAt(0) })
+        vm.onEvent(SettingsEvent.CheckForUpdates)
+        runCurrent()
+        assertEquals(UpdateFailure.RATE_LIMITED, assertIs<UpdateCheckResult.Failed>(assertIs<UpdateStatus.Done>(vm.uiState.value.about?.status).result).reason)
+        vm.onEvent(SettingsEvent.CheckForUpdates)
+        runCurrent()
+        assertIs<UpdateCheckResult.UpToDate>(assertIs<UpdateStatus.Done>(vm.uiState.value.about?.status).result)
+
+        vm.onEvent(SettingsEvent.AutoCheckUpdatesChanged(true))
+        runCurrent()
+        assertTrue(settings.autoCheckUpdates.value)
+        assertEquals(true, vm.uiState.value.about?.autoCheck)
     }
 }

@@ -5,6 +5,7 @@ import com.vishruth.linq.net.ConnectionError
 import com.vishruth.linq.net.PairedDeviceInfo
 import com.vishruth.linq.net.ServerState
 import com.vishruth.linq.platform.AdvertiserState
+import com.vishruth.linq.update.UpdateStatus
 
 /** [pin] and [secondsLeft] are set while a pairing PIN is shown. */
 data class PairingUiState(
@@ -28,6 +29,8 @@ sealed interface SettingsMessage {
     data class Cleared(override val key: Long) : SettingsMessage
 
     data class AutostartFailed(override val key: Long) : SettingsMessage
+
+    data class OpenFailed(override val key: Long) : SettingsMessage
 }
 
 enum class DeviceNameError { BLANK, TOO_LONG }
@@ -77,6 +80,17 @@ data class AutostartSettingsState(
 )
 
 /**
+ * Both platforms: the app name and version, the update check and its result. [showDebugApkNote] is true on Android,
+ * where a debug build must be uninstalled before the release APK can be installed.
+ */
+data class AboutSettingsState(
+    val version: String,
+    val status: UpdateStatus = UpdateStatus.Idle,
+    val autoCheck: Boolean = false,
+    val showDebugApkNote: Boolean = false,
+)
+
+/**
  * [pairingAvailable] is true on the laptop (it pairs phones). [phone] is set on the phone (it pairs with a laptop).
  */
 data class SettingsUiState(
@@ -91,4 +105,5 @@ data class SettingsUiState(
     val discovery: DiscoverySettingsState? = null,
     val storage: StorageSettingsState? = null,
     val autostart: AutostartSettingsState? = null,
+    val about: AboutSettingsState? = null,
 )

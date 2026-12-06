@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,19 +27,19 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,40 +47,56 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.vishruth.linq.net.client.AddressError
 import com.vishruth.linq.net.client.ApiError
 import com.vishruth.linq.net.discovery.DiscoveredServer
+import com.vishruth.linq.ui.GlassTopBar
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.icons.LinqIcons
+import com.vishruth.linq.ui.theme.AmbientBackdrop
+import com.vishruth.linq.ui.theme.GlassCard
 import com.vishruth.linq.ui.theme.LinqTheme
+import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.TabularNumbers
+import com.vishruth.linq.ui.today.CenteredColumn
 import com.vishruth.linq.ui.theme.Spacing
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PairingScreen(state: PairingUiState, onEvent: (PairingUiEvent) -> Unit, modifier: Modifier = Modifier) {
-    Scaffold(
-        modifier = modifier,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = { TopAppBar(title = { Text(Strings.APP_NAME) }) },
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = Spacing.maxContentWidth)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(Spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    AmbientBackdrop(modifier = modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0),
+            topBar = {
+                CenteredColumn(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                    GlassTopBar(title = Strings.APP_NAME, modifier = Modifier.padding(vertical = Spacing.sm))
+                }
+            },
+        ) { bars ->
+            Box(
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+                contentAlignment = Alignment.TopCenter,
             ) {
-                if (state.showRevokedNotice) RevokedNotice { onEvent(PairingUiEvent.DismissRevokedNotice) }
-                Text(Strings.PAIRING_TITLE, style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    text = Strings.PAIRING_EXPLANATION,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                AddressFields(state, onEvent)
-                if (state.discoveryAvailable) DiscoveredLaptops(state.discovered, onEvent)
-                PinField(state, onEvent)
-                Feedback(state)
-                Actions(state, onEvent)
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = Spacing.maxContentWidth)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = Spacing.lg, end = Spacing.lg, top = bars.calculateTopPadding() + Spacing.xs, bottom = Spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                ) {
+                    if (state.showRevokedNotice) RevokedNotice { onEvent(PairingUiEvent.DismissRevokedNotice) }
+                    GlassCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        Text(Strings.PAIRING_TITLE, style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            text = Strings.PAIRING_EXPLANATION,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LocalLinqColors.current.inkSecondary,
+                        )
+                        AddressFields(state, onEvent)
+                        if (state.discoveryAvailable) DiscoveredLaptops(state.discovered, onEvent)
+                        PinField(state, onEvent)
+                        Feedback(state)
+                        Actions(state, onEvent)
+                    }
+                }
             }
         }
     }
@@ -134,6 +153,7 @@ private fun DiscoveredLaptops(servers: List<DiscoveredServer>, onEvent: (Pairing
                 headlineContent = { Text(server.name) },
                 supportingContent = { Text(Strings.hostAndPort(server.host, server.port)) },
                 leadingContent = { Icon(LinqIcons.Laptop, contentDescription = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.fillMaxWidth().clickable(onClickLabel = Strings.USE_THIS_LAPTOP, role = Role.Button) { onEvent(PairingUiEvent.UseDiscovered(server)) },
             )
         }
@@ -148,7 +168,7 @@ private fun PinField(state: PairingUiState, onEvent: (PairingUiEvent) -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         label = { Text(Strings.PIN_FIELD) },
         singleLine = true,
-        textStyle = MaterialTheme.typography.headlineSmall,
+        textStyle = MaterialTheme.typography.headlineSmall.merge(TabularNumbers),
         visualTransformation = PinVisualTransformation,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onEvent(PairingUiEvent.Pair) }),

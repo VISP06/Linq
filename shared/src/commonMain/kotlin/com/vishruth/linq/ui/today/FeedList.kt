@@ -1,5 +1,9 @@
 package com.vishruth.linq.ui.today
 
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +22,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.net.client.TransferProgress
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.icons.LinqIcons
+import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
 import com.vishruth.linq.ui.today.cards.ItemCard
 import com.vishruth.linq.ui.today.cards.ItemCardActions
@@ -37,9 +43,10 @@ fun FeedList(
     thumbnailLoader: ThumbnailLoader,
     onEvent: (TodayEvent) -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(Spacing.lg),
 ) {
     if (items.isEmpty()) {
-        if (isLoaded) EmptyState(modifier)
+        if (isLoaded) EmptyState(modifier.padding(contentPadding))
         return
     }
     val listState = rememberLazyListState()
@@ -47,7 +54,7 @@ fun FeedList(
     LazyColumn(
         modifier = modifier,
         state = listState,
-        contentPadding = PaddingValues(Spacing.lg),
+        contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         items(items, key = { it.id }) { item ->
@@ -59,6 +66,7 @@ fun FeedList(
                 transfer = transfers[item.id],
                 failureReason = fileFailures[item.id],
                 actions = itemCardActions(item, onEvent),
+                modifier = Modifier.animateItem(fadeInSpec = feedFadeSpec(), placementSpec = feedPlacementSpec(), fadeOutSpec = feedFadeSpec()),
             )
         }
     }
@@ -72,12 +80,12 @@ private fun EmptyState(modifier: Modifier = Modifier) {
                 imageVector = LinqIcons.Inbox,
                 contentDescription = null,
                 modifier = Modifier.size(Spacing.emptyStateIcon),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = LocalLinqColors.current.inkMuted,
             )
             Text(
                 text = Strings.EMPTY_FEED,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = LocalLinqColors.current.inkSecondary,
                 textAlign = TextAlign.Center,
             )
         }
@@ -95,3 +103,10 @@ internal fun itemCardActions(item: Item, onEvent: (TodayEvent) -> Unit) = ItemCa
     onOpenPreview = { onEvent(TodayEvent.OpenPreview(item)) },
     onOpenFile = { onEvent(TodayEvent.OpenFile(item)) },
 )
+
+/** Spring placement for cards moving in the feed (new items push the others down smoothly). */
+internal fun feedPlacementSpec(): FiniteAnimationSpec<IntOffset> =
+    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+
+/** Fade for cards arriving or leaving the feed. */
+internal fun feedFadeSpec(): FiniteAnimationSpec<Float> = spring(stiffness = Spring.StiffnessMediumLow)

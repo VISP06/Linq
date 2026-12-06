@@ -1,16 +1,12 @@
 package com.vishruth.linq.ui.today.cards
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -33,6 +28,10 @@ import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.format.formatFileSize
 import com.vishruth.linq.ui.icons.LinqIcons
 import com.vishruth.linq.ui.theme.LinqTheme
+import com.vishruth.linq.ui.theme.GlassCard
+import com.vishruth.linq.ui.theme.RecessedWell
+import com.vishruth.linq.ui.theme.TabularNumbers
+import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
 
 /** The callbacks of a file card. */
@@ -61,58 +60,48 @@ fun FileCard(
     val name = item.fileName.orEmpty()
     val risky = remember(name) { isRiskyForOpen(name) }
     val icon = remember(name, item.mimeType) { iconFor(fileKindOf(name, item.mimeType)) }
-    Card(
+    GlassCard(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.md),
     ) {
-        Column(
-            modifier = Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        CardHeader(item.source, item.createdAt, nowMillis, actions.onDelete, marker = marker, onRetry = actions.onRetry)
+        Row(
+            modifier = Modifier.padding(end = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            CardHeader(item.source, item.createdAt, nowMillis, actions.onDelete, marker = marker, onRetry = actions.onRetry)
-            Row(
-                modifier = Modifier.padding(end = Spacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(Spacing.fileIconBox)
-                        .clip(RoundedCornerShape(Spacing.md))
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (state == FileCardState.FAILED) LinqIcons.Error else icon,
-                        contentDescription = Strings.FILE_ICON,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
+            RecessedWell(modifier = Modifier.size(Spacing.fileIconBox)) {
+                Icon(
+                    imageVector = if (state == FileCardState.FAILED) LinqIcons.Error else icon,
+                    contentDescription = Strings.FILE_ICON,
+                    tint = if (state == FileCardState.FAILED) LocalLinqColors.current.error else LocalLinqColors.current.ink,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis,
+                )
+                item.sizeBytes?.let {
                     Text(
-                        text = name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.MiddleEllipsis,
+                        text = formatFileSize(it),
+                        style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
+                        color = LocalLinqColors.current.inkSecondary,
                     )
-                    item.sizeBytes?.let {
-                        Text(
-                            text = formatFileSize(it),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
             }
-            if (showsProgress(state, transfer)) TransferProgressBar(transfer)
-            if (state == FileCardState.FAILED) {
-                TransferFailure(failureReason, isImage = false, showRetry = item.fileStatus == FileStatus.FAILED, onRetry = actions.onRetry)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val ready = item.fileStatus == FileStatus.READY
-                if (!risky) IconTextButton(Strings.OPEN, LinqIcons.OpenInNew, actions.onOpen, enabled = ready)
-                IconTextButton(Strings.SAVE, LinqIcons.Download, actions.onSave, enabled = ready)
-            }
+        }
+        AnimatedTransferProgress(showsProgress(state, transfer), transfer)
+        if (state == FileCardState.FAILED) {
+            TransferFailure(failureReason, isImage = false, showRetry = item.fileStatus == FileStatus.FAILED, onRetry = actions.onRetry)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            val ready = item.fileStatus == FileStatus.READY
+            if (!risky) IconTextButton(Strings.OPEN, LinqIcons.OpenInNew, actions.onOpen, enabled = ready)
+            IconTextButton(Strings.SAVE, LinqIcons.Download, actions.onSave, enabled = ready)
         }
     }
 }

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.vishruth.linq.update.UpdateSettings
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -20,7 +21,7 @@ class SettingsStore(
     private val dataStore: DataStore<Preferences>,
     private val defaultDeviceName: String,
     private val newId: () -> String = { Uuid.random().toString() },
-) : SyncSettings {
+) : SyncSettings, UpdateSettings {
     /** Stable id of this device. Generated on first use and never changes afterwards. */
     val deviceId: Flow<String> = dataStore.data
         .onStart { ensureDeviceId() }
@@ -79,6 +80,14 @@ class SettingsStore(
     val notificationPromptDone: Flow<Boolean> = dataStore.data
         .map { it[NOTIFICATION_PROMPT_DONE] ?: false }
         .distinctUntilChanged()
+
+    override val autoCheckUpdates: Flow<Boolean> = dataStore.data
+        .map { it[AUTO_CHECK_UPDATES] ?: DEFAULT_AUTO_CHECK_UPDATES }
+        .distinctUntilChanged()
+
+    override val lastUpdateCheckMillis: Flow<Long?> = dataStore.data.map { it[LAST_UPDATE_CHECK] }.distinctUntilChanged()
+
+    override val dismissedUpdateTag: Flow<String?> = dataStore.data.map { it[DISMISSED_UPDATE_TAG] }.distinctUntilChanged()
 
     /** Returns the device id, creating and saving it atomically if it does not exist yet. */
     suspend fun ensureDeviceId(): String {
@@ -164,6 +173,17 @@ class SettingsStore(
         dataStore.edit { it[NOTIFICATION_PROMPT_DONE] = true }
     }
 
+    override suspend fun setAutoCheckUpdates(enabled: Boolean) {
+        dataStore.edit { it[AUTO_CHECK_UPDATES] = enabled }
+    }
+
+    override suspend fun setLastUpdateCheckMillis(millis: Long) {
+        dataStore.edit { it[LAST_UPDATE_CHECK] = millis }
+    }
+
+    override suspend fun setDismissedUpdateTag(tag: String) {
+        dataStore.edit { it[DISMISSED_UPDATE_TAG] = tag }
+    }
     suspend fun setStartWithWindows(enabled: Boolean) {
         dataStore.edit { it[START_WITH_WINDOWS] = enabled }
     }
@@ -183,6 +203,9 @@ class SettingsStore(
         const val DEFAULT_START_ON_BOOT = true
         const val DEFAULT_DISCOVERABLE = true
 
+        /** The update check never runs on its own unless the user turns it on. */
+        const val DEFAULT_AUTO_CHECK_UPDATES = false
+
         val DEVICE_ID = stringPreferencesKey("device_id")
         val DEVICE_NAME = stringPreferencesKey("device_name")
         val PAIRING_HOST = stringPreferencesKey("pairing_host")
@@ -201,5 +224,8 @@ class SettingsStore(
         val START_WITH_WINDOWS = booleanPreferencesKey("start_with_windows")
         val START_ON_BOOT = booleanPreferencesKey("start_on_boot")
         val NOTIFICATION_PROMPT_DONE = booleanPreferencesKey("notification_prompt_done")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
+        val DISMISSED_UPDATE_TAG = stringPreferencesKey("dismissed_update_tag")
     }
 }

@@ -27,6 +27,20 @@ object Strings {
     const val AUTOSTART_NOT_INSTALLED = "Available in the installed app (not when Linq runs from Gradle or the IDE)."
     const val AUTOSTART_NO_FOLDER = "The Windows Startup folder could not be found."
     const val SETTINGS = "Settings"
+    const val ABOUT_AND_UPDATES = "About and updates"
+    const val CHECK_FOR_UPDATES = "Check for updates"
+    const val CHECKING_FOR_UPDATES = "Checking for updates..."
+    const val GET_LATEST_RELEASE = "Get latest release"
+    const val TRY_AGAIN = "Try again"
+    const val UPDATE_OFFLINE = "Could not reach GitHub. Check your internet connection and try again."
+    const val UPDATE_RATE_LIMITED = "GitHub is limiting requests right now. Try again in a while."
+    const val UPDATE_NO_RELEASE = "No release has been published yet."
+    const val UPDATE_INVALID = "GitHub sent an answer Linq could not read. Try again later."
+    const val AUTO_CHECK_UPDATES = "Check for updates automatically"
+    const val AUTO_CHECK_UPDATES_HELP = "At most once a day, when Linq starts."
+    const val UPDATE_PRIVACY = "Checking asks GitHub for the latest release, nothing else. No account, device id or item is sent."
+    const val DEBUG_APK_NOTE = "If you installed a debug build, uninstall it before installing the release APK."
+    const val DISMISS_UPDATE = "Dismiss update"
     const val BACK = "Back"
     const val MORE_OPTIONS = "More options"
 
@@ -272,6 +286,20 @@ object Strings {
     fun imageTooLarge(megabytes: Long) = "Image too large to send: $megabytes MB, limit 25 MB"
 
     fun imageTooManyPixels(megapixels: Long) = "Image too large to send: $megapixels megapixels, limit 100"
+
+    fun appVersion(version: String) = "Version $version"
+
+    fun upToDate(version: String) = "You have the latest version ($version)."
+
+    fun updateAvailable(version: String) = "Version $version is available."
+
+    fun cannotCompareUpdate(tag: String) = "The latest release is $tag, but Linq could not compare it with this version."
+
+    fun updateServerError(status: Int?) = if (status == null) "GitHub answered with an error. Try again later." else "GitHub answered with an error (HTTP $status). Try again later."
+
+    fun updatePill(version: String) = "Update v$version"
+
+    fun updatePillDescription(version: String) = "Version $version is available. Opens the release."
 
     fun connectionStatus(label: String) = "Connection: $label"
 

@@ -1,5 +1,11 @@
 package com.vishruth.linq.ui.today.cards
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,14 +16,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.dp
 import com.vishruth.linq.model.FileStatus
 import com.vishruth.linq.model.Item
 import com.vishruth.linq.model.SyncStatus
 import com.vishruth.linq.net.client.TransferDirection
 import com.vishruth.linq.net.client.TransferProgress
 import com.vishruth.linq.ui.Strings
+import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
 
 /**
@@ -40,12 +50,22 @@ internal fun showsProgress(state: FileCardState, transfer: TransferProgress?): B
 /** A determinate bar when the size is known, else an indeterminate one, with what is happening below it. */
 @Composable
 internal fun TransferProgressBar(transfer: TransferProgress?, modifier: Modifier = Modifier) {
+    val colors = LocalLinqColors.current
     Column(modifier = modifier.padding(end = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         val fraction = transfer?.fraction
         if (fraction != null) {
-            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+            val smooth by animateFloatAsState(fraction, label = "transferProgress")
+            LinearProgressIndicator(
+                progress = { smooth },
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.ink,
+                trackColor = colors.recessed,
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
         } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = colors.ink, trackColor = colors.recessed, strokeCap = StrokeCap.Round, gapSize = 0.dp)
         }
         Text(
             text = when (transfer?.direction) {
@@ -54,7 +74,7 @@ internal fun TransferProgressBar(transfer: TransferProgress?, modifier: Modifier
                 TransferDirection.DOWNLOAD, null -> Strings.DOWNLOADING
             },
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = colors.inkSecondary,
         )
     }
 }
@@ -66,9 +86,17 @@ internal fun TransferFailure(reason: String?, isImage: Boolean, showRetry: Boole
         Text(
             text = Strings.transferFailure(reason, isImage),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
+            color = LocalLinqColors.current.error,
             modifier = Modifier.weight(1f),
         )
-        if (showRetry) TextButton(onClick = onRetry) { Text(Strings.RETRY) }
+        if (showRetry) TextButton(onClick = onRetry) { Text(Strings.RETRY, color = LocalLinqColors.current.error) }
+    }
+}
+
+/** [TransferProgressBar] that fades and expands in while [visible], and collapses away when the transfer ends. */
+@Composable
+internal fun AnimatedTransferProgress(visible: Boolean, transfer: TransferProgress?) {
+    AnimatedVisibility(visible = visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+        TransferProgressBar(transfer)
     }
 }

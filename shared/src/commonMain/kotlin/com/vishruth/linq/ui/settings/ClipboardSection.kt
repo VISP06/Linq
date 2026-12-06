@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.vishruth.linq.ui.Strings
+import com.vishruth.linq.ui.theme.GlassDivider
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.theme.Spacing
 
@@ -26,6 +27,7 @@ fun ClipboardSection(state: ClipboardSettingsState, onEvent: (SettingsEvent) -> 
             }
         }
         SwitchRow(Strings.CAPTURE_CLIPBOARD, Strings.CAPTURE_CLIPBOARD_HELP, state.captureEnabled, { onEvent(SettingsEvent.CaptureClipboardChanged(it)) })
+        GlassDivider()
         SwitchRow(Strings.AUTO_COPY, Strings.AUTO_COPY_HELP, state.autoCopyEnabled, { onEvent(SettingsEvent.AutoCopyChanged(it)) })
     }
 }

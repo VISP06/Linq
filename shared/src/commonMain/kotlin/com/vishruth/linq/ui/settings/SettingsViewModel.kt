@@ -18,6 +18,8 @@ import com.vishruth.linq.platform.DiscoveryAdvertiser
 import com.vishruth.linq.platform.PhoneSystemSettings
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.format.formatPin
+import com.vishruth.linq.update.UpdateController
+import com.vishruth.linq.update.UpdatePlatform
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,6 +79,7 @@ class SettingsViewModel(
     private val discoveryDeps: DiscoverySettingsDependencies? = null,
     private val storage: StorageDependencies? = null,
     private val autostart: Autostart? = null,
+    private val updates: UpdateController? = null,
     private val tickMillis: Long = TICK_MILLIS,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(
@@ -87,6 +90,7 @@ class SettingsViewModel(
             discovery = discoveryDeps?.let { DiscoverySettingsState() },
             storage = storage?.let { StorageSettingsState() },
             autostart = autostart?.let { AutostartSettingsState(unavailableReason = it.unavailableReason) },
+            about = updates?.let { AboutSettingsState(version = it.currentVersion, showDebugApkNote = it.platform == UpdatePlatform.ANDROID) },
         ),
     )
     val uiState: StateFlow<SettingsUiState> = mutableState.asStateFlow()
@@ -99,6 +103,7 @@ class SettingsViewModel(
         if (discoveryDeps != null) observeDiscovery(discoveryDeps)
         refreshStorage()
         refreshAutostart()
+        updates?.let(::observeUpdates)
     }
 
     fun onEvent(event: SettingsEvent) {
@@ -109,6 +114,7 @@ class SettingsViewModel(
         phone?.let { if (onPhoneEvent(it, event)) return }
         clipboardDeps?.let { if (onClipboardEvent(it, event)) return }
         if (onStorageEvent(event)) return
+        if (onUpdateEvent(event)) return
         if (event is SettingsEvent.StartWithWindowsChanged) {
             setAutostart(event.enabled)
             return
@@ -129,6 +135,26 @@ class SettingsViewModel(
             }
             SettingsEvent.DismissUnpair -> mutableState.update { it.copy(confirmUnpair = null) }
             else -> Unit
+        }
+    }
+
+    /** The update events. Returns true if [event] was one of them. */
+    private fun onUpdateEvent(event: SettingsEvent): Boolean {
+        val controller = updates ?: return false
+        when (event) {
+            SettingsEvent.CheckForUpdates -> controller.check()
+            SettingsEvent.OpenLatestRelease -> if (!controller.openLatestRelease()) post { SettingsMessage.OpenFailed(it) }
+            is SettingsEvent.AutoCheckUpdatesChanged -> controller.setAutoCheck(event.enabled)
+            else -> return false
+        }
+        return true
+    }
+
+    private fun observeUpdates(controller: UpdateController) {
+        viewModelScope.launch {
+            combine(controller.status, controller.autoCheck) { status, auto -> status to auto }.collect { (status, auto) ->
+                mutableState.update { state -> state.copy(about = state.about?.copy(status = status, autoCheck = auto)) }
+            }
         }
     }
 

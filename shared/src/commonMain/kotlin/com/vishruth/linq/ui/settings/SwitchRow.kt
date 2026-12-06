@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import com.vishruth.linq.ui.theme.LinqTheme
+import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
 
 /**
@@ -40,10 +42,23 @@ internal fun SwitchRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(help, style = MaterialTheme.typography.bodySmall, color = LocalLinqColors.current.inkSecondary)
         }
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled, colors = linqSwitchColors())
     }
+}
+
+/** iOS-like E-Ink switch: carbon-ink track with a paper thumb when on, recessed paper track when off. */
+@Composable
+internal fun linqSwitchColors() = LocalLinqColors.current.let { colors ->
+    SwitchDefaults.colors(
+        checkedThumbColor = colors.onSelection,
+        checkedTrackColor = colors.selection,
+        checkedBorderColor = colors.selection,
+        uncheckedThumbColor = colors.canvas,
+        uncheckedTrackColor = colors.recessed,
+        uncheckedBorderColor = colors.inkMuted,
+    )
 }
 
 @Preview

@@ -3,6 +3,7 @@ package com.vishruth.linq.app
 import android.content.Context
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
+import com.vishruth.linq.core.Constants
 import com.vishruth.linq.core.DebugClock
 import com.vishruth.linq.core.DefaultAppDispatchers
 import com.vishruth.linq.core.SystemClock
@@ -32,6 +33,10 @@ import com.vishruth.linq.platform.StoredFiles
 import com.vishruth.linq.platform.defaultDeviceName
 import com.vishruth.linq.platform.discovery.NsdDiscoveryService
 import com.vishruth.linq.platform.share.SharedFileImporter
+import com.vishruth.linq.update.GitHubReleaseUpdateChecker
+import com.vishruth.linq.update.UpdateController
+import com.vishruth.linq.update.UpdatePlatform
+import com.vishruth.linq.update.updateHttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
@@ -71,13 +76,24 @@ object AndroidAppContainer {
         )
         val storedFiles = StoredFiles(appContext)
         val cleanup = CleanupService(repository, fileStore, clock, scope, ConsoleLogger)
+        val uriOpener = AndroidUriOpener(appContext)
+        // The optional update check uses its own client: never the laptop's client or the pairing token.
+        val updates = UpdateController(
+            checker = GitHubReleaseUpdateChecker(updateHttpClient(), Constants.APP_VERSION, UpdatePlatform.ANDROID, ConsoleLogger),
+            settings = settings,
+            clock = clock,
+            scope = scope,
+            uriOpener = uriOpener,
+            platform = UpdatePlatform.ANDROID,
+            currentVersion = Constants.APP_VERSION,
+        )
         val container = AppContainer(
             database = database,
             fileStore = fileStore,
             repository = repository,
             settings = settings,
             clipboard = AndroidClipboardManager(appContext),
-            uriOpener = AndroidUriOpener(appContext),
+            uriOpener = uriOpener,
             clock = clock,
             dispatchers = dispatchers,
             scope = scope,
@@ -96,8 +112,9 @@ object AndroidAppContainer {
             reconnect = sync,
             debugClock = debugClock,
             cleanup = cleanup,
+            updates = updates,
             databaseBytes = { AndroidData.databaseBytes(appContext) },
-            services = listOf(cleanup, sync, AndroidNetworkWatcher(appContext, onAvailable = sync::kick, onChanged = sync::networkChanged, onLost = sync::networkLost)),
+            services = listOf(cleanup, updates, sync, AndroidNetworkWatcher(appContext, onAvailable = sync::kick, onChanged = sync::networkChanged, onLost = sync::networkLost)),
         )
         val importer = SharedFileImporter(fileStore, repository, clock, DeviceSource.PHONE, dispatchers.io, ConsoleLogger)
         return AndroidAppGraph(container, sync, importer)

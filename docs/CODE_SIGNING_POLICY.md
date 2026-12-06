@@ -55,7 +55,12 @@ more maintainers join, this table will be updated before they get any signing ri
 
 Linq has no cloud servers, no accounts, and no analytics or telemetry. It transfers data only to the user's own
 paired device over the local network, and only when the user asks it to: by copying, typing, sharing or adding an
-item. No data is sent anywhere else. Items, files and logs stay on the user's two devices. The desktop log contains
+item. The only other network request Linq ever makes is the optional update check: one anonymous HTTPS request to
+the public GitHub API (`https://api.github.com/repos/VISP06/Linq/releases/latest`), made only when the user taps
+"Check for updates" in Settings, or at most once a day at start if the user turned automatic checks on (off by
+default). It sends no personal data: no account, device id, pairing token or item, only the app version in the
+User-Agent header. Linq never downloads or installs anything itself; "Get latest release" opens the link in the
+browser. No data is sent anywhere else. Items, files and logs stay on the user's two devices. The desktop log contains
 ids, types, sizes and states only, never clipboard contents, PINs or tokens.
 
 ## Verifying a download

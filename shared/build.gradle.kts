@@ -82,6 +82,8 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.ktor.server.testHost)
             implementation(libs.ktor.client.okhttp)
+            // Skiko's native renderer for this OS, so ScreenRenderTest can draw the screens off-screen (test only).
+            implementation(compose.desktop.currentOs)
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)

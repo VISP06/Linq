@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,7 +19,10 @@ import com.vishruth.linq.model.DeviceSource
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.format.formatRelativeTime
 import com.vishruth.linq.ui.icons.LinqIcons
+import com.vishruth.linq.ui.theme.GlassIconButton
+import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
+import com.vishruth.linq.ui.theme.TabularNumbers
 
 /** Whether a card shows "waiting to send" or "not sent". Null means no marker. */
 enum class SyncMarker { PENDING, FAILED }
@@ -41,8 +43,8 @@ fun CardHeader(
         Spacer(Modifier.width(Spacing.sm))
         Text(
             text = formatRelativeTime(createdAt, nowMillis),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium.merge(TabularNumbers),
+            color = LocalLinqColors.current.inkSecondary,
             modifier = Modifier.weight(1f),
         )
         when (marker) {
@@ -50,7 +52,7 @@ fun CardHeader(
                 imageVector = LinqIcons.Schedule,
                 contentDescription = Strings.WAITING_TO_SEND,
                 modifier = Modifier.size(Spacing.badgeIcon),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = LocalLinqColors.current.inkMuted,
             )
             SyncMarker.FAILED -> {
                 Icon(
@@ -59,25 +61,23 @@ fun CardHeader(
                     modifier = Modifier.size(Spacing.badgeIcon),
                     tint = MaterialTheme.colorScheme.error,
                 )
-                TextButton(onClick = onRetry) { Text(Strings.RETRY) }
+                TextButton(onClick = onRetry) { Text(Strings.RETRY, color = LocalLinqColors.current.error) }
             }
             null -> Unit
         }
-        IconButton(onClick = onDelete) {
-            Icon(LinqIcons.Delete, contentDescription = Strings.DELETE)
-        }
+        GlassIconButton(LinqIcons.Delete, Strings.DELETE, onDelete, tint = LocalLinqColors.current.inkMuted)
     }
 }
 
 @Composable
 fun SourceBadge(source: DeviceSource, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LocalLinqColors.current
     val isPhone = source == DeviceSource.PHONE
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = if (isPhone) colors.secondaryContainer else colors.tertiaryContainer,
-        contentColor = if (isPhone) colors.onSecondaryContainer else colors.onTertiaryContainer,
+        color = if (isPhone) colors.bloomSage else colors.bloomStone,
+        contentColor = colors.ink,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs),

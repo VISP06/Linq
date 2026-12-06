@@ -3,7 +3,7 @@ package com.vishruth.linq.core
 object Constants {
     const val APP_NAME = "Linq"
     /** Must equal `linq.version` in gradle.properties (AppVersionTest checks it). */
-    const val APP_VERSION = "1.0.0"
+    const val APP_VERSION = "1.0.1"
     const val DEFAULT_PORT = 48721
     const val EMULATOR_HOST_HINT = "10.0.2.2"
     const val API_PREFIX = "/api/v1"

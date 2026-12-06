@@ -1,17 +1,12 @@
 package com.vishruth.linq.ui.today.cards
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.vishruth.linq.ui.theme.GlassButton
+import com.vishruth.linq.ui.theme.GlassButtonStyle
 
-/** A text button with a leading icon. */
+/** A frosted pill button with a leading icon (card actions such as Copy, Open, Save). */
 @Composable
 fun IconTextButton(
     label: String,
@@ -19,10 +14,14 @@ fun IconTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    prominent: Boolean = false,
 ) {
-    TextButton(onClick = onClick, modifier = modifier, enabled = enabled) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(label)
-    }
+    GlassButton(
+        text = label,
+        onClick = onClick,
+        modifier = modifier,
+        icon = icon,
+        enabled = enabled,
+        style = if (prominent) GlassButtonStyle.PROMINENT else GlassButtonStyle.TONAL,
+    )
 }

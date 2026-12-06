@@ -1,5 +1,8 @@
 package com.vishruth.linq.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
@@ -25,7 +28,11 @@ import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.DragData
 import androidx.compose.ui.draganddrop.dragData
 import com.vishruth.linq.ui.icons.LinqIcons
+import com.vishruth.linq.ui.theme.GlassElevation
+import com.vishruth.linq.ui.theme.GlassShapes
+import com.vishruth.linq.ui.theme.GlassSurface
 import com.vishruth.linq.ui.theme.LinqTheme
+import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
 import java.io.File
 import java.net.URI
@@ -69,39 +76,40 @@ fun FileDropArea(onFilesDropped: (List<String>) -> Unit, content: @Composable ()
             .dragAndDropTarget(shouldStartDragAndDrop = { it.dragData() is DragData.FilesList }, target = target),
     ) {
         content()
-        if (hovering) DropOverlay()
+        AnimatedVisibility(visible = hovering, enter = fadeIn(), exit = fadeOut()) { DropOverlay() }
     }
 }
 
 @Composable
 private fun DropOverlay() {
     LinqTheme {
+        val colors = LocalLinqColors.current
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = OVERLAY_ALPHA))
-                .padding(Spacing.lg)
-                .border(Spacing.dropBorder, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large),
+            modifier = Modifier.fillMaxSize().background(colors.glassModal).padding(Spacing.lg),
             contentAlignment = Alignment.Center,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                Icon(
-                    imageVector = LinqIcons.AttachFile,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(Spacing.emptyStateIcon),
-                )
-                Text(
-                    text = Strings.DROP_FILES,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
+            GlassSurface(
+                modifier = Modifier.fillMaxSize().border(Spacing.dropBorder, colors.ink, GlassShapes.card),
+                shape = GlassShapes.card,
+                elevation = GlassElevation.modal,
+            ) {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                ) {
+                    Icon(
+                        imageVector = LinqIcons.AttachFile,
+                        contentDescription = null,
+                        tint = colors.ink,
+                        modifier = Modifier.size(Spacing.emptyStateIcon),
+                    )
+                    Text(text = Strings.DROP_FILES, style = MaterialTheme.typography.titleLarge, color = colors.ink)
+                }
             }
         }
     }
 }
-
 /** A dropped `file:` URI as an absolute path, or null for anything else. */
 private fun toPath(uri: String): String? = runCatching { File(URI(uri)).absolutePath }.getOrNull()
 
-private const val OVERLAY_ALPHA = 0.92f

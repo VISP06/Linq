@@ -15,6 +15,7 @@
 - [x] M11 History + rollover + cleanup, with M12 autostart and settings merged in (2026-12-05)
 - [x] M12 Hardening, accessibility, Android release and Windows packaging (the old M13 and M14, merged at the user's request) (2026-12-06). The old M12 (autostart, settings) was done in M11; QR pairing was skipped.
 - [x] Release automation (outside the milestone list): release signing, GitHub Actions release and CI workflows, download docs (2026-12-06)
+- [x] UI redesign (paper-and-ink glass) and the optional update check (outside the milestone list) (2026-12-06)
 
 ## Verified commands
 ```powershell
@@ -298,6 +299,34 @@ Smoke run of the desktop app (allowed from M3 on, time-boxed, always killed): `S
   - The paperclip button uses the same mechanism (multi-select open dialog).
   - Both fall back to the old AWT dialogs when COM fails or on other operating systems, and they sit behind the existing `SaveLocationPicker`/`FilesPicker` seams. `SaveLocationPicker.pick` now takes a `SaveRequest(suggestedName, filters)`. The streaming copy, the Zone.Identifier step and the error messages are unchanged.
 - Modern save dialog, testing: `WindowsFileDialogsTest` creates the real COM objects on Windows, runs the production `configureSave`/`configureOpen`, and reads the settings back (file name, selected type, options, folder) without ever calling Show. This verifies the vtable slots for SetFileTypes, SetFileTypeIndex, GetFileTypeIndex, SetOptions, GetOptions, SetFolder, GetFolder, SetFileName, GetFileName, SetTitle and SetDefaultExtension, plus IShellItem.GetDisplayName and Release. It also checks the GUID memory layout and that a failed CoCreateInstance becomes a `ComException`, so the AWT fallback runs. No dialog is opened by any test or smoke run.
+- UI redesign and update check (2026-12-06): conflicts with the rules, resolved in favour of the owner's explicit request.
+  - AGENTS.md section 2 forbids "anything that needs internet at runtime", and PRD section 7 says nothing leaves the local network. The owner asked for an update check against GitHub, so it was built in the most limited form: no network use unless the user taps "Check for updates", or turns on "Check for updates automatically" (off by default, at most once per 24 h at start). Linq still works fully offline. PRD section 7 carries a note.
+- Update check, design: a separate minimal Ktor client (`updateHttpClient`: HttpTimeout 8 s only, no auth, no default headers, no WebSockets). It is never `linqHttpClient` and never sees the pairing token.
+  - One anonymous `GET https://api.github.com/repos/VISP06/Linq/releases/latest` with only `Accept: application/vnd.github+json` and `User-Agent: Linq-App/<version>`.
+  - `SemanticVersion` (SemVer 2.0 precedence; leading v/V; pre-releases below the release; anything else -> "cannot compare", never a crash).
+  - Asset choice: `-android.apk` on Android, `-windows.exe` on Windows, otherwise the release page.
+  - Only `https://github.com/` links are ever opened; anything else falls back to the releases page.
+  - Failures: offline/timeout, rate limit (429, or 403 with `X-RateLimit-Remaining: 0`), no release (404), other HTTP errors, unreadable answers. All are retryable.
+  - Opening goes through `UriOpener` (the browser); the app never downloads or installs anything itself.
+  - `UpdateController` (an AppService) holds the shared status for Settings and the Today pill, persists the auto-check switch, the last check time and the dismissed tag in `SettingsStore` (`UpdateSettings` interface, faked in tests), and ignores a second tap while a check runs.
+  - Checked once against the real API from the shell (not from the app): v1.0.0 has `tag_name`, `html_url` and both assets on github.com, as the parser expects.
+- Update check, UI: an "About and updates" card in Settings, a top-bar "Update vX.Y.Z" pill, and a one-line note on Android about debug-build signatures.
+  - The card has the name and version, Check (the refresh icon turns while checking), the result line, "Get latest release" when there is something to get, and "Try again" after a failure.
+  - The pill appears only after a check found a newer release. It sits in the floating top-bar cluster directly under the bar, end-aligned, because a phone-width bar has no room for title, chip, pill and icons in one row. Dismissal is remembered per release tag.
+- Version: `linq.version` in gradle.properties was already changed to 1.0.1 in the working copy (not by the agent). `Constants.APP_VERSION` was aligned to 1.0.1, as `docs/RELEASING.md` step 3 requires (`AppVersionTest` would fail otherwise). Both are in this commit; no tag was created.
+- Redesign, palette: the light palette is exactly the requested E-Ink colours (`LightLinqColors`). Dark mode is a derived "ink on charcoal paper" counterpart (`DarkLinqColors`), because the PRD requires light and dark themes that follow the system and the brief only defined light. Material components get matching schemes with `surfaceTint` set to the canvas, so tonal elevation does not grey the paper.
+  - Links are underlined, because an all-ink palette needs a non-colour link cue.
+  - Times, sizes and PINs use tabular figures (`TabularNumbers`, `tnum`).
+- Redesign, glass: `ui/theme/GlassComponents.kt` holds `AmbientBackdrop` (two radial blooms drawn behind the content), `GlassSurface`/`GlassCard`/`GlassPill`/`GlassButton`/`GlassIconButton`/`RecessedWell`/`GlassDivider`, the 1 dp specular gradient border, a soft low-alpha shadow, and the 0.97 spring press scale.
+  - Frosted look = translucent fills over the blooms, not a live backdrop blur. Compose Multiplatform has no cross-platform behind-the-surface blur without an extra library (for example Haze); translucency is the same on Android and desktop and costs nothing on low-end phones.
+  - Today and History: the top bar and compose pill float, and the list scrolls underneath via Scaffold padding.
+  - Settings: each section is an inset frosted card with 0.5 dp dividers and E-Ink switches.
+  - Animations: `animateItem` in Today and History, AnimatedVisibility for the banner/pill/progress/drop overlay, an `AnimatedContent` crossfade between screens, a crossfade on the update status, and spring press scale on pills and buttons.
+  - Cards are not tappable themselves, so the press scale is on their buttons and pills.
+- Redesign, verification: unit tests cannot see composition-time crashes, and a desktop smoke run was not possible (see Known issues). So `ScreenRenderTest` (jvmTest) composes, lays out and draws the real Today, History, Settings (laptop, phone, while checking) and Pairing screens off-screen with Compose's `ImageComposeScene`, in light and dark, over 30 frames each, and writes PNGs to `shared/build/screen-renders/`.
+  - This needed Skiko's native renderer on the test classpath: `jvmTest` now has `compose.desktop.currentOs`, the plugin accessor `desktopApp` already uses (test only).
+  - The renders found and fixed two real layout bugs at 360 dp. The connection banner squeezed its message into a one-word column next to "Find my laptop again" (it now stacks: message above, button right-aligned below). "Cancel" on the laptop PIN card was crushed to "Ca / nce / l" (button labels are now single-line, and button rows that can overflow use FlowRow).
+  - The R8 keep check also covers the update DTO serializers now.
 ## Manual checks for the human
 M0:
 1. `.\gradlew.bat :desktopApp:run` shows a window titled "Linq" with centered "Linq" text.
@@ -471,6 +500,16 @@ Use `.\gradlew.bat :desktopApp:run` and the emulator.
 5. Send a PDF and a `.zip` from the phone and save each on the desktop: types "PDF document (*.pdf)" and "ZIP file (*.zip)", names end in `.pdf` / `.zip`.
 6. The paperclip button opens the modern open dialog; pick 3 files with Ctrl+click: 3 cards.
 7. Phone: on an image card tap **Save**: the snackbar says "Saved to Pictures/Linq", and Files/Photos shows the name with its extension (for example `Screenshot ... .png`). Save a PDF: Downloads/Linq shows `... .pdf`.
+### UI redesign and update check
+Quit the installed Linq (tray > Quit) before `.\gradlew.bat :desktopApp:run`, otherwise the single-instance guard hands over to it.
+1. Look: paper canvas with faint warm and sage light, frosted floating top bar and compose pill, cards scroll under both, carbon "All" pill, tinted Phone/Laptop badges, underlined links. Switch Windows (or Android) to dark mode and relaunch: the ink-on-charcoal version.
+2. Motion: send a note (the card slides in, the others move down), delete one (it fades out, Undo brings it back), open History/Settings (crossfade), press any pill or button (a small spring), turn off the network on the phone (the banner expands in; it collapses when connected).
+3. Privacy: with "Check for updates automatically" off (default), start the app with a network monitor (for example Windows Resource Monitor > Network): no connection to api.github.com.
+4. Settings > About and updates > **Check for updates**: the refresh icon turns, then with this 1.0.1 build and release v1.0.0 it says "You have the latest version (1.0.1)." No pill appears.
+5. Offline (airplane mode on the phone, or Wi-Fi off on the PC): Check shows "Could not reach GitHub..." and the button says "Try again".
+6. After the next real release (for example v1.0.2), on a 1.0.1 build: Check says "Version 1.0.2 is available.", **Get latest release** opens the `-windows.exe` (PC) or `-android.apk` (phone) download in the browser, and the yellow "Update v1.0.2" pill shows under the top bar. Tap it: same link. Tap the cross: it disappears and stays gone after a restart (until an even newer release).
+7. Turn on "Check for updates automatically", restart: one check (visible in `%APPDATA%\Linq\logs\linq.log` as "Update check: latest ..."). Restart again within 24 h: no second check.
+8. Android: the card shows "If you installed a debug build, uninstall it before installing the release APK." TalkBack reads the chip, the update pill ("Version ... is available. Opens the release.") and each switch with its state.
 ## Known issues
 - M0 (resolved in M12): `targetFormats` is now Exe and Msi only.
 - M1: Android createThumbnail and AndroidData are not covered by automated tests (no instrumented tests yet). First real use is in M2/M8.
@@ -551,3 +590,7 @@ Use `.\gradlew.bat :desktopApp:run` and the emulator.
 - File extension fix: only in the AWT fallback dialog can a typed name without an extension be extended after the dialog closed (for example `test` -> `test.png`) and then overwrite an existing `test.png` without a second prompt. The modern dialog adds the default extension itself before its overwrite prompt.
 - File extension fix: desktop files added by drag and drop, the paperclip or Ctrl+V keep their real name from disk, also when that file has no extension; Save then suggests one from the MIME type or the file's bytes.
 - Flaky test seen once: `SyncEndToEndTest.deletesPropagateBothWaysAndTombstonesAreNeverResurrected` failed in a full run with DataStore's "Unable to rename settings.preferences_pb.tmp" in the test's temp folder (a Windows file lock, probably a scanner or indexer). Unrelated to this change. Three reruns of the class and a full `--rerun-tasks` run passed.
+- UI redesign: no live desktop smoke run. The installed Linq 1.0.0 (`%LOCALAPPDATA%\Linq\Linq.exe`) was running; a second instance would share its real `%APPDATA%\Linq` database, and the single-instance guard made the Gradle run hand over (it asked the installed app to show its window and exited). The running app was not stopped. The off-screen `ScreenRenderTest` covers composition, layout and drawing of every screen instead; real input, the desktop window and the Android activity were not exercised by the agent.
+- UI redesign: the frosted surfaces are translucent, not blurred (see Decisions). Content under the floating bars shows through faintly instead of being blurred.
+- Update check: never run from the app against the live API by the agent. The client, parsing, asset choice, errors and the token separation are covered with MockEngine tests, and the real response shape was checked once from the shell. Manual checks 4 to 7 cover the real path. CIO's HTTPS from the packaged desktop runtime (modules include `jdk.crypto.ec`) is expected to work but was not tried.
+- Update check: GitHub's anonymous API limit is 60 requests per hour per IP. Shared networks (hostel Wi-Fi) can hit it; the app then says "GitHub is limiting requests right now" and the user can try again later.

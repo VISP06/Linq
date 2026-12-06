@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,6 +17,8 @@ import com.vishruth.linq.net.PairedDeviceInfo
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.format.formatRelativeTime
 import com.vishruth.linq.ui.icons.LinqIcons
+import com.vishruth.linq.ui.theme.LocalLinqColors
+import com.vishruth.linq.ui.theme.RecessedWell
 import com.vishruth.linq.ui.theme.Spacing
 
 @Composable
@@ -38,10 +38,7 @@ fun PairedDevicesSection(
             )
         }
         devices.forEach { device ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
+            RecessedWell(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
@@ -62,10 +59,10 @@ fun PairedDevicesSection(
                                 Strings.lastSeen(formatRelativeTime(device.lastSeenAt, nowMillis))
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (device.online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (device.online) LocalLinqColors.current.success else LocalLinqColors.current.inkSecondary,
                         )
                     }
-                    TextButton(onClick = { onUnpair(device) }) { Text(Strings.UNPAIR) }
+                    TextButton(onClick = { onUnpair(device) }) { Text(Strings.UNPAIR, color = LocalLinqColors.current.error) }
                 }
             }
         }

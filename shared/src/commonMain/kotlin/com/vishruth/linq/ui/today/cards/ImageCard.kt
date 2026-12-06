@@ -5,15 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +29,10 @@ import com.vishruth.linq.net.client.TransferProgress
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.format.formatFileSize
 import com.vishruth.linq.ui.icons.LinqIcons
+import com.vishruth.linq.ui.theme.GlassCard
+import com.vishruth.linq.ui.theme.GlassShapes
+import com.vishruth.linq.ui.theme.TabularNumbers
+import com.vishruth.linq.ui.theme.LocalLinqColors
 import com.vishruth.linq.ui.theme.Spacing
 import com.vishruth.linq.ui.today.LoadedThumbnail
 import com.vishruth.linq.ui.today.ThumbnailLoader
@@ -52,35 +53,30 @@ fun ImageCard(
     val thumbnail by produceState<LoadedThumbnail?>(initialValue = null, path) {
         value = path?.let { thumbnailLoader.load(it) }
     }
-    Card(
+    GlassCard(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.md),
     ) {
-        Column(
-            modifier = Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            CardHeader(item.source, item.createdAt, nowMillis, actions.onDelete, marker = marker, onRetry = actions.onRetry)
-            Preview(thumbnail, state, onOpen = actions.onOpenPreview)
-            if (showsProgress(state, transfer)) TransferProgressBar(transfer)
-            Text(
-                text = listOfNotNull(
-                    item.fileName,
-                    Strings.imageMeta(thumbnail?.width, thumbnail?.height, item.sizeBytes?.let(::formatFileSize)).ifEmpty { null },
-                ).joinToString(" \u00B7 "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis,
-            )
-            if (state == FileCardState.FAILED) {
-                TransferFailure(failureReason, isImage = true, showRetry = item.fileStatus == FileStatus.FAILED, onRetry = actions.onRetry)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val ready = item.fileStatus == FileStatus.READY
-                IconTextButton(Strings.COPY_IMAGE, LinqIcons.ContentCopy, actions.onCopyImage, enabled = ready)
-                IconTextButton(Strings.SAVE, LinqIcons.Download, actions.onSave, enabled = ready)
-            }
+        CardHeader(item.source, item.createdAt, nowMillis, actions.onDelete, marker = marker, onRetry = actions.onRetry)
+        Preview(thumbnail, state, onOpen = actions.onOpenPreview)
+        AnimatedTransferProgress(showsProgress(state, transfer), transfer)
+        Text(
+            text = listOfNotNull(
+                item.fileName,
+                Strings.imageMeta(thumbnail?.width, thumbnail?.height, item.sizeBytes?.let(::formatFileSize)).ifEmpty { null },
+            ).joinToString(" \u00B7 "),
+            style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
+            color = LocalLinqColors.current.inkSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.MiddleEllipsis,
+        )
+        if (state == FileCardState.FAILED) {
+            TransferFailure(failureReason, isImage = true, showRetry = item.fileStatus == FileStatus.FAILED, onRetry = actions.onRetry)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            val ready = item.fileStatus == FileStatus.READY
+            IconTextButton(Strings.COPY_IMAGE, LinqIcons.ContentCopy, actions.onCopyImage, enabled = ready)
+            IconTextButton(Strings.SAVE, LinqIcons.Download, actions.onSave, enabled = ready)
         }
     }
 }
@@ -100,8 +96,8 @@ private fun Preview(thumbnail: LoadedThumbnail?, state: FileCardState, onOpen: (
         modifier = Modifier
             .fillMaxWidth()
             .padding(end = Spacing.md)
-            .clip(RoundedCornerShape(Spacing.md))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .clip(GlassShapes.well)
+            .background(LocalLinqColors.current.recessed),
         contentAlignment = Alignment.Center,
     ) {
         if (thumbnail != null) {
@@ -116,7 +112,7 @@ private fun Preview(thumbnail: LoadedThumbnail?, state: FileCardState, onOpen: (
                 Icon(
                     imageVector = if (state == FileCardState.FAILED) LinqIcons.Error else LinqIcons.Image,
                     contentDescription = Strings.IMAGE_PREVIEW,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = LocalLinqColors.current.inkMuted,
                 )
             }
         }

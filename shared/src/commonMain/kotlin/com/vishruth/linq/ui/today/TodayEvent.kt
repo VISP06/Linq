@@ -50,4 +50,10 @@ sealed interface TodayEvent {
 
     /** Phone: "Find my laptop again" in the connection banner. */
     data object FindLaptop : TodayEvent
+
+    /** The top bar's "Update" pill: opens the newer release in the browser. */
+    data object OpenUpdate : TodayEvent
+
+    /** Hides the "Update" pill for this release (it comes back for a newer one). */
+    data object DismissUpdate : TodayEvent
 }

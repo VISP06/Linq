@@ -25,6 +25,7 @@ import com.vishruth.linq.platform.FileSaver
 import com.vishruth.linq.platform.ImageClipboard
 import com.vishruth.linq.platform.PhoneSystemSettings
 import com.vishruth.linq.platform.UriOpener
+import com.vishruth.linq.update.UpdateController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -52,6 +53,7 @@ import kotlinx.coroutines.withContext
  * @property autostart "Start with Windows" (desktop only).
  * @property debugClock the shiftable clock of debug builds (it is also [clock]); null in release builds.
  * @property cleanup the 7-day cleanup; [shiftDebugClock] runs it right after a shift.
+ * @property updates the optional update check against GitHub (manual, or once a day if the user turned it on).
  * @property databaseBytes size of the database files, for the storage line in Settings.
  * @property reconnect the phone's reconnect status and "Find my laptop again" (phone only).
  * @property showEmulatorShortcut when true, the pairing screen offers to fill in `10.0.2.2`.
@@ -86,6 +88,7 @@ class AppContainer(
     val autostart: Autostart? = null,
     val debugClock: DebugClock? = null,
     val cleanup: CleanupService? = null,
+    val updates: UpdateController? = null,
     val databaseBytes: () -> Long = { 0L },
     val showEmulatorShortcut: Boolean = false,
     val services: List<AppService> = emptyList(),

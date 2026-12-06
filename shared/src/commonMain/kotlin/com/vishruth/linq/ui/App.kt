@@ -1,8 +1,11 @@
 package com.vishruth.linq.ui
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +27,7 @@ import com.vishruth.linq.ui.settings.StorageDependencies
 import com.vishruth.linq.ui.settings.PhoneSettingsDependencies
 import com.vishruth.linq.ui.settings.SettingsScreen
 import com.vishruth.linq.ui.settings.SettingsViewModel
+import com.vishruth.linq.ui.theme.AmbientBackdrop
 import com.vishruth.linq.ui.theme.LinqTheme
 import com.vishruth.linq.ui.today.Feed
 import com.vishruth.linq.ui.today.ThumbnailLoader
@@ -81,6 +85,7 @@ fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow(), backRe
                 },
                 storage = StorageDependencies(usedBytes = container::storageUsedBytes, clearAll = container::clearAllLocalData),
                 autostart = container.autostart,
+                updates = container.updates,
             )
         }
         val thumbnailLoader = remember(container) { ThumbnailLoader(container.fileStore, container.dispatchers) }
@@ -102,9 +107,14 @@ fun App(container: AppContainer, todayRequests: Flow<Unit> = emptyFlow(), backRe
         LaunchedEffect(backRequests) {
             backRequests.collect { if (currentCanGoBack) appViewModel.back() }
         }
-        Box(modifier = Modifier.fillMaxSize()) {
-            when (screen) {
-                Screen.Starting -> Surface(modifier = Modifier.fillMaxSize()) {}
+        AnimatedContent(
+            targetState = screen,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = { fadeIn(tween(SCREEN_FADE_IN_MILLIS)) togetherWith fadeOut(tween(SCREEN_FADE_OUT_MILLIS)) },
+            label = "screen",
+        ) { shown ->
+            when (shown) {
+                Screen.Starting -> AmbientBackdrop(modifier = Modifier.fillMaxSize()) {}
                 Screen.Pairing -> PairingRoute(container, appViewModel)
                 Screen.Today -> TodayScreen(
                     state = todayState,
@@ -188,4 +198,8 @@ private fun feedViewModel(container: AppContainer, feed: Feed) = TodayViewModel(
     shiftClock = container.debugClock?.let { container::shiftDebugClock },
     connectionError = container.reconnect?.lastError.takeIf { feed == Feed.TODAY },
     findLaptop = container.reconnect?.let { reconnect -> reconnect::findLaptopNow },
+    updates = container.updates.takeIf { feed == Feed.TODAY },
 )
+
+private const val SCREEN_FADE_IN_MILLIS = 220
+private const val SCREEN_FADE_OUT_MILLIS = 160

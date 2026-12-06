@@ -2,16 +2,14 @@ package com.vishruth.linq.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,7 +24,10 @@ import com.vishruth.linq.model.ConnectionState
 import com.vishruth.linq.ui.Strings
 import com.vishruth.linq.ui.text
 import com.vishruth.linq.ui.icons.LinqIcons
+import com.vishruth.linq.ui.theme.GlassButton
+import com.vishruth.linq.ui.theme.GlassDivider
 import com.vishruth.linq.ui.theme.LinqTheme
+import com.vishruth.linq.ui.theme.RecessedWell
 import com.vishruth.linq.ui.theme.Spacing
 import com.vishruth.linq.ui.today.ConnectionChip
 
@@ -36,10 +37,7 @@ fun PhoneSection(state: PhoneSettingsState, onEvent: (SettingsEvent) -> Unit, mo
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(Strings.PAIRED_LAPTOP, style = MaterialTheme.typography.titleMedium)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
+            RecessedWell(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.padding(Spacing.lg),
                     verticalAlignment = Alignment.CenterVertically,
@@ -69,9 +67,9 @@ fun PhoneSection(state: PhoneSettingsState, onEvent: (SettingsEvent) -> Unit, mo
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                OutlinedButton(onClick = { onEvent(SettingsEvent.FindLaptopAgain) }) { Text(Strings.FIND_LAPTOP_AGAIN) }
-                OutlinedButton(onClick = { onEvent(SettingsEvent.RequestUnpairPhone) }) { Text(Strings.UNPAIR_THIS_PHONE) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                GlassButton(text = Strings.FIND_LAPTOP_AGAIN, onClick = { onEvent(SettingsEvent.FindLaptopAgain) }, icon = LinqIcons.Refresh)
+                GlassButton(text = Strings.UNPAIR_THIS_PHONE, onClick = { onEvent(SettingsEvent.RequestUnpairPhone) })
             }
         }
 
@@ -85,9 +83,11 @@ fun PhoneSection(state: PhoneSettingsState, onEvent: (SettingsEvent) -> Unit, mo
             }
         }
 
+        GlassDivider()
         SwitchRow(Strings.START_ON_BOOT, Strings.START_ON_BOOT_HELP, state.startOnBoot, { onEvent(SettingsEvent.StartOnBootChanged(it)) })
 
 
+        GlassDivider()
         SettingRow(title = Strings.BATTERY_OPTIMIZATION, help = Strings.BATTERY_OPTIMIZATION_HELP) {
             TextButton(onClick = { onEvent(SettingsEvent.OpenBatterySettings) }) { Text(Strings.OPEN_SETTINGS) }
         }

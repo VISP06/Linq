@@ -3,6 +3,7 @@ package com.vishruth.linq.app
 import com.vishruth.linq.core.AppResult
 import com.vishruth.linq.core.Clock
 import com.vishruth.linq.core.ConsoleLogger
+import com.vishruth.linq.core.Constants
 import com.vishruth.linq.core.Logger
 import com.vishruth.linq.core.DebugClock
 import com.vishruth.linq.core.DefaultAppDispatchers
@@ -35,6 +36,11 @@ import com.vishruth.linq.platform.autostart.PowerShellShortcutWriter
 import com.vishruth.linq.platform.autostart.StartupShortcutAutostart
 import com.vishruth.linq.platform.windows.WindowsOpenFilesDialog
 import com.vishruth.linq.platform.windows.WindowsSaveDialog
+import com.vishruth.linq.platform.windows.isWindows
+import com.vishruth.linq.update.GitHubReleaseUpdateChecker
+import com.vishruth.linq.update.UpdateController
+import com.vishruth.linq.update.UpdatePlatform
+import com.vishruth.linq.update.updateHttpClient
 import com.vishruth.linq.platform.clipboard.AwtClipboard
 import com.vishruth.linq.platform.clipboard.ClipboardWatcher
 import com.vishruth.linq.platform.clipboard.DesktopImageClipboard
@@ -163,13 +169,25 @@ object DesktopAppContainer {
             logger = logger,
         )
         val cleanup = CleanupService(repository, fileStore, clock, scope, logger)
+        val uriOpener = DesktopUriOpener()
+        val updatePlatform = if (isWindows) UpdatePlatform.WINDOWS else UpdatePlatform.OTHER
+        // The optional update check uses its own client: never the server, the laptop's clients or any token.
+        val updates = UpdateController(
+            checker = GitHubReleaseUpdateChecker(updateHttpClient(), Constants.APP_VERSION, updatePlatform, logger),
+            settings = settings,
+            clock = clock,
+            scope = scope,
+            uriOpener = uriOpener,
+            platform = updatePlatform,
+            currentVersion = Constants.APP_VERSION,
+        )
         val container = AppContainer(
             database = database,
             fileStore = fileStore,
             repository = repository,
             settings = settings,
             clipboard = RegistryClipboardManager(awtClipboard, ownWrites),
-            uriOpener = DesktopUriOpener(),
+            uriOpener = uriOpener,
             clock = clock,
             dispatchers = dispatchers,
             scope = scope,
@@ -196,11 +214,13 @@ object DesktopAppContainer {
             ),
             debugClock = debugClock,
             cleanup = cleanup,
+            updates = updates,
             databaseBytes = { databaseFilesSize(dataDir) },
             services = listOf(
                 SeqBackfillService(repository),
                 UnfinishedImportCleanup(repository, logger),
                 cleanup,
+                updates,
                 opener,
                 server,
                 addressMonitor,
